@@ -10,7 +10,7 @@ The default dataset makes the app immediately explorable — 9 municipal service
 
 - **Stack**: Python 3.12 / Django 5.2 / PostgreSQL 16 / pytest. Runs locally or via Docker Compose.
 - **Shape**: a single `config/` project + 17 app packages under `apps/` — 13 domain apps plus `common` (shared helpers), `dashboard` (views only), `citizen` (citizen portal, views only) and `profiles` (profile/settings). Listed below.
-- **Postgres is mandatory** — the org hierarchy uses the `ltree` extension (`apps/common/fields.py`), indexed with a GiST index.
+- **Postgres is the real database** — the org hierarchy uses the `ltree` extension (`apps/common/fields.py`), indexed with a GiST index. For quick prototyping, `ENVIRONMENT=proto-dev` runs the dev configuration on SQLite instead (ltree lookups fall back to string comparisons); prod, test and CI stay on Postgres.
 - **Authorization is centralized** — `apps/common/authorization.py` provides `can()` and `.visible_to()` queryset managers; operational data is scoped by RBAC, while every authenticated user can read the people directory globally. People write actions remain permission-gated.
 - **Docs in Portuguese**: `docs/architecture.md`, `docs/domain-model.md`, `docs/authorization.md`, `docs/er-diagram.mmd`; outstanding issues in `ISSUES.md`.
 
@@ -217,7 +217,16 @@ pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_default_data
 python manage.py runserver        # or: pytest
+
+# Local on SQLite, no database server (ENVIRONMENT=proto-dev):
+cp .env.proto-dev.example .env.proto-dev   # optional; SQLITE_PATH moves the file
+ENVIRONMENT=proto-dev python manage.py migrate
+ENVIRONMENT=proto-dev python manage.py seed_rbac
+ENVIRONMENT=proto-dev python manage.py seed_default_data
+ENVIRONMENT=proto-dev python manage.py runserver   # data in ./db.sqlite3
 ```
+
+`ENVIRONMENT` selects the settings module (`dev` default, `proto-dev`, `prod`, `test`); `.env.{ENVIRONMENT}` is layered on top of `.env`. Pass it in the real environment — it beats the `ENVIRONMENT=dev` in `.env`.
 
 Main surfaces: `/` (context-aware overview), `/organizations/tree/` (org tree with services & managers), `/services/`, `/requests/`, `/incidents/`, `/service-offerings/`, `/metrics/`, `/admin/`.
 
