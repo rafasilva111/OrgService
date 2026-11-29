@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.access.models import Role
 from apps.common.breadcrumbs import BreadcrumbsMixin
 from apps.common.lifecycle import CatalogCreateView, LifecycleActionView
-from apps.common.mixins import PermissionRequiredMixin, ScopedDetailView
+from apps.common.mixins import PermissionRequiredMixin, ScopedDetailView, listed_services
 from apps.common.tables.config import Column, Filter, FilterKind, TableConfig
 from apps.common.tables.views import TableView
 from apps.incidents.models import Incident, IncidentStatus
@@ -222,12 +222,14 @@ class ServiceDetailView(BreadcrumbsMixin, ScopedDetailView):
         return self.object.name
 
     def get_queryset(self):
-        return super().get_queryset().select_related("organization", "service_type").alive()
+        # Members of the owning organization may open it read-only.
+        return listed_services(self.request.user).select_related("organization", "service_type")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         service = self.object
         user = self.request.user
+        ctx["can_open"] = service.can_open
 
         ctx["requests"] = Request.objects.visible_to(user, "request.view").filter(service=service)
         ctx["incidents"] = Incident.objects.visible_to(user, "incident.view").filter(
@@ -237,8 +239,12 @@ class ServiceDetailView(BreadcrumbsMixin, ScopedDetailView):
             service=service
         )
         ctx["executions"] = OfferingExecution.objects.filter(offering__service=service)
-        ctx["metrics"] = Metric.objects.filter(service=service)
-        ctx["kpis"] = KPI.objects.filter(service=service).prefetch_related("metrics")
+        if Service.objects.visible_to(user, "metrics.view").filter(pk=service.pk).exists():
+            ctx["metrics"] = Metric.objects.filter(service=service)
+            ctx["kpis"] = KPI.objects.filter(service=service).prefetch_related("metrics")
+        else:
+            ctx["metrics"] = Metric.objects.none()
+            ctx["kpis"] = KPI.objects.none()
         ctx["capabilities"] = service.capability_links.select_related("capability").order_by(
             "capability__name"
         )

@@ -10,6 +10,7 @@ from apps.common.mixins import (
     PermissionRequiredMixin,
     ScopedDetailView,
     ScopedListView,
+    listed_services,
     org_filter_choices,
     visible_orgs,
 )
@@ -21,7 +22,7 @@ from apps.organizations.models import (
     OrganizationType,
 )
 from apps.requests.models import Request, RequestStatus
-from apps.services.models import Service, ServiceActor
+from apps.services.models import ServiceActor
 
 CLOSED_STATUSES = (RequestStatus.RESOLVED, RequestStatus.CLOSED, RequestStatus.CANCELLED)
 
@@ -102,7 +103,7 @@ class OrganizationDetailView(BreadcrumbsMixin, ScopedDetailView):
 
         subtree_visible_orgs = visible_orgs.filter(pk__in=desc_ids)
         services_visible = (
-            Service.objects.visible_to(self.request.user, "service.view")
+            listed_services(self.request.user)
             .filter(organization_id__in=desc_ids)
             .select_related("organization")
             .order_by("name")
@@ -154,8 +155,7 @@ class OrganizationTreeView(BreadcrumbsMixin, ScopedListView):
             .prefetch_related(
                 Prefetch(
                     "services",
-                    Service.objects.visible_to(user, "service.view")
-                    .alive()
+                    listed_services(user)
                     .prefetch_related(
                         Prefetch(
                             "actors",

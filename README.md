@@ -195,7 +195,7 @@ All demo users have password **`<username>123`** (e.g. `a.duarte` / `a.duarte123
 | `a.santos` | André Santos | OPERATOR | Santa Maria, São Pedro e Matacães (+ Cemitérios actor) |
 | `c.oliveira` | Carla Oliveira | OPERATOR | Santa Maria, São Pedro e Matacães (+ Cemitérios actor) |
 
-**Citizen portal** (`/citizen/login/`) — demo citizen `joana.ribeiro@example.pt` / `cidadao123` (Joana Ribeiro, lives in Santa Maria, São Pedro e Matacães; no staff role).
+**Citizen portal** (`/citizen/login/`) — demo citizens, all with password `cidadao123` and no staff role: `joana.ribeiro@example.pt`, `antonio.matos@example.pt`, `sofia.carvalho@example.pt` (Santa Maria, São Pedro e Matacães), `rui.gaspar@example.pt` (A dos Cunhados e Maceira), `helena.sousa@example.pt` (Ramalhal). They own 11 requests on the parish offerings of Serviços Gerais, Serviços Educativos and Serviços Sociais e Associativismo (`apps/common/demo_parish.py`).
 
 ---
 
@@ -243,3 +243,7 @@ The header profile menu selects the working **organization** and then an optiona
 Outstanding issues and their resolutions are recorded in [`ISSUES.md`](ISSUES.md). Architecture and
 domain documentation lives in `docs/`; the Obsidian vault under `.opencode/obsidian/` holds the
 decision record (ADRs) and task notes.
+
+Logins:
+- joana.ribeiro@example.pt / cidadao123
+- p.lopes / p.lopes123

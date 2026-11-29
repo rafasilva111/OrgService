@@ -369,6 +369,34 @@ def membership_service_scope(membership):
     return list(Service.objects.filter(pk__in=ids).alive().filter(active=True).order_by("name"))
 
 
+def member_organization_ids(user):
+    """Subquery of organizations where ``user`` holds an active membership.
+
+    Exactly those organizations (never their subtree), skipping memberships
+    restricted by ``ServiceAccess``. Used to *list* an organization's services
+    to its members; it grants no permission (``service.view`` still gates
+    opening a service, since it also gates executions).
+    """
+    from apps.organizations.models import OrganizationMembership
+
+    if not user or not getattr(user, "is_authenticated", False) or not user.is_active:
+        return OrganizationMembership.objects.none().values("organization_id")
+    return (
+        OrganizationMembership.objects.filter(
+            person__user=user,
+            person__active=True,
+            person__deleted_at__isnull=True,
+            active=True,
+            role__active=True,
+            role__deleted_at__isnull=True,
+            organization__active=True,
+            organization__deleted_at__isnull=True,
+        )
+        .exclude(service_access__active=True)
+        .values("organization_id")
+    )
+
+
 def authorization_scope_q(model, user, action=None):
     """Build the OR'ed ``Q`` that selects the rows visible to ``user``.
 

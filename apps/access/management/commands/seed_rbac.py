@@ -63,6 +63,7 @@ ROLES = {
         "service.view",
         "service.create",
         "service.delete",
+        "offering.view",
         "people.view",
         "people.manage",
         "people.create",
@@ -156,10 +157,12 @@ ROLES = {
         "change.approve",
         "metrics.view",
         "service.view",
+        "offering.view",
     ],
     "ANALYST": [
         "dashboard.aggregate",
         "service.view",
+        "offering.view",
     ],
     "SUPPLIES_MANAGER": [
         "resource.view",

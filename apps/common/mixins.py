@@ -143,6 +143,29 @@ def visible_services(user):
     return Service.objects.visible_to(user, action="service.view")
 
 
+def listed_services(user):
+    """Services a user may open: those granted by ``service.view`` plus every
+    service of the organizations they are a member of.
+
+    ``can_open`` is ``True`` only for the ``service.view`` ones (full access:
+    dashboard, lifecycle actions); member-only services are read-only. This
+    deliberately does not widen ``service.view``, which also gates executions.
+    """
+    from django.db.models import BooleanField, ExpressionWrapper, Q
+
+    from apps.common.authorization import member_organization_ids
+    from apps.services.models import Service
+
+    viewable = Service.objects.visible_to(user, "service.view").values("pk")
+    return (
+        Service.objects.filter(
+            Q(pk__in=viewable) | Q(organization_id__in=member_organization_ids(user))
+        )
+        .alive()
+        .annotate(can_open=ExpressionWrapper(Q(pk__in=viewable), output_field=BooleanField()))
+    )
+
+
 def service_filter_choices(view):
     """Dynamic (pk, name) choices for a table's "Service" dropdown filter.
 

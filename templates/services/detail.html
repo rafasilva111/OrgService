@@ -18,12 +18,14 @@
       <p class="max-w-2xl text-sm text-zinc-600">{% if service.description %}{{ service.description }}{% else %}{% translate 'No description provided.' %}{% endif %}</p>
     </div>
     <div class="flex items-center gap-2">
+      {% if can_open %}
       <a href="{% url 'dashboard:service_dashboard' service.pk %}"
          class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">
         {% icon "kpis" class_name="size-4" %} {% translate 'Dashboard' %}
       </a>
+      {% endif %}
       <a href="{% url 'services:index' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">&larr; {% translate 'All services' %}</a>
-      {% include "catalog/actions.html" with item=service url_activate='services:activate' url_deactivate='services:deactivate' url_delete='services:delete' perm_manage='service.manage' perm_delete='service.delete' %}
+      {% if can_open %}{% include "catalog/actions.html" with item=service url_activate='services:activate' url_deactivate='services:deactivate' url_delete='services:delete' perm_manage='service.manage' perm_delete='service.delete' %}{% endif %}
     </div>
   </div>
 
