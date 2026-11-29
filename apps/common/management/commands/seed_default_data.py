@@ -30,6 +30,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
+from django.core.management.color import no_style
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -165,9 +166,12 @@ class Command(BaseCommand):
         if not tables:
             self.stdout.write(self.style.WARNING("No domain tables to reset."))
             return
-        names = ", ".join(f'"{t}"' for t in tables)
-        with connection.cursor() as cur:
-            cur.execute(f"TRUNCATE TABLE {names} RESTART IDENTITY CASCADE")
+        # TRUNCATE ... RESTART IDENTITY CASCADE on PostgreSQL, DELETE + sequence
+        # reset on SQLite (proto-dev).
+        flush = connection.ops.sql_flush(
+            no_style(), tables, reset_sequences=True, allow_cascade=True
+        )
+        connection.ops.execute_sql_flush(flush)
         self.stdout.write(self.style.WARNING(f"Reset {len(tables)} domain tables."))
         with connection.cursor() as cur:
             cur.execute("DELETE FROM auth_user WHERE is_superuser = false AND is_staff = false")

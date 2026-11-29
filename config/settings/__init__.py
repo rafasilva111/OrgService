@@ -6,13 +6,15 @@ configuration at import time:
 
 1. Importing :mod:`config.settings.env` loads ``.env`` and then
    ``.env.{ENVIRONMENT}``, and resolves and validates ``ENVIRONMENT``
-   (``dev``, ``prod`` or ``test``; default ``dev``).
-2. Import the matching submodule and re-export its settings as this module's
+   (``dev``, ``proto-dev``, ``prod`` or ``test``; default ``dev``).
+2. Import the matching submodule (dashes become underscores, so
+   ``proto-dev`` loads :mod:`config.settings.proto_dev`) and re-export its settings as this module's
    namespace, so Django sees one flat settings object.
 
 To select a configuration:
 
     python manage.py runserver            # dev is the default
+    ENVIRONMENT=proto-dev python manage.py runserver   # dev on SQLite
     ENVIRONMENT=prod gunicorn config.wsgi:application
     ENVIRONMENT=test python manage.py migrate
 
@@ -30,7 +32,9 @@ from .env import ENVIRONMENT
 globals().update(
     {
         name: value
-        for name, value in vars(import_module(f"{__name__}.{ENVIRONMENT}")).items()
+        for name, value in vars(
+            import_module(f"{__name__}.{ENVIRONMENT.replace('-', '_')}")
+        ).items()
         if not name.startswith("__")
     }
 )

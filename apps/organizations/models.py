@@ -9,11 +9,10 @@ Use the ltree lookups ``path__descendants``, ``path__ancestors``,
 ``path__nlevel`` to query whole subtrees in a single DB call.
 """
 
-from django.contrib.postgres.indexes import GistIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from apps.common.fields import LTreeField
+from apps.common.fields import LTreeField, LTreeGistIndex
 from apps.common.models import ActiveModel, SoftDeleteModel, TimeStampedModel
 
 
@@ -66,7 +65,7 @@ class Organization(SoftDeleteModel, ActiveModel):
             models.UniqueConstraint(fields=["parent", "code"], name="u_organization_parent_code"),
         ]
         indexes = [
-            GistIndex(name="org_path_gin_idx", fields=["path"], opclasses=["gist_ltree_ops"]),
+            LTreeGistIndex(name="org_path_gin_idx", fields=["path"], opclasses=["gist_ltree_ops"]),
         ]
 
     def __str__(self):
@@ -170,7 +169,7 @@ class OrganizationUnit(TimeStampedModel, ActiveModel):
             ),
         ]
         indexes = [
-            GistIndex(name="unit_path_gin_idx", fields=["path"], opclasses=["gist_ltree_ops"]),
+            LTreeGistIndex(name="unit_path_gin_idx", fields=["path"], opclasses=["gist_ltree_ops"]),
         ]
 
     def __str__(self):

@@ -115,7 +115,8 @@ class OrganizationDetailView(BreadcrumbsMixin, ScopedDetailView):
         ctx["visible_org_count"] = subtree_visible_orgs.count()
         ctx["members_count"] = (
             OrganizationMembership.objects.filter(organization_id__in=desc_ids, active=True)
-            .distinct("person_id")
+            .values("person_id")
+            .distinct()
             .count()
         )
         ctx["open_request_count"] = (

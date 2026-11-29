@@ -16,12 +16,11 @@ list other services it consumes via ``consumed_services`` (M2M through
 ``ServiceConsumption``).
 """
 
-from django.contrib.postgres.indexes import GistIndex
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from apps.common.fields import LTreeField
+from apps.common.fields import LTreeField, LTreeGistIndex
 from apps.common.models import ActiveModel, SoftDeleteModel, TimeStampedModel
 
 SERVICE_MANAGER_ROLE = "SERVICE_MANAGER"
@@ -107,7 +106,9 @@ class Service(SoftDeleteModel, ActiveModel):
             models.Index(fields=["organization", "active"]),
             models.Index(fields=["status", "active"]),
             models.Index(fields=["service_type"]),
-            GistIndex(name="service_path_gin_idx", fields=["path"], opclasses=["gist_ltree_ops"]),
+            LTreeGistIndex(
+                name="service_path_gin_idx", fields=["path"], opclasses=["gist_ltree_ops"]
+            ),
         ]
 
     def __str__(self):

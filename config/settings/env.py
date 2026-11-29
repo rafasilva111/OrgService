@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-ENVIRONMENTS = ("dev", "prod", "test")
+ENVIRONMENTS = ("dev", "proto-dev", "prod", "test")
 DEFAULT_ENVIRONMENT = "dev"
 
 # Whatever the process was started with outranks both files, so remember it before
