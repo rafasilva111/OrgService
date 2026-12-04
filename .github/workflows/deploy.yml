@@ -95,6 +95,9 @@ jobs:
             echo "::error::$DEPLOY_PATH/.env is missing on the server: create it from .env.example (ENVIRONMENT=prod, DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, POSTGRES_PASSWORD), then re-run this workflow." >&2
             exit 1
           fi
+          # Bind-mounted into the containers as /app/media. If it is missing, Docker
+          # creates it as root and the app user (uid 1000) cannot write uploads.
+          mkdir -p media
           docker compose -f docker-compose.yml up -d --build --remove-orphans
           # Wait for daphne to answer (migrations run in the entrypoint first).
           # Any status < 500 counts as healthy (redirects to login/HTTPS are fine);
