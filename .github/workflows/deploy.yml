@@ -56,6 +56,11 @@ jobs:
           script_stop: true
           script: |
             set -eu
+            # Show every error in the job log: stderr goes with stdout, and a failing
+            # command is named ($BASH_COMMAND is the unexpanded text, so no token).
+            exec 2>&1
+            trap 'echo "::error::Deploy failed (exit $?) at line $LINENO: $BASH_COMMAND"' ERR
+            echo "Deploying $DEPLOY_BRANCH@$DEPLOY_SHA into $DEPLOY_PATH as $(whoami)"
             mkdir -p "$DEPLOY_PATH"
             cd "$DEPLOY_PATH"
             if [ ! -w . ] || { [ -d .git ] && [ ! -w .git ]; }; then
@@ -70,13 +75,13 @@ jobs:
               echo "Set up a git checkout in $DEPLOY_PATH"
             fi
             # Fetch by URL with the token: nothing is saved in .git/config.
-            git -c credential.helper= fetch --prune --quiet \
+            git -c credential.helper= fetch --prune \
               "https://x-access-token:${DEPLOY_TOKEN}@github.com/${DEPLOY_REPO}.git" \
               "+refs/heads/${DEPLOY_BRANCH}:refs/remotes/origin/${DEPLOY_BRANCH}"
             if [ "$first" = 1 ]; then
-              git checkout -q -f -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"  # replaces copied files
+              git checkout -f -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"  # replaces copied files
             else
-              git checkout -q -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
+              git checkout -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
             fi
             if [ ! -f .env ]; then
               echo "::error::$DEPLOY_PATH/.env is missing on the server: create it from .env.example (ENVIRONMENT=prod, DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, POSTGRES_PASSWORD), then re-run this workflow." >&2
