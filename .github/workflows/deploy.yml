@@ -2,7 +2,8 @@ name: Deploy
 
 # Every push to `main` or `dev` (including merged pull requests) runs the full CI
 # and, if it passes, deploys that branch over SSH:
-#   fetch <sha> into /app (set up on the first run)  →  docker compose up -d --build
+#   fetch <sha> into ~/OrgService of the deploy user (set up on the first run)
+#   →  docker compose up -d --build
 # Each branch deploys with the GitHub Environment of the same name (`main`, `dev`),
 # so each has its own server / folder.
 # Server setup and rollback: .opencode/obsidian/Procedures/Deploying.md
@@ -30,13 +31,16 @@ jobs:
     runs-on: ubuntu-latest
     # Secrets live in Settings → Environments → <branch> (`main` and `dev`):
     #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PORT (optional)
-    # The checkout path on the server is not secret; it is fixed below.
+    # The checkout path on the server is not secret: ~/OrgService of the deploy user,
+    # or the Environment variable DEPLOY_PATH (Settings → Environments → <branch> →
+    # Variables). It must be under the user's home when Docker is the snap package,
+    # which cannot see /app or other folders outside /home.
     environment: ${{ github.ref_name }}
     steps:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
         env:
-          DEPLOY_PATH: /app
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'OrgService' }}  # relative = under $HOME
           DEPLOY_SHA: ${{ github.sha }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
           DEPLOY_REPO: ${{ github.repository }}
@@ -58,7 +62,7 @@ jobs:
               echo "::error::$(whoami) cannot write to $DEPLOY_PATH (owned by $(stat -c %U .)). On the server, once: sudo chown -R $(whoami): $DEPLOY_PATH" >&2
               exit 1
             fi
-            # First run: /app becomes a checkout here; files already in it (.env) stay.
+            # First run: the folder becomes a checkout here; files already in it (.env) stay.
             first=0
             if [ ! -d .git ]; then
               git init -q

@@ -245,7 +245,7 @@ The header profile menu selects the working **organization** and then an optiona
 - **Pull request into `dev`/`main`** → `.github/workflows/ci.yml` runs lint (ruff), `pip-audit` and pytest (Postgres 16).
 - **Push/merge to `main` or `dev`** → `.github/workflows/deploy.yml` reruns the CI and, if it passes, SSHes into the server, checks out the pushed commit and runs `docker compose -f docker-compose.yml up -d --build`, then waits for a health check.
 - The same `docker-compose.yml` runs locally and on the server; the server's `.env` decides the mode. Set `ENVIRONMENT=prod` there (Daphne, for HTTP and WebSockets, instead of runserver). Postgres is published on `127.0.0.1` only, and the demo dataset (known passwords) is seeded by default only when `ENVIRONMENT=dev` — elsewhere it needs `SEED_DATA=1`.
-- Required secrets, in a GitHub Environment named after each branch (`main`, `dev`): `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, optional `DEPLOY_PORT`. The server checkout lives at `/app` (set in `deploy.yml`) and keeps its own `.env`.
+- Required secrets, in a GitHub Environment named after each branch (`main`, `dev`): `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, optional `DEPLOY_PORT`. The server checkout lives at `~/OrgService` of the deploy user (override with the Environment variable `DEPLOY_PATH`; it must be under `/home` when Docker is a snap) and keeps its own `.env`.
 - Server setup and rollback: `.opencode/obsidian/Procedures/Deploying.md`.
 
 ---
