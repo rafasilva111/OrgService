@@ -95,6 +95,9 @@ _RESET_PREFIXES = (
     "people_",
     "documents_",
 )
+#: Reference rows created by migrations, not by this command: a reset keeps them
+#: (``services.0003`` creates the service types the seed looks up).
+_RESET_KEEP = ("services_servicetype",)
 
 
 # Demo users who are also Django superusers + staff (every permission, admin site).
@@ -148,6 +151,7 @@ class Command(BaseCommand):
         orgs = self._seed_org_tree()
         services = self._seed_services(orgs)
         people = self._seed_people(orgs, services)
+        self._seed_teams(services, people)
         self._seed_citizens(orgs)
         self._seed_offering_types()
         self._seed_skills()
@@ -182,7 +186,7 @@ class Command(BaseCommand):
         tables = [
             t.name
             for t in connection.introspection.get_table_list(connection.cursor())
-            if t.name.startswith(_RESET_PREFIXES)
+            if t.name.startswith(_RESET_PREFIXES) and t.name not in _RESET_KEEP
         ]
         if not tables:
             self.stdout.write(self.style.WARNING("No domain tables to reset."))
@@ -192,6 +196,11 @@ class Command(BaseCommand):
         flush = connection.ops.sql_flush(
             no_style(), tables, reset_sequences=True, allow_cascade=True
         )
+        if connection.vendor == "postgresql":
+            # Inside a transaction (e.g. a test) rows written earlier may still have
+            # deferred FK checks pending, and TRUNCATE refuses those tables.
+            with connection.cursor() as cur:
+                cur.execute("SET CONSTRAINTS ALL IMMEDIATE")
         connection.ops.execute_sql_flush(flush)
         self.stdout.write(self.style.WARNING(f"Reset {len(tables)} domain tables."))
         with connection.cursor() as cur:
@@ -566,6 +575,25 @@ class Command(BaseCommand):
             )
         return people
 
+    #: {service: {team: member usernames}}: picked as a whole in «Quem realiza».
+    TEAMS = {
+        "Cemitérios": {
+            "Team A": ("a.santos", "c.oliveira"),
+            "Team B": ("p.lopes", "p.nunes"),
+        },
+    }
+
+    def _seed_teams(self, services, people):
+        from apps.services.models import Team
+
+        for service_name, teams in self.TEAMS.items():
+            for name, usernames in teams.items():
+                team, created = Team.objects.get_or_create(
+                    service=services[service_name], name=name
+                )
+                if created:
+                    team.members.set([people[username] for username in usernames])
+
     def _seed_citizens(self, orgs):
         """Citizen-portal demo accounts (/citizen/). The username is the email,
         as for citizens who sign up; they get no OrganizationMembership — the
@@ -898,9 +926,11 @@ class Command(BaseCommand):
                     240,
                 ),
                 ("prepare", "Preparar sepultura", StepType.TASK, 40, role_op, [], 1440),
-                ("burial", "Realizar inumação", StepType.TASK, 50, role_op, [], None),
-                ("register", "Registar inumação", StepType.TASK, 60, role_sm, [], 1440),
-                ("end", "Fim", StepType.END, 70, None, [], None),
+                # «Criar agendamento» → «Executar agendamento» (demo_step_functions).
+                ("schedule_funeral", "Agendar funeral", StepType.TASK, 50, role_sm, [], 1440),
+                ("burial", "Realizar inumação", StepType.TASK, 60, role_op, [], None),
+                ("register", "Registar inumação", StepType.TASK, 70, role_sm, [], 1440),
+                ("end", "Fim", StepType.END, 80, None, [], None),
             ],
             created_by="p.lopes",
             offering_type="FUNERAL",
@@ -1647,6 +1677,7 @@ class Command(BaseCommand):
                 "validate",
                 "assign_grave",
                 "prepare",
+                "schedule_funeral",
                 "burial",
                 "register",
             ),

@@ -148,49 +148,6 @@ def test_optional_cemetery_productivity_seed_is_complete_and_idempotent(seeded):
     assert executions.count() == 24
 
 
-def test_reduce_legacy_cemetery_productivity_preserves_selected_executions(seeded, monkeypatch):
-    from django.contrib.contenttypes.models import ContentType
-    from django.core.management.base import CommandError
-    from django.db.models import F
-
-    from apps.common.management.commands import seed_cemetery_productivity as seed
-    from apps.offerings.models import ExecutionNote, OfferingExecution, TaskStatus
-
-    monkeypatch.setattr(seed, "DEMO_COUNT", 100)
-    call_command("seed_cemetery_productivity", verbosity=0)
-    monkeypatch.setattr(seed, "DEMO_COUNT", 24)
-    requests = Request.objects.filter(description__startswith=seed.MARKER)
-    request_type = ContentType.objects.get_for_model(Request)
-    last = requests.get(description=seed.marker(100))
-    execution = OfferingExecution.objects.get(subject_type=request_type, subject_id=last.pk)
-    note = ExecutionNote.objects.create(execution=execution, body="Preserve me")
-    kept_ids = set(
-        requests.filter(
-            description__in={seed.marker(i) for i in seed.retained_legacy_indices()}
-        ).values_list("pk", flat=True)
-    )
-    with pytest.raises(CommandError, match="reduce-legacy"):
-        call_command("seed_cemetery_productivity", verbosity=0)
-    call_command("seed_cemetery_productivity", "--reduce-legacy", verbosity=0)
-    assert set(requests.values_list("pk", flat=True)) == kept_ids
-    assert ExecutionNote.objects.filter(pk=note.pk, execution=execution).exists()
-    executions = OfferingExecution.objects.filter(
-        subject_type=request_type, subject_id__in=kept_ids
-    )
-    assert executions.count() == 24
-    assert (
-        executions.filter(
-            tasks__status=TaskStatus.DONE,
-            tasks__completed_at__gt=F("tasks__deadline"),
-        )
-        .distinct()
-        .count()
-        >= 6
-    )
-    call_command("seed_cemetery_productivity", verbosity=0)
-    assert requests.count() == 24
-
-
 def test_seeded_superuser_can_navigate_without_operational_participation(seeded, client):
     from django.urls import reverse
 
@@ -443,7 +400,14 @@ def test_seeded_cemetery_executions_are_visible_consistent_and_idempotent(seeded
     ids = set(executions.values_list("pk", flat=True))
     completed_steps = {
         "Limpar cemitério": ["plan", "clean", "verify"],
-        "Realizar um funeral": ["validate", "assign_grave", "prepare", "burial", "register"],
+        "Realizar um funeral": [
+            "validate",
+            "assign_grave",
+            "prepare",
+            "schedule_funeral",
+            "burial",
+            "register",
+        ],
         "Realizar transladação": [
             "validate",
             "approve",
@@ -516,8 +480,10 @@ def test_seeded_cemetery_executions_are_visible_consistent_and_idempotent(seeded
     assert first.status == ExecutionStatus.WAITING
     created_activity.refresh_from_db()
     assert created_activity.actor.full_name == "Sistema"
-    assert sum(execution.tasks.count() for execution in executions) == 20
-    assert TaskActivity.objects.filter(task__execution__in=executions).count() == 77
+    assert (
+        sum(execution.tasks.count() for execution in executions) == 21
+    )  # incl. «Agendar funeral» in the completed funeral
+    assert TaskActivity.objects.filter(task__execution__in=executions).count() == 81
 
 
 def test_seed_does_not_restore_tasks_after_execution_moves_to_another_step(seeded):
@@ -590,6 +556,7 @@ def _main_path(offering):
                 "Validar documentação",
                 "Atribuir sepultura",
                 "Preparar sepultura",
+                "Agendar funeral",
                 "Realizar inumação",
                 "Registar inumação",
                 "Fim",
@@ -628,42 +595,8 @@ def test_funeral_has_no_notification_step(seeded):
 
     funeral = OfferingStep.objects.filter(offering__name="Realizar um funeral")
     assert not funeral.filter(step_type=StepType.NOTIFY).exists()
-    assert not funeral.filter(code="notify_missing_docs").exists()
     assert not funeral.get(code="validate").outgoing.filter(outcome="FAILURE").exists()
-    assert [step.order for step in funeral.order_by("order")] == [10, 20, 30, 40, 50, 60, 70]
-
-
-def test_reseeding_removes_the_obsolete_notification_step(seeded):
-    from apps.common.demo_step_functions import apply_step_functions
-    from apps.offerings.models import OfferingStep, OfferingTransition, StepType, TransitionOutcome
-    from apps.services.models import Service
-
-    service = Service.objects.get(name="Cemitérios")
-    validate = OfferingStep.objects.get(offering__name="Realizar um funeral", code="validate")
-    end = OfferingStep.objects.get(offering__name="Realizar um funeral", code="end")
-    old = OfferingStep.objects.create(
-        offering=validate.offering,
-        code="notify_missing_docs",
-        name="Notificar requerente",
-        step_type=StepType.NOTIFY,
-        order=65,
-        message="x",
-    )
-    OfferingTransition.objects.create(
-        offering=validate.offering,
-        from_step=validate,
-        to_step=old,
-        outcome=TransitionOutcome.FAILURE,
-    )
-    OfferingTransition.objects.create(
-        offering=validate.offering,
-        from_step=old,
-        to_step=end,
-        outcome=TransitionOutcome.SUCCESS,
-    )
-    apply_step_functions(service)
-    assert not OfferingStep.objects.filter(pk=old.pk).exists()
-    assert not validate.outgoing.filter(outcome=TransitionOutcome.FAILURE).exists()
+    assert [step.order for step in funeral.order_by("order")] == [10, 20, 30, 40, 50, 60, 70, 80]
 
 
 def test_every_seeded_offering_is_publishable(seeded):
@@ -733,8 +666,8 @@ def test_funeral_total_sla_counts_the_external_step(seeded):
     assert prepare.is_external and prepare.responsible_role.code == "OPERATOR"
     assert prepare.sla_minutes == maintenance.sla_minutes == 2880  # 1d triage + 1d verify
     funeral = ServiceOffering.objects.get(name="Realizar um funeral")
-    # validate 4h + assign 4h + prepare 2d + burial 0 + register 1d
-    assert funeral.sla_minutes == 240 + 240 + 2880 + 0 + 1440
+    # validate 4h + assign 4h + prepare 2d + schedule 1d + burial 0 + register 1d
+    assert funeral.sla_minutes == 240 + 240 + 2880 + 1440 + 0 + 1440
     assert all(o.sla_minutes is not None for o in ServiceOffering.objects.all())
 
 
@@ -821,3 +754,13 @@ def _pdf_text(content):
     import pymupdf
 
     return "".join(page.get_text() for page in pymupdf.open(stream=content, filetype="pdf"))
+
+
+def test_reset_keeps_the_service_types_and_reseeds(seeded):
+    """``--reset`` empties the domain tables but keeps the service types, which
+    a migration creates (services.0003) and the seed looks up."""
+    from apps.services.models import Service, ServiceType
+
+    call_command("seed_default_data", "--reset", verbosity=0)
+    assert ServiceType.objects.count() == 6
+    assert Service.objects.filter(name="Cemitérios").exists()

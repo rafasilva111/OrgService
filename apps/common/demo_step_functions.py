@@ -288,6 +288,17 @@ FORM_DOCUMENTS = {
 
 #: {offering: {step code: (function, settings)}}
 STEP_FUNCTIONS = {
+    "Limpar cemitério": {
+        "plan": (
+            "create_appointment",
+            {
+                "title": "Limpeza do cemitério",
+                "description": "Data, hora e equipa da limpeza do cemitério.",
+            },
+        ),
+        # Handed to «Limpeza de espaço público»: that team carries the cleaning out.
+        "clean": ("execute_appointment", {}),
+    },
     "Realizar um funeral": {
         "validate": ("extract_document_data", {}),
         # The grave's code, a context variable used by the «Auto de inumação».
@@ -309,6 +320,11 @@ STEP_FUNCTIONS = {
                 "decision": False,
             },
         ),
+        "schedule_funeral": (
+            "create_appointment",
+            {"title": "Funeral", "description": "Data, hora e local do funeral."},
+        ),
+        "burial": ("execute_appointment", {}),
         "register": ("fill_document", {"template": "auto_inumacao"}),
     },
     "Realizar transladação": {
@@ -325,12 +341,6 @@ STEP_FUNCTIONS = {
         "register": ("fill_document", {"template": "auto_transladacao"}),
     },
 }
-
-#: Seeded steps that no longer exist: the requester is told by the request's
-#: status notification (``apps.notifications.notify.status_changed``), not by a
-#: «Notificar requerente» step. Removed from databases seeded before, unless a
-#: run already used them.
-REMOVED_STEPS = {"Realizar um funeral": ("notify_missing_docs",)}
 
 
 def seed_document_types():
@@ -393,21 +403,6 @@ def apply_step_functions(service):
             OfferingStep.objects.filter(offering=offering, code=code).exclude(
                 function=function
             ).update(step_type=StepType.FUNCTION, function=function, function_config=config)
-    remove_obsolete_steps(service)
-
-
-def remove_obsolete_steps(service):
-    """Delete the ``REMOVED_STEPS`` of the Cemitérios v1 offerings (with their
-    transitions), keeping any step an execution already used."""
-    for name, codes in REMOVED_STEPS.items():
-        for step in OfferingStep.objects.filter(
-            offering__service=service,
-            offering__name=name,
-            offering__version=1,
-            code__in=codes,
-        ):
-            if not step.execution_tasks.exists() and not step.active_executions.exists():
-                step.delete()
 
 
 def demo_pdf(key: str, answers: dict) -> bytes:

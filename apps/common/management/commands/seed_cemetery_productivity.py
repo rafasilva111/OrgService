@@ -1,6 +1,7 @@
 """Create a repeatable, explicitly requested cemetery productivity dataset."""
 
 import calendar
+import re
 from datetime import datetime, time, timedelta
 
 from django.contrib.contenttypes.models import ContentType
@@ -30,19 +31,18 @@ from apps.services.models import Service
 MARKER = "[demo-cemetery-productivity-v1:"
 OFFERINGS = ("Limpar cemitério", "Realizar um funeral", "Realizar transladação")
 DEMO_COUNT = 24
-LEGACY_COUNT = 100
 
 
 #: Steps whose tasks a person finishes (the built-in functions all end with one).
 PERSON_STEP_TYPES = (StepType.TASK, StepType.APPROVAL, StepType.GATEWAY, StepType.FUNCTION)
 
 
+#: An untouched marker, whatever its number.
+MARKER_PATTERN = re.compile(re.escape(MARKER) + r"\d{3}\] Dados fictícios\.")
+
+
 def marker(index):
     return f"{MARKER}{index:03d}] Dados fictícios."
-
-
-def retained_legacy_indices():
-    return {round(index * (LEGACY_COUNT - 1) / (DEMO_COUNT - 1)) + 1 for index in range(DEMO_COUNT)}
 
 
 def three_months_before(day):
@@ -105,13 +105,6 @@ def sample_answers(name, started, index):
 class Command(BaseCommand):
     help = "Add 24 fictitious cemetery requests and executions for productivity demos."
 
-    def add_arguments(self, parser):
-        parser.add_argument(
-            "--reduce-legacy",
-            action="store_true",
-            help="Remove 76 of the original 100 marked demo requests and their executions.",
-        )
-
     def handle(self, *args, **options):
         # Demo data is history, not news: nobody is notified about it.
         from apps.notifications.notify import notifications_muted
@@ -155,25 +148,18 @@ class Command(BaseCommand):
                 Service.objects.select_for_update().get(pk=service.pk)
                 existing = Request.objects.filter(service=service, description__startswith=MARKER)
                 if existing.exists():
+                    # A full cohort: DEMO_COUNT distinct, untouched markers (databases
+                    # reduced from the old 100-request cohort keep other numbers).
                     markers = set(existing.values_list("description", flat=True))
-                    expected = {marker(i) for i in range(1, DEMO_COUNT + 1)}
-                    retained = {marker(i) for i in retained_legacy_indices()}
-                    legacy = {marker(i) for i in range(1, LEGACY_COUNT + 1)}
-                    if existing.count() == DEMO_COUNT and markers in (expected, retained):
+                    pristine = {m for m in markers if MARKER_PATTERN.fullmatch(m)}
+                    if existing.count() == DEMO_COUNT and len(pristine) == DEMO_COUNT:
                         self.stdout.write(
                             f"The {DEMO_COUNT} marked demo requests already exist; nothing changed."
                         )
                         return
-                    if (
-                        options["reduce_legacy"]
-                        and existing.count() == LEGACY_COUNT
-                        and markers == legacy
-                    ):
-                        self.reduce_legacy(existing, request_type, now)
-                        return
                     raise CommandError(
                         f"Found {existing.count()} marked requests with an incomplete or altered "
-                        "cohort; inspect first. To reduce the original cohort, pass --reduce-legacy."
+                        "cohort; inspect them first."
                     )
                 for index in range(DEMO_COUNT):
                     name = OFFERINGS[index % len(OFFERINGS)]
@@ -323,92 +309,3 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Created {DEMO_COUNT} cemetery demo requests and executions.")
         )
-
-    def reduce_legacy(self, existing, request_type, now):
-        retained = {marker(i) for i in retained_legacy_indices()}
-        requests = list(existing.select_for_update())
-        executions = list(
-            OfferingExecution.objects.select_for_update().filter(
-                subject_type=request_type, subject_id__in=[request.pk for request in requests]
-            )
-        )
-        by_request = {}
-        for execution in executions:
-            if execution.subject_id in by_request:
-                raise CommandError("A demo request has multiple executions; inspect first.")
-            by_request[execution.subject_id] = execution
-        if len(by_request) != LEGACY_COUNT:
-            raise CommandError("A demo request is missing its execution; inspect first.")
-
-        kept = [request for request in requests if request.description in retained]
-        removed = [request for request in requests if request.description not in retained]
-        changed = 0
-        for request in sorted(kept, key=lambda item: item.description):
-            execution = by_request[request.pk]
-            if execution.status != ExecutionStatus.COMPLETED:
-                continue
-            tasks = list(execution.tasks.select_related("step").order_by("step__order", "pk"))
-            manual = [task for task in tasks if task.step.step_type in PERSON_STEP_TYPES]
-            if not manual:
-                raise CommandError(f"Execution {execution.pk} has no manual task; inspect first.")
-            task = manual[-1]
-            if task.status != TaskStatus.DONE or not task.started_at or not task.completed_at:
-                raise CommandError(f"Execution {execution.pk} has an incomplete final task.")
-            if task.deadline is None or task.completed_at > task.deadline:
-                continue
-            if execution.completed_at != task.completed_at:
-                raise CommandError(
-                    f"Execution {execution.pk} has a modified timeline; inspect first."
-                )
-            completed = task.activities.filter(action="completed")
-            if completed.count() != 1:
-                raise CommandError(f"Task {task.pk} has an unexpected completion history.")
-            finish = task.deadline + timedelta(hours=1)
-            if finish > now:
-                continue
-            for notification_task in (
-                item for item in tasks if item.step.step_type == StepType.NOTIFY
-            ):
-                if (
-                    notification_task.started_at != task.completed_at
-                    or notification_task.completed_at != task.completed_at
-                ):
-                    raise CommandError(
-                        f"Execution {execution.pk} has a modified notification timeline."
-                    )
-                OfferingTask.objects.filter(pk=notification_task.pk).update(
-                    started_at=finish, completed_at=finish, created_at=finish
-                )
-                notification_task.activities.filter(action="notified").update(created_at=finish)
-                notification_task.notifications.filter(read_at__isnull=False).update(read_at=finish)
-            OfferingTask.objects.filter(pk=task.pk).update(completed_at=finish)
-            completed.update(created_at=finish)
-            OfferingExecution.objects.filter(pk=execution.pk).update(completed_at=finish)
-            changed += 1
-        if changed < 3:
-            raise CommandError(
-                "Not enough completed demo tasks could be made overdue; inspect first."
-            )
-
-        attachments = [
-            (attachment.file.storage, attachment.file.name)
-            for request in removed
-            for attachment in request.attachments.all()
-            if attachment.file
-        ]
-        OfferingExecution.objects.filter(
-            pk__in=[by_request[request.pk].pk for request in removed]
-        ).delete()
-        Request.objects.filter(pk__in=[request.pk for request in removed]).delete()
-        transaction.on_commit(lambda: self.delete_attachments(attachments))
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Kept {len(kept)} demo executions, removed {len(removed)}, "
-                f"and made {changed} completed tasks exceed their SLA."
-            )
-        )
-
-    @staticmethod
-    def delete_attachments(attachments):
-        for storage, name in attachments:
-            storage.delete(name)
