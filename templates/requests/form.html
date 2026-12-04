@@ -23,14 +23,19 @@
       {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
     </div>
     {% endif %}
-    <div class="grid gap-4 sm:grid-cols-2">
-      {% apex_field form.service %}
-      {% apex_field form.offering %}
+    {# Location cascade (not posted): narrows the Service list to the chosen District/Municipality/Parish. #}
+    <div x-data="requestLocation()" class="space-y-4">
+      {% include "common/_location_cascade.html" %}
+      <p x-show="noServices" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{% translate 'There are no services you can make requests for in this location.' %}</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% form_field form.service %}
+        {% form_field form.offering %}
+      </div>
     </div>
     <fieldset x-show="offeringSelected" x-cloak class="mt-4 space-y-3 rounded-lg border border-zinc-200 p-4">
       <legend class="px-1 text-sm font-semibold text-zinc-800">{% translate 'Request form' %}</legend>
-      {% apex_field form.title %}
-      {% apex_field form.description %}
+      {% form_field form.title %}
+      {% form_field form.description %}
       {# The chosen offering's own questions (swapped in over HTMX when it changes). #}
       {% include "requests/_offering_form_fields.html" %}
     </fieldset>
@@ -42,4 +47,5 @@
   <aside id="offering-steps" class="min-w-0 grow basis-[40rem] lg:sticky lg:top-6">{% include "requests/_steps_panel.html" with steps=offering_steps %}</aside>
   </div>
 </div>
+
 {% endblock content %}

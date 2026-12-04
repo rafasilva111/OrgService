@@ -529,7 +529,9 @@ def test_organization_dashboard_links_use_org_subtree_filter(
     assert f"/incidents/?organization={municipality.pk}&amp;status=ACTIVE" in body
     assert f"/problems/?organization={municipality.pk}" in body
     assert f"/changes/?organization={municipality.pk}" in body
-    assert f"/service-offerings/executions/?organization={municipality.pk}" in body
+    assert (
+        f"/service-offerings/tasks/?scope=organization&amp;organization={municipality.pk}" in body
+    )
     assert f"/organizations/?parent={municipality.pk}" in body
     assert f"/people/?organization={municipality.pk}" in body
 
@@ -754,56 +756,6 @@ def test_changes_organization_filter_covers_service_and_direct_org(
     assert "Change direct org" in body
 
 
-def test_executions_organization_filter_matches_subtree(
-    client, make_user, make_person, make_role, make_membership, org_tree, make_service
-):
-    from apps.offerings.models import OfferingExecution, ServiceOffering
-
-    service_a = make_service(org_tree["parish_a"], "Exec Svc A")
-    service_b = make_service(org_tree["parish_b"], "Exec Svc B")
-    offering_a = ServiceOffering.objects.create(
-        service=service_a, name="WF A", version=1, status="ACTIVE"
-    )
-    offering_b = ServiceOffering.objects.create(
-        service=service_b, name="WF B", version=1, status="ACTIVE"
-    )
-    OfferingExecution.objects.create(offering=offering_a)
-    OfferingExecution.objects.create(offering=offering_b)
-
-    user = _filter_member(
-        make_user,
-        make_person,
-        make_role,
-        make_membership,
-        org_tree["municipality"],
-        ["offering.view", "service.view", "organization.view"],
-        "execorg",
-    )
-    assert client.login(username=user.username, password="x")
-
-    body = client.get(reverse("offerings:executions")).content.decode()
-    assert '<select name="organization"' in body
-    assert '<select name="service"' in body
-    assert body.index('name="organization"') < body.index('name="service"')
-
-    body = client.get(
-        reverse("offerings:executions"), {"organization": org_tree["municipality"].pk}
-    ).content.decode()
-    assert "WF A" in body
-    assert "WF B" in body
-
-    body = client.get(
-        reverse("offerings:executions"), {"organization": org_tree["parish_a"].pk}
-    ).content.decode()
-    assert "WF A" in body
-    assert "WF B" not in body
-
-
-# ---------------------------------------------------------------------------
-# Header scope (session) flows into list views
-# ---------------------------------------------------------------------------
-
-
 def _set_header_scope(client, org, service=None, role="ctxrole"):
     session = client.session
     session["org_context"] = {"pk": org.pk}
@@ -947,40 +899,6 @@ def test_requests_list_follows_header_organization_scope(
     ).content.decode()
     assert "Req A" in body
     assert "Req B" in body
-
-
-def test_executions_list_follows_header_service_scope(
-    client, make_user, make_person, make_role, make_membership, org_tree, make_service
-):
-    from apps.offerings.models import OfferingExecution, ServiceOffering
-
-    target = make_service(org_tree["municipality"], "Exec Target")
-    other = make_service(org_tree["municipality"], "Exec Other")
-    wf_target = ServiceOffering.objects.create(
-        service=target, name="WF Target", version=1, status="ACTIVE"
-    )
-    wf_other = ServiceOffering.objects.create(
-        service=other, name="WF Other", version=1, status="ACTIVE"
-    )
-    OfferingExecution.objects.create(offering=wf_target)
-    OfferingExecution.objects.create(offering=wf_other)
-
-    user = _filter_member(
-        make_user,
-        make_person,
-        make_role,
-        make_membership,
-        org_tree["municipality"],
-        ["offering.view", "service.view", "organization.view"],
-        "ctxexec",
-    )
-    assert client.login(username=user.username, password="x")
-    _set_header_scope(client, org_tree["municipality"], target)
-
-    body = client.get(reverse("offerings:executions")).content.decode()
-    assert "WF Target" in body
-    assert "WF Other" not in body
-    assert f'<option value="{target.pk}" selected>' in body
 
 
 def test_offerings_list_follows_header_service_scope(
@@ -1352,3 +1270,28 @@ def test_resources_service_filter_is_dropdown(
     assert "Dropdown Target Resource" in body
     assert "Dropdown Other Resource" not in body
     assert f'<option value="{target.pk}" selected>' in body
+
+
+def test_dashboard_execution_cards_link_to_service_tasks(
+    client, make_user, make_person, make_role, make_membership, org_tree, make_service
+):
+    org = org_tree["municipality"]
+    service = make_service(org, "Waste")
+    user = _filter_member(
+        make_user,
+        make_person,
+        make_role,
+        make_membership,
+        org,
+        ["offering.view", "service.view", "organization.view"],
+        "taskcards",
+    )
+    assert client.login(username=user.username, password="x")
+
+    org_response = client.get(reverse("dashboard:organization_dashboard", args=[org.pk]))
+    service_response = client.get(reverse("dashboard:service_dashboard", args=[service.pk]))
+    tasks = reverse("offerings:tasks")
+    org_urls = [card["url"] for card in org_response.context["work_stats"]]
+    service_urls = [card["url"] for card in service_response.context["health"]]
+    assert f"{tasks}?scope=organization&organization={org.pk}" in org_urls
+    assert f"{tasks}?scope=service&service={service.pk}" in service_urls

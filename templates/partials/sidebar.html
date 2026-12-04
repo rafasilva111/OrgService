@@ -1,12 +1,10 @@
-{% load i18n ui %}
+{% load i18n static ui %}
 <aside
   class="fixed inset-y-0 left-0 z-40 flex w-72 flex-col overflow-y-auto bg-zinc-950 text-zinc-200 transition-transform lg:translate-x-0 lg:static"
   :class="open ? 'translate-x-0' : '-translate-x-full'"
 >
   <div class="flex items-center gap-3 px-5 py-5">
-    <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30">
-      {% icon "dashboard" class_name="size-5" %}
-    </div>
+    <img src="{% static 'brand/favicon.svg' %}" alt="" class="size-11 shrink-0 rounded-xl shadow-lg shadow-black/30">
     <div class="min-w-0">
       <p class="truncate text-sm font-semibold text-white" title="{% translate 'OrgService Platform' %}">{% translate 'OrgService Platform' %}</p>
       <p class="truncate text-xs text-zinc-400" title="{% translate 'Municipal operations' %}">{% translate 'Municipal operations' %}</p>
@@ -77,6 +75,6 @@
   </nav>
 
   <div class="border-t border-zinc-800 px-5 py-4 text-xs">
-    <p class="text-zinc-500">{% translate 'OrgService Platform — apex-guided UI' %}</p>
+    <p class="text-zinc-500">{% translate 'OrgService Platform' %}</p>
   </div>
 </aside>

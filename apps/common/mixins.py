@@ -14,32 +14,41 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.views.generic import DetailView, ListView, View
 
+from apps.common.permission_cache import get_request_cache
+
 
 def user_has_permission_code(user, code: str) -> bool:
-    from apps.access.models import RolePermission
-
     if not user or not getattr(user, "is_authenticated", False) or not user.is_active:
         return False
     if code == "people.view":
+        # Intended: every logged-in account may browse the people directory.
         return True
     if getattr(user, "is_superuser", False):
         return True
-    grants = RolePermission.objects.filter(
-        permission__code=code,
-        active=True,
-        role__memberships__active=True,
-        role__memberships__person__user=user,
-        role__memberships__person__active=True,
-        role__memberships__person__deleted_at__isnull=True,
-        role__active=True,
-        role__deleted_at__isnull=True,
-        role__memberships__organization__active=True,
-        role__memberships__organization__deleted_at__isnull=True,
-    ).prefetch_related("grant_scopes")
-    return any(
-        not grant.grant_scopes.all() or any(scope.active for scope in grant.grant_scopes.all())
-        for grant in grants
-    )
+    cache = get_request_cache()
+    key = ("code", user.pk, code)
+    if cache is not None and key in cache:
+        return cache[key]
+    result = _has_permission_code(user, code)
+    if cache is not None:
+        cache[key] = result
+    return result
+
+
+def _has_permission_code(user, code: str) -> bool:
+    """Does any live membership's role grant ``code`` (unscoped or via an active scope)?
+
+    Reads the same per-request membership / role-permission data as
+    ``authorization_scope_q``, so the two never disagree on who is active.
+    """
+    from apps.common.authorization import _active_memberships, _role_permissions_for_membership
+
+    for membership in _active_memberships(user):
+        for grant in _role_permissions_for_membership(membership, code):
+            scopes = grant.grant_scopes.all()
+            if not scopes or any(scope.active for scope in scopes):
+                return True
+    return False
 
 
 def user_has_any_permission(user, codes) -> bool:
@@ -219,24 +228,3 @@ def org_filter_choices(view):
         (str(o.pk), o.name)
         for o in visible_orgs(view.request.user).alive().order_by("path").only("id", "name")
     ]
-
-
-def visible_org_ids(user):
-    """Organization ids the user may see (empty means superuser sees all).
-
-    Mirrors ``Service.objects.visible_to`` semantics: unrestricted memberships
-    contribute their whole organizational subtree; service-restricted
-    memberships contribute only the organizations of their allowed services.
-    The union now comes from ``GrantScope`` when present, falling back to the
-    legacy membership behavior when no scope exists.
-    """
-    from apps.common.authorization import authorization_scope_q
-    from apps.organizations.models import Organization
-
-    if getattr(user, "is_superuser", False):
-        return []
-
-    scope = authorization_scope_q(Organization, user, None)
-    if scope is None:
-        return []
-    return list(Organization.objects.filter(scope).values_list("pk", flat=True).distinct())

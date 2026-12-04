@@ -1,0 +1,86 @@
+{% load i18n ui %}{# What was read from one file: OCR, fields, checks. A file's reading (with doc.stage) or a step's report. open=True shows it expanded; editable=True adds the «Validar» buttons. #}
+<details class="group"{% if open %} open{% endif %}>
+<summary class="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+  {% include "common/_chevron.html" %}
+  <span class="min-w-0 flex-1">
+    <span class="block truncate font-medium text-zinc-800">{{ doc.document_label|default:doc.name }}</span>
+    {% if doc.document_label %}<span class="block truncate text-[11px] text-zinc-400" title="{{ doc.name }}">{{ doc.name }}</span>{% endif %}
+  </span>
+  {# How confidently the file was read (OCR score; a field read empty counts as 0). #}
+  {% if doc.ocr_confidence is not None %}<span class="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">{% translate 'Confidence' %} <span class="font-medium {% if doc.ocr_confidence > 95 %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ doc.ocr_confidence }}%</span></span>{% elif doc.ocr %}<span class="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">OCR</span>{% endif %}
+  {% if doc.stage %}{% include "requests/_file_stage.html" with stage=doc.stage attachment=doc.attachment %}
+  {% elif doc.attachment|file_validated %}{# A step's report, once a person validated the file. #}
+  <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">✓ {% translate 'Validated' %}</span>
+  {% else %}{# A step's own report: how the reading went, never a validation (only a person validates). #}
+  {# "auto_accepted"/"review_required": results stored before «read" existed — they were read too. #}
+  {% if doc.state == "read" or doc.state == "auto_accepted" or doc.state == "review_required" %}
+  {# Read, not yet validated by a person: same badge as the step «À espera de validação». #}
+  {% if not hide_awaiting_badge %}<span class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-300">{% translate 'Awaiting validation' %}</span>{% endif %}
+  {% else %}
+  <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium {% if doc.state == 'ok' %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200{% elif doc.state == 'problem' or doc.state == 'failed' %}bg-red-50 text-red-700 ring-1 ring-inset ring-red-200{% else %}bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200{% endif %}">
+    {% if doc.state == "ok" %}{% translate 'Checks passed' %}{% elif doc.state == "problem" %}{% translate 'Problem' %}{% elif doc.state == "failed" %}{% translate 'Failed' %}{% else %}{% translate 'Not confirmed' %}{% endif %}
+  </span>
+  {% endif %}
+  {% endif %}
+</summary>
+<div class="border-t border-zinc-100 px-3 pb-2 pt-1">
+{% if doc.error %}<p class="mt-1 text-red-700">✕ {{ doc.error }}</p>{% endif %}
+{% if doc.fields_error %}<p class="mt-1 text-amber-700">⚠ {% translate 'Fields not extracted:' %} {{ doc.fields_error }}</p>{% endif %}
+{% if doc.fields %}
+{# editable (the «Validar» page): each value has a «Validar» button that saves it in the background (script in requests/validate.html). #}
+{% with validations=doc.attachment|file_validations %}
+<div class="mt-1">
+  <table class="w-full table-fixed">
+    <colgroup><col class="w-1/3"><col class="w-1/3"><col class="w-1/3"></colgroup>
+    <thead class="text-left text-[11px] uppercase tracking-wide text-zinc-400">
+      <tr><th class="py-1 pr-2 font-medium">{% translate 'Field' %}</th><th class="py-1 pr-2 font-medium">{% translate 'Estimated value' %}</th><th class="py-1 font-medium">{% translate 'Validation' %}</th></tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      {% for f in doc.fields %}
+      <tr class="align-top">
+        <td class="break-words py-1 pr-2 font-medium text-zinc-700">{{ f.label }}
+          {% if user.is_staff %}{% with why=f.reasons|ocr_reasons %}{% if f.verified_by or why %}<div class="text-[11px] font-normal text-zinc-500" title="{% translate 'Why' %}">{% if f.verified_by %}{{ f.verified_by }}{% else %}{{ why|join:"; " }}{% endif %}</div>{% endif %}{% endwith %}{% endif %}</td>
+        <td class="break-words py-1 pr-2 text-zinc-800">{% if f.value %}{{ f.value }}{% elif f.candidates %}<span class="text-amber-700">{{ f.candidates|join:" / " }}</span>{% else %}<span class="text-zinc-400">—</span>{% endif %}
+          {% if f.confidence is not None and f.value %}<div class="text-[11px] text-zinc-400">{% translate 'Confidence' %}: <span class="{% if f.confidence > 0.95 %}text-emerald-700{% else %}text-amber-700{% endif %}">{% widthratio f.confidence 1 100 %}%</span></div>{% elif not f.value and not f.candidates %}<div class="text-[11px] text-amber-700">{% translate 'Not found in the document: write it on the right.' %}</div>{% endif %}</td>
+        {% if editable and doc.reading %}
+        <td class="py-1" data-validate-row data-attachment="{{ doc.attachment }}" data-field="{{ f.code }}"
+            data-saved="{% if f.confirmed %}{{ f.confirmed_value }}{% endif %}" data-confirmed="{% if f.confirmed %}1{% endif %}">
+          <div class="flex gap-1">
+            <input type="text" aria-label="{{ f.label }}" maxlength="500" data-validate-input
+                   value="{% if f.confirmed %}{{ f.confirmed_value }}{% elif f.value %}{{ f.value }}{% elif f.candidates %}{{ f.candidates.0 }}{% endif %}"
+                   class="min-w-0 flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <button type="button" data-validate-button aria-pressed="{% if f.confirmed %}true{% else %}false{% endif %}"
+                    class="shrink-0 rounded px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-60 {% if f.confirmed %}bg-emerald-600 hover:bg-emerald-700{% else %}bg-indigo-600 hover:bg-indigo-700{% endif %}">{% if f.confirmed %}✓ {% translate 'Validated' %}{% else %}{% translate 'Validate' %}{% endif %}</button>
+          </div>
+          <p class="mt-0.5 text-[11px] text-zinc-400" data-validate-by>{% if f.confirmed %}✓ {{ f.confirmed_by }}{% if f.confirmed_at %} · {{ f.confirmed_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}{% endif %}</p>
+          <p class="mt-0.5 hidden text-[11px] text-red-700" data-validate-error role="alert"></p>
+        </td>
+        {% else %}
+        {# A step's report: the value a person validated (the result, possibly corrected). #}
+        {% with v=validations|get_item:f.code %}
+        <td class="break-words py-1">{% if v %}<span class="font-medium text-emerald-700">✓ {{ v.value|default:"—" }}</span>{% if v.estimated_value != v.value %} <span class="rounded bg-amber-50 px-1 text-[11px] text-amber-800 ring-1 ring-inset ring-amber-200">{% translate 'corrected' %}</span>{% endif %}
+          <div class="text-[11px] text-zinc-400">{{ v.validated_by|default:"" }}{% if v.created_at %} · {{ v.created_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</div>{% else %}<span class="text-zinc-400">—</span>{% endif %}</td>
+        {% endwith %}
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endwith %}
+{% endif %}
+<ul class="mt-1 space-y-0.5">
+  {# Passed checks are technical details: staff only. Problems are shown to everyone. #}
+  {% for check in doc.checks %}{% if user.is_staff or check.state != 'ok' %}
+  <li class="{% if check.state == 'ok' %}text-zinc-600{% elif check.state == 'problem' %}text-red-700{% else %}text-amber-700{% endif %}">{% if check.state == "ok" %}✓{% elif check.state == "problem" %}✕{% else %}?{% endif %} {{ check|fn_message }}</li>
+  {% endif %}{% endfor %}
+</ul>
+{% for w in doc.service_warnings %}<p class="mt-1 text-amber-700">⚠ {{ w }}</p>{% endfor %}
+{% if doc.stage_errors or doc.notes %}
+<ul class="mt-1 space-y-0.5">
+  {% for e in doc.stage_errors %}<li class="text-red-700">✕ {{ e }}</li>{% endfor %}
+  {% for n in doc.notes %}<li class="text-zinc-500">ℹ {{ n }}</li>{% endfor %}
+</ul>
+{% endif %}
+</div>
+</details>

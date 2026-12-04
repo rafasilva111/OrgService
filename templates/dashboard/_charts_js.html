@@ -1,0 +1,13 @@
+{# Draws the dashboard charts: each canvas gets the Chart.js config embedded with json_script by the view. #}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.Chart) return;
+    Chart.defaults.font.family = "Inter, ui-sans-serif, system-ui, sans-serif";
+    Chart.defaults.color = "#71717a";
+    [['chart-requests-status', 'requests-chart-data'], ['chart-requests-trend', 'trend-chart-data']].forEach(function (pair) {
+      var canvas = document.getElementById(pair[0]);
+      var data = document.getElementById(pair[1]);
+      if (canvas && data) new Chart(canvas, JSON.parse(data.textContent));
+    });
+  });
+</script>

@@ -14,8 +14,8 @@
   {% endif %}
   <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
     <h2 class="text-sm font-semibold">{% translate 'About your request' %}</h2>
-    {% apex_field form.title %}
-    {% apex_field form.description %}
+    {% form_field form.title %}
+    {% form_field form.description %}
   </section>
   {% if answers_form.specs %}
   <section class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

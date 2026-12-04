@@ -205,9 +205,8 @@ def test_create_resource(client, org_tree, make_service, staff_user):
     assert login(client)
     svc = make_service(org_tree["parish_a"], "Parks")
     resp = client.post(
-        reverse("resources:create"),
+        reverse("resources:create_type", args=["vehicle"]),
         {
-            "resource_type": "VEHICLE",
             "name": "Maintenance Truck",
             "code": "trk-1",
             "organization": org_tree["parish_a"].pk,
@@ -216,6 +215,54 @@ def test_create_resource(client, org_tree, make_service, staff_user):
     )
     assert resp.status_code == 302
     assert Resource.objects.filter(code="trk-1").exists()
+
+
+def _set_context(client, key, pk):
+    session = client.session
+    session[key] = {"pk": pk}
+    session.save()
+
+
+def test_create_resource_locks_header_service_and_its_organization(
+    client, org_tree, make_service, staff_user
+):
+    assert login(client)
+    svc = make_service(org_tree["parish_a"], "Parks")
+    _set_context(client, "service_context", svc.pk)
+    form = client.get(reverse("resources:create_type", args=["vehicle"])).context["form"]
+    assert list(form.fields)[:2] == ["organization", "service"]
+    assert form.fields["service"].disabled and form.fields["organization"].disabled
+    assert form["service"].value() == svc.pk
+    assert form["organization"].value() == org_tree["parish_a"].pk
+
+    # Posted values for locked fields are ignored.
+    other = make_service(org_tree["parish_b"], "Other")
+    resp = client.post(
+        reverse("resources:create_type", args=["vehicle"]),
+        {
+            "name": "Truck",
+            "code": "trk-ctx",
+            "organization": org_tree["parish_b"].pk,
+            "service": other.pk,
+        },
+    )
+    assert resp.status_code == 302
+    resource = Resource.objects.get(code="trk-ctx")
+    assert (resource.service, resource.organization) == (svc, org_tree["parish_a"])
+
+
+def test_create_resource_locks_header_organization_only(
+    client, org_tree, make_service, staff_user
+):
+    assert login(client)
+    mine = make_service(org_tree["parish_a"], "Parks")
+    make_service(org_tree["parish_b"], "Elsewhere")
+    _set_context(client, "org_context", org_tree["parish_a"].pk)
+    form = client.get(reverse("resources:create_type", args=["vehicle"])).context["form"]
+    assert form.fields["organization"].disabled
+    assert form["organization"].value() == org_tree["parish_a"].pk
+    assert not form.fields["service"].disabled
+    assert list(form.fields["service"].queryset) == [mine]
 
 
 def test_create_role_uppercases_code(client, staff_user):

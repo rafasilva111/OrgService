@@ -3,9 +3,9 @@
 from django.utils.translation import gettext_lazy as _
 
 from apps.common.breadcrumbs import BreadcrumbsMixin
-from apps.common.mixins import PermissionRequiredMixin, ScopedDetailView, service_filter_choices
+from apps.common.mixins import PermissionRequiredMixin, ScopedDetailView
 from apps.common.tables.config import Column, Filter, FilterKind, TableConfig
-from apps.common.tables.filters import organization_column
+from apps.common.tables.filters import organization_column, service_column
 from apps.common.tables.views import TableView
 from apps.problems.models import Problem, ProblemStatus
 from apps.requests.models import Priority
@@ -20,18 +20,7 @@ class ProblemListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView):
         columns=[
             Column("title", _("Problem"), sortable=True, searchable=True),
             organization_column(),
-            Column(
-                "service.name",
-                _("Service"),
-                sortable=True,
-                searchable=True,
-                filter=Filter(
-                    FilterKind.CHOICE,
-                    param="service",
-                    lookup="service_id",
-                    choices_callable=service_filter_choices,
-                ),
-            ),
+            service_column(),
             Column(
                 "status",
                 _("Status"),
@@ -78,7 +67,10 @@ class ProblemDetailView(BreadcrumbsMixin, ScopedDetailView):
         return super().get_queryset().select_related("service", "assigned_to")
 
     def get_context_data(self, **kwargs):
+        from apps.requests.models import Appointment
+
         ctx = super().get_context_data(**kwargs)
+        ctx["subject_appointments"] = list(Appointment.of(self.object))
         ctx["incident_links"] = self.object.incident_links.select_related(
             "incident", "incident__service"
         )

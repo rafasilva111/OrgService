@@ -12,6 +12,7 @@ record's concrete fields (excludes internals and foreign keys that would pull
 unrelated queries).
 """
 
+import logging
 import threading
 
 from django.contrib.contenttypes.models import ContentType
@@ -19,11 +20,9 @@ from django.db.models.signals import post_save, pre_save
 
 from apps.common.models import TimeStampedModel
 
+logger = logging.getLogger(__name__)
+
 _state = threading.local()
-
-
-class _RequestContext:
-    __slots__ = ("user", "created")
 
 
 def get_current_user() -> object | None:
@@ -58,6 +57,9 @@ def _field_dataset(instance):
         try:
             value = getattr(instance, field.name)
         except Exception:
+            # e.g. an unset relation raising RelatedObjectDoesNotExist: skip the
+            # field rather than fail the save being audited.
+            logger.debug("audit: skipped field %s.%s", type(instance).__name__, field.name)
             continue
         if value is None or isinstance(value, (str, int, float, bool)):
             data[field.name] = value
@@ -136,7 +138,10 @@ def _post_save(sender, instance, created, **kwargs):
                     elif store == "service":
                         service_id = val
             except Exception:
-                pass
+                # Never fail the audited save; but leave a trace of the lost scope.
+                logger.warning(
+                    "audit: could not read %s on %s", attr, type(instance).__name__, exc_info=True
+                )
 
     AuditLog.objects.create(
         action=f"{instance._meta.model_name}.{'created' if created else 'updated'}",

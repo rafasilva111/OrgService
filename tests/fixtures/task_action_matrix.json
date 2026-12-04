@@ -1,0 +1,2318 @@
+{
+ "assigned | assign | assignee": {
+  "error": "PermissionDenied"
+ },
+ "assigned | assign | colleague": {
+  "error": "PermissionDenied"
+ },
+ "assigned | assign | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "assigned"
+  ],
+  "assigned_to": "colleague",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "assigned | assign | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | assign_same | assignee": {
+  "error": "PermissionDenied"
+ },
+ "assigned | assign_same | colleague": {
+  "error": "PermissionDenied"
+ },
+ "assigned | assign_same | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is already assigned to that person."
+  ]
+ },
+ "assigned | assign_same | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | branch | assignee": {
+  "error": "PermissionDenied"
+ },
+ "assigned | branch | colleague": {
+  "error": "PermissionDenied"
+ },
+ "assigned | branch | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "assigned | branch | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | claim | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "assigned | claim | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "assigned | claim | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "assigned | claim | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "assigned | complete | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | complete | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | complete | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | complete | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | edit_pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "assigned | edit_pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "assigned | edit_pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "assigned | edit_pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | edit_pause_no_comment | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "assigned | edit_pause_no_comment | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "assigned | edit_pause_no_comment | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "assigned | edit_pause_no_comment | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | fail | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | fail | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | fail | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | fail | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "assigned | pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | pause_bad_reason | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_bad_reason | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_bad_reason | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_bad_reason | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | pause_scheduled | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_scheduled | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_scheduled | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_scheduled | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | pause_scheduled_missing | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_scheduled_missing | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_scheduled_missing | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "assigned | pause_scheduled_missing | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | resume | assignee": {
+  "error": "PermissionDenied"
+ },
+ "assigned | resume | colleague": {
+  "error": "PermissionDenied"
+ },
+ "assigned | resume | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be resumed."
+  ]
+ },
+ "assigned | resume | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | retry | assignee": {
+  "error": "PermissionDenied"
+ },
+ "assigned | retry | colleague": {
+  "error": "PermissionDenied"
+ },
+ "assigned | retry | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "assigned | retry | outsider": {
+  "error": "PermissionDenied"
+ },
+ "assigned | start | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "assigned | start | colleague": {
+  "activities": [
+   "created",
+   "assigned",
+   "started"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "assigned | start | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "assigned | start | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be started by you."
+  ]
+ },
+ "assigned | unknown | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "assigned | unknown | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "assigned | unknown | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "assigned | unknown | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "blocked | assign | assignee": {
+  "error": "PermissionDenied"
+ },
+ "blocked | assign | colleague": {
+  "error": "PermissionDenied"
+ },
+ "blocked | assign | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | assign | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | assign_same | assignee": {
+  "error": "PermissionDenied"
+ },
+ "blocked | assign_same | colleague": {
+  "error": "PermissionDenied"
+ },
+ "blocked | assign_same | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | assign_same | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | branch | assignee": {
+  "error": "PermissionDenied"
+ },
+ "blocked | branch | colleague": {
+  "error": "PermissionDenied"
+ },
+ "blocked | branch | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "failed",
+   "branch"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "fix",
+  "execution": "RUNNING",
+  "task": "CANCELLED",
+  "tasks": [
+   [
+    "work",
+    "CANCELLED"
+   ],
+   [
+    "fix",
+    "PENDING"
+   ]
+  ]
+ },
+ "blocked | branch | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | claim | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | claim | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | claim | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | claim | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | complete | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "blocked | complete | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "blocked | complete | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "blocked | complete | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "blocked | edit_pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "blocked | edit_pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "blocked | edit_pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "blocked | edit_pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | edit_pause_no_comment | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "blocked | edit_pause_no_comment | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "blocked | edit_pause_no_comment | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "blocked | edit_pause_no_comment | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | fail | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | fail | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | fail | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | fail | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | pause_bad_reason | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_bad_reason | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_bad_reason | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_bad_reason | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | pause_scheduled | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_scheduled | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_scheduled | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_scheduled | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | pause_scheduled_missing | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_scheduled_missing | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_scheduled_missing | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | pause_scheduled_missing | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | resume | assignee": {
+  "error": "PermissionDenied"
+ },
+ "blocked | resume | colleague": {
+  "error": "PermissionDenied"
+ },
+ "blocked | resume | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be resumed."
+  ]
+ },
+ "blocked | resume | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | retry | assignee": {
+  "error": "PermissionDenied"
+ },
+ "blocked | retry | colleague": {
+  "error": "PermissionDenied"
+ },
+ "blocked | retry | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "failed",
+   "retry"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "CANCELLED",
+  "tasks": [
+   [
+    "work",
+    "CANCELLED"
+   ],
+   [
+    "work",
+    "PENDING"
+   ]
+  ]
+ },
+ "blocked | retry | outsider": {
+  "error": "PermissionDenied"
+ },
+ "blocked | start | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | start | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | start | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | start | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | unknown | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | unknown | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | unknown | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "blocked | unknown | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "function_waiting | assign | assignee": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | assign | colleague": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | assign | manager": {
+  "activities": [
+   "awaiting_validation",
+   "assigned"
+  ],
+  "assigned_to": "colleague",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "function_waiting | assign | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | assign_same | assignee": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | assign_same | colleague": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | assign_same | manager": {
+  "activities": [
+   "awaiting_validation",
+   "assigned"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "function_waiting | assign_same | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | branch | assignee": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | branch | colleague": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | branch | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "function_waiting | branch | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | claim | assignee": {
+  "activities": [
+   "awaiting_validation",
+   "claimed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "function_waiting | claim | colleague": {
+  "activities": [
+   "awaiting_validation",
+   "claimed"
+  ],
+  "assigned_to": "colleague",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "function_waiting | claim | manager": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | claim | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | complete | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | complete | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | complete | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | complete | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | edit_pause_no_comment | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause_no_comment | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause_no_comment | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | edit_pause_no_comment | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | fail | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | fail | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | fail | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | fail | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | pause_bad_reason | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_bad_reason | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_bad_reason | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_bad_reason | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | pause_scheduled | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_scheduled | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_scheduled | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_scheduled | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | pause_scheduled_missing | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_scheduled_missing | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_scheduled_missing | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | pause_scheduled_missing | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | resume | assignee": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | resume | colleague": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | resume | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | resume | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | retry | assignee": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | retry | colleague": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | retry | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "function_waiting | retry | outsider": {
+  "error": "PermissionDenied"
+ },
+ "function_waiting | start | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | start | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | start | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | start | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | unknown | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | unknown | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | unknown | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "function_waiting | unknown | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This step runs automatically."
+  ]
+ },
+ "in_progress | assign | assignee": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | assign | colleague": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | assign | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "assigned"
+  ],
+  "assigned_to": "colleague",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "in_progress | assign | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | assign_same | assignee": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | assign_same | colleague": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | assign_same | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is already assigned to that person."
+  ]
+ },
+ "in_progress | assign_same | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | branch | assignee": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | branch | colleague": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | branch | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "in_progress | branch | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | claim | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "in_progress | claim | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "in_progress | claim | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "in_progress | claim | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task has already been claimed or assigned."
+  ]
+ },
+ "in_progress | complete | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "completed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "end",
+  "execution": "COMPLETED",
+  "task": "DONE",
+  "tasks": [
+   [
+    "work",
+    "DONE"
+   ]
+  ]
+ },
+ "in_progress | complete | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "in_progress | complete | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "completed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "end",
+  "execution": "COMPLETED",
+  "task": "DONE",
+  "tasks": [
+   [
+    "work",
+    "DONE"
+   ]
+  ]
+ },
+ "in_progress | complete | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "in_progress | edit_pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "in_progress | edit_pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "in_progress | edit_pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "in_progress | edit_pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | edit_pause_no_comment | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "in_progress | edit_pause_no_comment | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "in_progress | edit_pause_no_comment | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "in_progress | edit_pause_no_comment | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | fail | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "failed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "FAILED",
+  "tasks": [
+   [
+    "work",
+    "FAILED"
+   ]
+  ]
+ },
+ "in_progress | fail | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "in_progress | fail | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "failed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "FAILED",
+  "tasks": [
+   [
+    "work",
+    "FAILED"
+   ]
+  ]
+ },
+ "in_progress | fail | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "in_progress | pause | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "in_progress | pause | colleague": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "in_progress | pause | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "in_progress | pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | pause_bad_reason | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "Choose a valid pause reason."
+  ]
+ },
+ "in_progress | pause_bad_reason | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "Choose a valid pause reason."
+  ]
+ },
+ "in_progress | pause_bad_reason | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "Choose a valid pause reason."
+  ]
+ },
+ "in_progress | pause_bad_reason | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | pause_scheduled | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "in_progress | pause_scheduled | colleague": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "in_progress | pause_scheduled | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "in_progress | pause_scheduled | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | pause_scheduled_missing | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "Choose the scheduled date."
+  ]
+ },
+ "in_progress | pause_scheduled_missing | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "Choose the scheduled date."
+  ]
+ },
+ "in_progress | pause_scheduled_missing | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "Choose the scheduled date."
+  ]
+ },
+ "in_progress | pause_scheduled_missing | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | resume | assignee": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | resume | colleague": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | resume | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be resumed."
+  ]
+ },
+ "in_progress | resume | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | retry | assignee": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | retry | colleague": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | retry | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "in_progress | retry | outsider": {
+  "error": "PermissionDenied"
+ },
+ "in_progress | start | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be started by you."
+  ]
+ },
+ "in_progress | start | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be started by you."
+  ]
+ },
+ "in_progress | start | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be started by you."
+  ]
+ },
+ "in_progress | start | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be started by you."
+  ]
+ },
+ "in_progress | unknown | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "in_progress | unknown | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "in_progress | unknown | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "in_progress | unknown | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "paused | assign | assignee": {
+  "error": "PermissionDenied"
+ },
+ "paused | assign | colleague": {
+  "error": "PermissionDenied"
+ },
+ "paused | assign | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | assign | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | assign_same | assignee": {
+  "error": "PermissionDenied"
+ },
+ "paused | assign_same | colleague": {
+  "error": "PermissionDenied"
+ },
+ "paused | assign_same | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | assign_same | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | branch | assignee": {
+  "error": "PermissionDenied"
+ },
+ "paused | branch | colleague": {
+  "error": "PermissionDenied"
+ },
+ "paused | branch | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "paused | branch | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | claim | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | claim | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | claim | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | claim | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | complete | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "resumed",
+   "completed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "end",
+  "execution": "COMPLETED",
+  "task": "DONE",
+  "tasks": [
+   [
+    "work",
+    "DONE"
+   ]
+  ]
+ },
+ "paused | complete | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "paused | complete | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "resumed",
+   "completed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "end",
+  "execution": "COMPLETED",
+  "task": "DONE",
+  "tasks": [
+   [
+    "work",
+    "DONE"
+   ]
+  ]
+ },
+ "paused | complete | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "paused | edit_pause | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "pause_edited"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "paused | edit_pause | colleague": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "pause_edited"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "paused | edit_pause | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "pause_edited"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "WAITING",
+  "task": "WAITING",
+  "tasks": [
+   [
+    "work",
+    "WAITING"
+   ]
+  ]
+ },
+ "paused | edit_pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | edit_pause_no_comment | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "A comment is required to edit a pause."
+  ]
+ },
+ "paused | edit_pause_no_comment | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "A comment is required to edit a pause."
+  ]
+ },
+ "paused | edit_pause_no_comment | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "A comment is required to edit a pause."
+  ]
+ },
+ "paused | edit_pause_no_comment | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | fail | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | fail | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | fail | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | fail | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | pause_bad_reason | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_bad_reason | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_bad_reason | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_bad_reason | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | pause_scheduled | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_scheduled | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_scheduled | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_scheduled | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | pause_scheduled_missing | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_scheduled_missing | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_scheduled_missing | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | pause_scheduled_missing | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | resume | assignee": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "resumed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "paused | resume | colleague": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "resumed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "paused | resume | manager": {
+  "activities": [
+   "created",
+   "assigned",
+   "started",
+   "paused",
+   "resumed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "IN_PROGRESS",
+  "tasks": [
+   [
+    "work",
+    "IN_PROGRESS"
+   ]
+  ]
+ },
+ "paused | resume | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | retry | assignee": {
+  "error": "PermissionDenied"
+ },
+ "paused | retry | colleague": {
+  "error": "PermissionDenied"
+ },
+ "paused | retry | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "paused | retry | outsider": {
+  "error": "PermissionDenied"
+ },
+ "paused | start | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | start | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | start | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | start | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | unknown | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | unknown | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | unknown | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "paused | unknown | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This execution is waiting for a manager decision."
+  ]
+ },
+ "pending | assign | assignee": {
+  "error": "PermissionDenied"
+ },
+ "pending | assign | colleague": {
+  "error": "PermissionDenied"
+ },
+ "pending | assign | manager": {
+  "activities": [
+   "created",
+   "assigned"
+  ],
+  "assigned_to": "colleague",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "pending | assign | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | assign_same | assignee": {
+  "error": "PermissionDenied"
+ },
+ "pending | assign_same | colleague": {
+  "error": "PermissionDenied"
+ },
+ "pending | assign_same | manager": {
+  "activities": [
+   "created",
+   "assigned"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "pending | assign_same | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | branch | assignee": {
+  "error": "PermissionDenied"
+ },
+ "pending | branch | colleague": {
+  "error": "PermissionDenied"
+ },
+ "pending | branch | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "pending | branch | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | claim | assignee": {
+  "activities": [
+   "created",
+   "claimed"
+  ],
+  "assigned_to": "assignee",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "pending | claim | colleague": {
+  "activities": [
+   "created",
+   "claimed"
+  ],
+  "assigned_to": "colleague",
+  "current_step": "work",
+  "execution": "RUNNING",
+  "task": "ASSIGNED",
+  "tasks": [
+   [
+    "work",
+    "ASSIGNED"
+   ]
+  ]
+ },
+ "pending | claim | manager": {
+  "error": "PermissionDenied"
+ },
+ "pending | claim | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | complete | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | complete | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | complete | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | complete | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | edit_pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "pending | edit_pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "pending | edit_pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "pending | edit_pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | edit_pause_no_comment | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "pending | edit_pause_no_comment | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "pending | edit_pause_no_comment | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot have its pause edited."
+  ]
+ },
+ "pending | edit_pause_no_comment | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | fail | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | fail | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | fail | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | fail | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be completed by you."
+  ]
+ },
+ "pending | pause | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | pause_bad_reason | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_bad_reason | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_bad_reason | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_bad_reason | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | pause_scheduled | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_scheduled | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_scheduled | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_scheduled | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | pause_scheduled_missing | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_scheduled_missing | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_scheduled_missing | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be paused."
+  ]
+ },
+ "pending | pause_scheduled_missing | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | resume | assignee": {
+  "error": "PermissionDenied"
+ },
+ "pending | resume | colleague": {
+  "error": "PermissionDenied"
+ },
+ "pending | resume | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task cannot be resumed."
+  ]
+ },
+ "pending | resume | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | retry | assignee": {
+  "error": "PermissionDenied"
+ },
+ "pending | retry | colleague": {
+  "error": "PermissionDenied"
+ },
+ "pending | retry | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "This task is not awaiting a decision."
+  ]
+ },
+ "pending | retry | outsider": {
+  "error": "PermissionDenied"
+ },
+ "pending | start | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "Select an eligible person before starting this task."
+  ]
+ },
+ "pending | start | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "Select an eligible person before starting this task."
+  ]
+ },
+ "pending | start | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "Select an eligible person before starting this task."
+  ]
+ },
+ "pending | start | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "Select an eligible person before starting this task."
+  ]
+ },
+ "pending | unknown | assignee": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "pending | unknown | colleague": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "pending | unknown | manager": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ },
+ "pending | unknown | outsider": {
+  "error": "ValidationError",
+  "messages": [
+   "Unknown task action."
+  ]
+ }
+}

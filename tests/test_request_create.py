@@ -153,7 +153,7 @@ def test_create_request_with_offering(setup):
     assert response.status_code == 302
     assert response.url == reverse("requests:detail", args=[req.pk])
     assert req.offering == setup["burial"]
-    assert req.status == RequestStatus.IN_PROGRESS
+    assert req.status == RequestStatus.PENDING
     assert req.priority == "VERY_LOW"
     assert req.requester == setup["person"]
     assert req.created_by == setup["person"]

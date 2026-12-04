@@ -13,21 +13,31 @@ from django.views.generic import DetailView, FormView, View
 from apps.common.breadcrumbs import BreadcrumbsMixin
 from apps.common.mixins import (
     CreatePermissionMixin,
+    PermissionRequiredMixin,
     selected_service_pk,
     service_filter_choices,
     user_has_permission_code,
     visible_services,
 )
 from apps.common.tables.config import BulkAction, Column, Filter, FilterKind, TableConfig
-from apps.common.tables.filters import organization_column
+from apps.common.tables.filters import organization_column, service_column
 from apps.common.tables.views import TableView
 from apps.offerings.builder import annotate_flow, steps_queryset
+from apps.offerings.forms import location_options
 from apps.offerings.models import OfferingStatus, ServiceOffering
 from apps.offerings.request_form import answer_rows, answers_form_for
 from apps.people.models import Person
 from apps.requests.models import Priority, Request, RequestAttachment, RequestStatus
+from apps.requests.pending_uploads import PendingUploads
+from apps.requests.reading import add_version
 
-CLOSED_STATUSES = (RequestStatus.RESOLVED, RequestStatus.CLOSED, RequestStatus.CANCELLED)
+# Not open: finished, or scheduled ahead for a recurring offering (not started yet).
+CLOSED_STATUSES = (
+    RequestStatus.SCHEDULED,
+    RequestStatus.DONE,
+    RequestStatus.CLOSED,
+    RequestStatus.CANCELLED,
+)
 
 
 def visible_requests(user):
@@ -134,18 +144,7 @@ class RequestListView(BreadcrumbsMixin, LoginRequiredMixin, TableView):
         columns=[
             Column("title", _("Request"), sortable=True, searchable=True),
             organization_column(),
-            Column(
-                "service.name",
-                _("Service"),
-                sortable=True,
-                searchable=True,
-                filter=Filter(
-                    FilterKind.CHOICE,
-                    param="service",
-                    lookup="service_id",
-                    choices_callable=service_filter_choices,
-                ),
-            ),
+            service_column(),
             Column("offering.name", _("Service Offering"), sortable=True, searchable=True),
             Column("offering.offering_type.name", _("Type"), sortable=True),
             Column(
@@ -202,8 +201,9 @@ class RequestListView(BreadcrumbsMixin, LoginRequiredMixin, TableView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_base_queryset(self):
+        # service__organization: the Organization column reads it on every row.
         return visible_requests(self.request.user).select_related(
-            "service", "offering", "offering__offering_type"
+            "service", "service__organization", "offering", "offering__offering_type"
         )
 
     def apply_column_filters(self, qs):
@@ -301,6 +301,15 @@ class RequestCreateView(BreadcrumbsMixin, CreatePermissionMixin, FormView):
         ctx["answers_form"] = getattr(self, "answers_form", None) or (
             answers_form_for(selected) if selected else None
         )
+        # District → Municipality → Parish cascade that narrows the Service
+        # list. Not posted: a request's location is its service's organization.
+        organizations, _offerings, service_chains = location_options(
+            [], ctx["form"].fields["service"].queryset, all_locations=True
+        )
+        ctx["location_options"] = {
+            "organizations": organizations,
+            "serviceChains": service_chains,
+        }
         return ctx
 
     def post(self, request, *args, **kwargs):
@@ -309,7 +318,11 @@ class RequestCreateView(BreadcrumbsMixin, CreatePermissionMixin, FormView):
         form = self.get_form()
         selected = self._selected_offering(form)
         self.answers_form = (
-            answers_form_for(selected, request.POST, request.FILES) if selected else None
+            answers_form_for(
+                selected, request.POST, request.FILES, pending=PendingUploads(request.session)
+            )
+            if selected
+            else None
         )
         answers_ok = self.answers_form is None or self.answers_form.is_valid()
         if form.is_valid() and answers_ok:
@@ -350,17 +363,27 @@ class RequestCreateView(BreadcrumbsMixin, CreatePermissionMixin, FormView):
                 content_type=(getattr(upload, "content_type", "") or "")[:128],
             )
             attachment.file.save(upload.name, upload, save=True)
+            # A version to read and validate (checked in the background).
+            add_version(attachment, person=person)
             request_obj.form_data[key] = {
                 "attachment": attachment.pk,
                 "name": attachment.original_name,
             }
         if uploads:
             request_obj.save(update_fields=["form_data", "updated_at"])
+        if self.answers_form is not None:
+            self.answers_form.discard_used_after_commit()
         self.object = request_obj
         from django.contrib import messages
 
         messages.success(self.request, _("Request created."))
         return super().form_valid(form)
+
+    def form_invalid(self, form):
+        # A browser never re-fills a file input: keep the valid files sent now.
+        if getattr(self, "answers_form", None) is not None:
+            self.answers_form.keep_uploads()
+        return super().form_invalid(form)
 
     def get_success_url(self):
         return reverse("requests:detail", args=[self.object.pk])
@@ -443,11 +466,25 @@ class RequestDetailView(BreadcrumbsMixin, LoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         from apps.offerings.deadlines import execution_final_deadline
-        from apps.offerings.views import execution_subject_context
+        from apps.offerings.selectors import execution_subject_context
 
         ctx = super().get_context_data(**kwargs)
         ctx["comments"] = self.object.comments.select_related("author").order_by("created_at")
         ctx["answers"] = answer_rows(self.object, include_empty=True)
+        from apps.requests.editing import can_change_offering, can_edit
+
+        # «Edit» opens the page for its fields or to change the offering (or both).
+        ctx["can_edit"] = can_edit(self.request.user, self.object) or can_change_offering(
+            self.request.user, self.object
+        )
+        from apps.offerings.functions.fill_form import completed_forms
+
+        # Context variables filled in on the steps («Preencher formulário»).
+        ctx["step_forms"] = completed_forms(self.object, self.request.user)
+        from apps.requests.models import Appointment
+
+        # Scheduled dates (scheduling steps, pauses «Waiting for a scheduled date»).
+        ctx["subject_appointments"] = list(Appointment.of(self.object))
         ctx.update(
             execution_subject_context(
                 self.request.user, self.object, self.request.path, include_log=True
@@ -464,12 +501,9 @@ class RequestDetailView(BreadcrumbsMixin, LoginRequiredMixin, DetailView):
         from django.http import Http404
         from django.shortcuts import redirect
 
-        from apps.offerings.views import (
-            ExecutionNoteForm,
-            add_execution_note,
-            execution_is_requester,
-            visible_executions,
-        )
+        from apps.offerings.execution import add_execution_note
+        from apps.offerings.forms import ExecutionNoteForm
+        from apps.offerings.selectors import execution_is_requester, visible_executions
 
         self.object = self.get_object()
         execution = (
@@ -477,6 +511,7 @@ class RequestDetailView(BreadcrumbsMixin, LoginRequiredMixin, DetailView):
             .filter(
                 subject_type=ContentType.objects.get_for_model(Request), subject_id=self.object.pk
             )
+            .order_by("-created_at", "-pk")  # the latest (earlier versions are cancelled)
             .first()
         )
         if execution is None:
@@ -512,10 +547,77 @@ class RequestAttachmentView(LoginRequiredMixin, View):
             .select_related("request")
             .first()
         )
-        if attachment is None or not attachment.file:
+        from apps.offerings.functions.fill_form import file_visible
+
+        if attachment is None or not attachment.file or not file_visible(request.user, attachment):
             raise Http404
         try:
             handle = attachment.file.open("rb")
         except FileNotFoundError as exc:
             raise Http404 from exc
         return FileResponse(handle, as_attachment=True, filename=attachment.original_name)
+
+
+class FileListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView):
+    """Files: every attachment uploaded with request forms, limited to the
+    requests the user can see. Downloads go through ``RequestAttachmentView``
+    (same scoping)."""
+
+    model = RequestAttachment
+    template_name = "requests/files.html"
+    platform_codes = ("request.view",)
+    table_config = TableConfig(
+        key="files",
+        columns=[
+            Column(
+                "original_name",
+                _("File"),
+                sortable=True,
+                searchable=True,
+                template="requests/_file_name.html",
+            ),
+            Column("field_key", _("Form field"), sortable=True, searchable=True),
+            Column(
+                "request.title",
+                _("Request"),
+                sortable=True,
+                searchable=True,
+                template="requests/_file_request.html",
+            ),
+            organization_column(
+                "request.service.organization.name",
+                lookups=("request__service__organization__path",),
+            ),
+            Column(
+                "request.service.name",
+                _("Service"),
+                sortable=True,
+                filter=Filter(
+                    FilterKind.CHOICE,
+                    param="service",
+                    lookup="request__service_id",
+                    choices_callable=service_filter_choices,
+                ),
+            ),
+            Column("size", _("Size"), sortable=True, template="requests/_file_size.html"),
+            Column(
+                "created_at",
+                _("Uploaded"),
+                sortable=True,
+                filter=Filter(FilterKind.DATERANGE),
+                template="partials/datetime.html",
+            ),
+        ],
+        default_sort="-created_at",
+        caption="Files",
+        empty_headline="No files",
+        empty_body="Files uploaded with requests you can see will appear here.",
+    )
+    breadcrumb_title = _("Files")
+    service_filter_field = "request__service"
+    organization_filter_fields = ("request__service__organization",)
+
+    def get_base_queryset(self):
+        return RequestAttachment.objects.filter(
+            request__in=visible_requests(self.request.user)
+        ).select_related("request__service__organization")

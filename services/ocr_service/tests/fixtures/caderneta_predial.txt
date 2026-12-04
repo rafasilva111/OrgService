@@ -1,0 +1,64 @@
+   106     28    171     45 0.97 | autoridade
+   108     19    130     32 1.00 | AT
+   105     41    227     57 0.98 | tributariaeaduaneira
+   309     32    455     47 0.98 | CADERNETAPREDIALURBANA
+   316     52    447     63 0.94 | SERVICO DEFINANCAS: 3131-AMADORA-1.
+    75     80    202     94 0.99 | IDENTIFICACAODOPREDIO
+    74    102    240    116 0.97 | DISTRITO:11-LISBOACONCELHO:
+   299    102    358    116 0.98 | FREGUESIA:
+    75    119    167    132 0.97 | ARTIGO MATRICIAL:
+   189    118    214    133 0.97 | NIP:
+    73    139    297    154 0.92 | Descrito na C.R.P.de:AMADORA sob oregisto n:
+    74    168    208    181 0.99 | TEVEORIGEMNOSARTIGOS
+    72    188    496    205 0.94 | DISTRITO:11-LISBOA CONCELHO:15-AMADORAFREGUESIA:08-VENTEIRA(EXTINTA)TIpo:
+    74    205    119    219 0.99 | URBANO
+    72    220    110    238 0.95 | Artigo:
+    75    248    198    261 0.99 | LOCALIZACAODOPREDIO
+    73    268    143    286 0.96 | Av.Rua/Praca:
+   221    270    254    285 0.95 | Lote:
+   252    270    290    287 0.93 | Lugar..
+   322    268    394    287 0.98 | Codigo Postal:
+    74    297    163    310 0.99 | CONFRONTACOES
+    74    320    106    335 0.99 | Norte:
+   163    318    187    334 0.96 | Sul:
+   210    319    259    334 0.99 | Nascente:
+   281    317    320    335 0.98 | Poente:
+    73    345    186    360 0.99 | DESCRICAODOPREDIO
+    75    369    284    383 0.93 | Tipo dePredlo: Predio em Regime de Prop.Horiz.
+    75    384    338    398 0.92 | Descrico:orespectivo lote de terreno tema area de 845,20m2
+    74    401    180    415 0.94 | N°de pisos do artigo:7
+    75    427    149    442 0.94 | AREAS(em m)
+    74    448    531    464 0.91 | Area total do terreno:815.2000m²Area de Implantacao do edificio:663.7000m²Area bruta privativa total:
+    72    463    368    481 0.90 | 3.484.4250m²Area de terreno Integrante das fraccoes:151.5000m²
+    72    490    196    507 0.97 | FRACCAOAUTONOMA:M
+    74    524    207    538 0.95 | LOCALIZACAO DA FRACCAO
+    75    548    143    562 0.92 | Av.Rua/Praca:
+   220    544    288    563 0.96 | Lote:Lugar.
+   323    546    397    563 0.97 | CodigoPostal:
+    74    564    143    578 0.97 | AndarDivisao:
+    74    590    199    603 0.99 | ELEMENTOSDAFRACCAO
+    75    613    254    627 0.95 | Afectacao:Habitacao Tipologia/Divisdes:
+   264    612    466    626 0.89 | Permilagem:65,5800N°de pisos da fraccao:1
+    74    638    149    654 0.94 | AREAS(em m)
+    73    659    530    677 0.91 | Area do terreno integrante: 0.0000 m² Area bruta privativa: 98.4000 m Area bruta dependente: 25,0000 m²
+    74    688    182    701 0.99 | DADOSDEAVALIACAO
+    74    710    520    725 0.91 | Ano de inscricao na matriz:2007Valor patrimonial actual (CIMl）:E80.970,00 Determinado no ano:2018
+    74    726    337    740 0.95 | Tipo de coeficlente delocallzacao:Habitacao Coordenada X:
+   382    726    452    740 0.96 | Coordenada Y:
+   496    725    530    740 0.99 | Mod1
+    73    741    120    757 0.95 | doIMIn
+   154    740    364    758 0.90 | Entregue em:2018/03/06 Ficha de avallacao n:
+   405    742    515    756 0.98 | Avallada em : 2018/06/17
+   159    760    178    772 0.57 | Ve
+   230    761    244    771 0.98 | A
+   299    761    312    771 0.86 | C
+   501    760    517    772 0.63 | C
+    85    771    116    783 0.88 | 80.970,00
+   156    770    180    783 0.86 | 603.00
+   223    771    253    783 0.84 | 006,3100
+   299    772    313    782 0.89 | 1,00
+   367    772    382    782 0.98 | 1,50
+   433    772    452    782 0.97 | 1,000
+   501    772    518    782 0.85 | 0.85
+   254    828    354    841 0.93 | 111517-VENTERA-U-1730-M
+   539    827    580    838 0.78 | Pigra1de2

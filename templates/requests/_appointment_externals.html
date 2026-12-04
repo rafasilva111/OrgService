@@ -1,0 +1,24 @@
+{% load i18n %}{# The outside parties of an appointment (pass externals, external_error): on «Novo agendamento» and when editing one. #}
+{# The team that carries it out is chosen when a manager of that service approves it. #}
+
+<fieldset class="space-y-2" x-data="{ rows: {{ externals|length }} }">
+  <legend class="mb-1 text-xs font-medium text-zinc-600">{% translate 'Outside participants' %}</legend>
+  {% if external_error %}<p role="alert" class="text-xs text-red-700">{{ external_error }}</p>{% endif %}
+  {% for row in externals %}
+  <div class="grid gap-2 sm:grid-cols-4">
+    <input name="ext_name" value="{{ row.name|default:'' }}" placeholder="{% translate 'Name' %}" aria-label="{% translate 'Name' %}" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+    <input name="ext_role" value="{{ row.role|default:'' }}" placeholder="{% translate 'Role (e.g. family member)' %}" aria-label="{% translate 'Role' %}" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+    <input name="ext_email" type="email" value="{{ row.email|default:'' }}" placeholder="Email" aria-label="Email" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+    <input name="ext_phone" value="{{ row.phone|default:'' }}" placeholder="{% translate 'Phone' %}" aria-label="{% translate 'Phone' %}" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+  </div>
+  {% endfor %}
+  <template x-for="i in Math.max(0, rows - {{ externals|length }})" :key="i">
+    <div class="grid gap-2 sm:grid-cols-4">
+      <input name="ext_name" placeholder="{% translate 'Name' %}" aria-label="{% translate 'Name' %}" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+      <input name="ext_role" placeholder="{% translate 'Role (e.g. family member)' %}" aria-label="{% translate 'Role' %}" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+      <input name="ext_email" type="email" placeholder="Email" aria-label="Email" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+      <input name="ext_phone" placeholder="{% translate 'Phone' %}" aria-label="{% translate 'Phone' %}" class="rounded-lg border border-zinc-300 px-2 py-1.5 text-xs">
+    </div>
+  </template>
+  <button type="button" @click="rows++" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">+ {% translate 'Add outside participant' %}</button>
+</fieldset>

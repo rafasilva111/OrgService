@@ -13,10 +13,10 @@
 
   <form method="post" class="grid gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
     {% csrf_token %}
-    {% apex_field form.first_name %}
-    {% apex_field form.last_name %}
-    {% apex_field form.email %}
-    {% apex_field form.language %}
+    {% form_field form.first_name %}
+    {% form_field form.last_name %}
+    {% form_field form.email %}
+    {% form_field form.language %}
     <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
       <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">
         {% icon "check" class_name="size-4" %} {% translate "Save changes" %}

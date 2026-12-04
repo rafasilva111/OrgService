@@ -13,17 +13,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# libgl1 and libglib2.0-0: OpenCV, used by RapidOCR (services/ocr_service) when
+# automatic steps read scanned documents.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Runtime dependencies only, resolved from uv.lock. The Django project itself is
-# not installed into the image (--no-install-project); it runs from /app.
+# not installed into the image (--no-install-project); it runs from /app. The
+# services/ workspace members are installed here, so their sources come first.
 COPY pyproject.toml uv.lock ./
+COPY services/file_reader_service ./services/file_reader_service
+COPY services/ocr_service ./services/ocr_service
+COPY services/file_writer_service ./services/file_writer_service
 RUN uv sync --locked --no-dev --no-install-project
 
 COPY . .
-
-# Collect static files into STATIC_ROOT for WhiteNoise (prod settings). The
-# secret/hosts below are throwaway build-time values; collectstatic needs no DB.
-RUN ENVIRONMENT=prod DJANGO_SECRET_KEY=build-only-collectstatic DJANGO_ALLOWED_HOSTS=localhost \
-    python manage.py collectstatic --noinput
 
 # Run as a non-privileged user (defense in depth).
 RUN useradd --create-home --shell /bin/bash appuser \
@@ -32,5 +37,5 @@ USER appuser
 
 EXPOSE 8000
 
+# No CMD: with no command the entrypoint starts the server for $ENVIRONMENT.
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
-CMD ["gunicorn", "config.wsgi:application", "-b", "0.0.0.0:8000", "-w", "4", "--timeout", "120"]

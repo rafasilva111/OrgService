@@ -59,6 +59,13 @@ def summary(offering):
         text += ", " + _("until %(date)s") % {
             "date": date_format(offering.recurrence_end, "SHORT_DATE_FORMAT")
         }
+    lead = getattr(offering, "recurrence_lead_days", 0) or 0
+    if lead:
+        text += " · " + ngettext(
+            "request created %(n)s day before", "request created %(n)s days before", lead
+        ) % {"n": lead}
+    else:
+        text += " · " + _("request created on the day")
     return text
 
 

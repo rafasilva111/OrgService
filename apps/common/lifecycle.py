@@ -22,9 +22,11 @@ class LifecycleActionView(LoginRequiredMixin, View):
 
     Attributes (set by subclasses):
       model             — the catalog model to act on
-      perm_code         — flat permission code required (e.g. ``"service.manage"``)
-      scope_action      — ``visible_to`` action used to scope the target row
-                          (empty for unscoped models such as Role/Person)
+      perm_code         — permission code required (e.g. ``"service.manage"``)
+      scoped            — True when the model is organization/service-scoped:
+                          the target row must then be reachable through a
+                          membership that grants ``perm_code`` itself (False for
+                          unscoped models such as Role/Person)
       verb              — ``"activate" | "deactivate" | "delete"``
       success_message   — message shown after the action
       redirect_url_name — URL name to redirect to after success
@@ -32,7 +34,7 @@ class LifecycleActionView(LoginRequiredMixin, View):
 
     model = None
     perm_code = ""
-    scope_action = ""
+    scoped = True
     verb = ""
     success_message = ""
     redirect_url_name = ""
@@ -48,8 +50,11 @@ class LifecycleActionView(LoginRequiredMixin, View):
 
     def get_object(self, **kwargs):
         qs = self.model.objects.all()
-        if self.scope_action:
-            qs = qs.visible_to(self.request.user, action=self.scope_action)
+        if self.scoped:
+            # Scope by the code being exercised, not a view code: holding
+            # ``perm_code`` in one organization must not reach rows in another
+            # organization where the user can only view.
+            qs = qs.visible_to(self.request.user, action=self.perm_code)
         return get_object_or_404(qs.alive(), pk=kwargs["pk"])
 
     def post(self, request, *args, **kwargs):

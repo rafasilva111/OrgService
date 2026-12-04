@@ -568,6 +568,13 @@ msgstr "Reatribuir"
 msgid "This task is already assigned to that person."
 msgstr "Esta tarefa já está atribuída a essa pessoa."
 
+msgid "Complete task"
+msgstr "Concluir tarefa"
+
+msgid "Finish"
+msgstr "Terminar"
+
+#. Translators: label for the button that advances a completed task
 msgid "Complete"
 msgstr "Concluir"
 
@@ -1149,9 +1156,6 @@ msgstr ""
 msgid "OrgService Platform"
 msgstr "Plataforma OrgService"
 
-msgid "OrgService Platform — apex-guided UI"
-msgstr "OrgService Platform — apex-guided UI"
-
 msgid "Other"
 msgstr "Outro"
 
@@ -1290,11 +1294,18 @@ msgstr "Maior tempo em pausa"
 msgid "Latest tasks"
 msgstr "Últimas tarefas"
 
-msgid "The five most recent tasks of this person for this step and offering version."
-msgstr "As cinco tarefas mais recentes desta pessoa neste passo e versão da oferta."
+msgid ""
+"The five most recent tasks of this person for this step and offering "
+"version."
+msgstr ""
+"As cinco tarefas mais recentes desta pessoa neste passo e versão da oferta."
 
-msgid "The five completed tasks with valid times that took longest, for this step and offering version."
-msgstr "As cinco tarefas concluídas com tempos válidos que demoraram mais, neste passo e versão da oferta."
+msgid ""
+"The five completed tasks with valid times that took longest, for this step "
+"and offering version."
+msgstr ""
+"As cinco tarefas concluídas com tempos válidos que demoraram mais, neste "
+"passo e versão da oferta."
 
 msgid "Close"
 msgstr "Fechar"
@@ -1732,9 +1743,6 @@ msgstr "Causas raiz por detrás de incidentes recorrentes."
 
 msgid "Running"
 msgstr "Em execução"
-
-msgid "Runs of the offerings you can see."
-msgstr "Execuções das ofertas de serviço que pode ver."
 
 msgid "Save"
 msgstr "Guardar"
@@ -2753,16 +2761,6 @@ msgstr ""
 "As notas são partilhadas com a equipa da tarefa atual quando existe uma "
 "tarefa ativa."
 
-msgid "Protected overview"
-msgstr "Visão geral protegida"
-
-msgid ""
-"Aggregate totals within your reporting scope. Small or overlapping groups "
-"are suppressed."
-msgstr ""
-"Totais agregados no seu âmbito de reporte. Grupos pequenos ou sobrepostos "
-"são ocultados."
-
 msgid "Requests linked to executions cannot be closed independently."
 msgstr ""
 "Os pedidos associados a execuções não podem ser fechados de forma "
@@ -3108,3 +3106,2203 @@ msgid "The form has %(n)s question."
 msgid_plural "The form has %(n)s questions."
 msgstr[0] "O formulário tem %(n)s pergunta."
 msgstr[1] "O formulário tem %(n)s perguntas."
+
+msgid "Files"
+msgstr "Ficheiros"
+
+msgid "Form field"
+msgstr "Campo do formulário"
+
+msgid "Uploaded"
+msgstr "Enviado"
+
+msgid "Size"
+msgstr "Tamanho"
+
+msgid "Every file uploaded with the requests you can see."
+msgstr "Todos os ficheiros enviados com os pedidos a que tem acesso."
+
+msgid "No files"
+msgstr "Sem ficheiros"
+
+msgid "Files uploaded with requests you can see will appear here."
+msgstr "Os ficheiros enviados com os pedidos a que tem acesso aparecem aqui."
+
+msgid "Offering"
+msgstr "Oferta"
+
+msgid "No tasks in your services."
+msgstr "Não existem tarefas nos seus serviços."
+
+msgctxt "location"
+msgid "Municipality"
+msgstr "Concelho"
+
+msgid "There are no services you can make requests for in this location."
+msgstr ""
+"Não existem serviços nesta localização para os quais possa fazer pedidos."
+
+# Step functions (automatic steps), file reading, documents, appointments.
+#, python-format
+msgid "%(field)s: not an available option."
+msgstr "%(field)s: não é uma opção disponível."
+
+#, python-format
+msgid "%(field)s: at most %(n)d characters."
+msgstr "%(field)s: no máximo %(n)d caracteres."
+
+#, python-format
+msgid "%(field)s: fill it in."
+msgstr "%(field)s: preencha."
+
+#, python-format
+msgid "%(field)s: choose one."
+msgstr "%(field)s: escolha uma opção."
+
+msgid "Extract document data"
+msgstr "Extrair dados dos documentos"
+
+msgid ""
+"Reads each document whose type is machine readable (its text, or OCR for "
+"scans) and the fields its document type expects; then the step waits for its"
+" group to validate every field on «Validate» and complete it. A document "
+"that could not be read goes to the error branch."
+msgstr ""
+"Lê cada documento cujo tipo é legível por máquina (o seu texto, ou OCR nas "
+"digitalizações) e os campos que o seu tipo de documento espera; depois o "
+"passo aguarda que o seu grupo valide cada campo em «Validar» e o conclua. Um"
+" documento que não foi possível ler segue o ramo de erro."
+
+msgid "No field could be read."
+msgstr "Nenhum campo pôde ser lido."
+
+msgid "This function only runs on requests."
+msgstr "Esta função só corre em pedidos."
+
+msgid "The extraction service is not configured."
+msgstr "O serviço de extração não está configurado."
+
+msgid "No document of a machine-readable type to read."
+msgstr "Nenhum documento de um tipo legível por máquina para ler."
+
+#, python-format
+msgid "%(read)d of %(total)d documents received."
+msgstr "%(read)d de %(total)d documentos recebidos."
+
+msgid "Some files still have values to validate."
+msgstr "Ainda há ficheiros com valores por validar."
+
+#, python-format
+msgid "The extraction service is unavailable: %(error)s"
+msgstr "O serviço de extração está indisponível: %(error)s"
+
+#, python-format
+msgid ""
+"Document filled in: %(filled)d of %(total)d fields; %(missing)d to complete."
+msgstr ""
+"Documento preenchido: %(filled)d de %(total)d campos; %(missing)d por "
+"completar."
+
+msgid "Fill in document"
+msgstr "Preencher documento"
+
+msgid ""
+"Fills the chosen Word template with the form answers and the values read "
+"from the documents. Values not found are left highlighted; the step's group "
+"completes them on «Complete» and then completes the step."
+msgstr ""
+"Preenche o modelo Word escolhido com as respostas do formulário e os valores"
+" lidos dos documentos. Os valores não encontrados ficam destacados; o grupo "
+"do passo completa-os em «Completar» e depois conclui o passo."
+
+msgid "Download template (.docx)"
+msgstr "Descarregar modelo (.docx)"
+
+msgctxt "document template"
+msgid "Template"
+msgstr "Modelo"
+
+msgid "Saved: the document is complete."
+msgstr "Guardado: o documento está completo."
+
+msgid "The document to fill in for each request."
+msgstr "O documento a preencher em cada pedido."
+
+msgid "No template chosen for this step: choose one in the offering builder."
+msgstr ""
+"Nenhum modelo escolhido para este passo: escolha um no editor da oferta."
+
+msgid "The document still has values to complete."
+msgstr "O documento ainda tem valores por completar."
+
+#, python-format
+msgid "Saved: %(n)d values still to complete."
+msgstr "Guardado: ainda faltam %(n)d valores."
+
+msgid "Create appointment"
+msgstr "Criar agendamento"
+
+msgid ""
+"Waits for the person the task is assigned to, who schedules one or more "
+"appointments of the request (date, time, place, the step's group and outside"
+" parties); they are always the creator and a participant. Once the "
+"appointments have taken place, that person or anyone of the step's group "
+"confirms it and the request moves on."
+msgstr ""
+"Aguarda a pessoa a quem a tarefa está atribuída, que marca um ou mais "
+"agendamentos do pedido (data, hora, local, pessoas do grupo do passo e "
+"intervenientes externos); essa pessoa é sempre o criador e um participante. "
+"Depois de os agendamentos se realizarem, essa pessoa ou qualquer pessoa do "
+"grupo do passo confirma e o pedido avança."
+
+msgid "Default title"
+msgstr "Título por defeito"
+
+msgid "Default description"
+msgstr "Descrição por defeito"
+
+msgid "Title proposed for each appointment."
+msgstr "Título proposto para cada agendamento."
+
+msgid "Description proposed for each appointment."
+msgstr "Descrição proposta para cada agendamento."
+
+msgid "Waiting for the appointment to be scheduled."
+msgstr "A aguardar a marcação do agendamento."
+
+msgid "Schedule at least one appointment first."
+msgstr "Marque pelo menos um agendamento primeiro."
+
+msgid "Confirm only after the appointment has taken place."
+msgstr "Só pode confirmar depois de o agendamento se realizar."
+
+msgid "This step's function is not available."
+msgstr "A função deste passo não está disponível."
+
+msgid "This step is not waiting for a validation."
+msgstr "Este passo não está à espera de validação."
+
+msgid "This execution has finished; its steps cannot be restarted."
+msgstr "Esta execução terminou; os seus passos não podem ser reiniciados."
+
+msgid "This step cannot be restarted."
+msgstr "Este passo não pode ser reiniciado."
+
+msgid "This step runs automatically."
+msgstr "Este passo corre automaticamente."
+
+#, python-format
+msgid "Step “%(step)s” restarted. Deleted tasks: %(tasks)s."
+msgstr "Passo “%(step)s” reiniciado. Tarefas eliminadas: %(tasks)s."
+
+msgid ""
+"Add at least one step to the main flow; error steps only handle failures."
+msgstr ""
+"Adicione pelo menos um passo ao fluxo principal; os passos de erro só tratam"
+" falhas."
+
+msgid "Unknown function."
+msgstr "Função desconhecida."
+
+msgid "A step handed to another offering cannot run a function."
+msgstr "Um passo entregue a outra oferta não pode correr uma função."
+
+msgid "Automatic function"
+msgstr "Função automática"
+
+msgid "function"
+msgstr "função"
+
+msgid "function settings"
+msgstr "configuração da função"
+
+msgid "error step"
+msgstr "passo de erro"
+
+msgid "message type"
+msgstr "tipo de mensagem"
+
+msgid "detail"
+msgstr "detalhe"
+
+msgid "read at"
+msgstr "lida em"
+
+msgid "document type"
+msgstr "tipo de documento"
+
+msgid "Function started"
+msgstr "Função iniciada"
+
+msgid "Function succeeded"
+msgstr "Função concluída com sucesso"
+
+msgid "Function failed"
+msgstr "Função falhou"
+
+msgid "Waiting for a person"
+msgstr "À espera de uma pessoa"
+
+msgid "Validated and completed"
+msgstr "Validado e concluído"
+
+msgid "Could not queue the function"
+msgstr "Não foi possível pôr a função na fila"
+
+msgid "Unknown document type."
+msgstr "Tipo de documento desconhecido."
+
+msgid "SHA-256"
+msgstr "SHA-256"
+
+msgid "To be read"
+msgstr "Por ler"
+
+msgid "Warning"
+msgstr "Aviso"
+
+msgid "To validate"
+msgstr "Por validar"
+
+msgid "Validated"
+msgstr "Validado"
+
+msgid "stage"
+msgstr "fase"
+
+msgid "validated at"
+msgstr "validado em"
+
+msgid "file version"
+msgstr "versão do ficheiro"
+
+msgid "file versions"
+msgstr "versões do ficheiro"
+
+msgid "Checks passed"
+msgstr "Verificação automática OK"
+
+msgid "Not confirmed"
+msgstr "Não confirmado"
+
+msgid "Accepted automatically"
+msgstr "Aceite automaticamente"
+
+msgid "Review required"
+msgstr "Requer revisão"
+
+msgid "state"
+msgstr "estado"
+
+msgid "format"
+msgstr "formato"
+
+msgid "text read"
+msgstr "texto lido"
+
+msgid "read by OCR"
+msgstr "lido por OCR"
+
+msgid "OCR confidence"
+msgstr "confiança do OCR"
+
+msgid "checks"
+msgstr "verificações"
+
+msgid "fields"
+msgstr "campos"
+
+msgid "extraction"
+msgstr "extração"
+
+msgid "model"
+msgstr "modelo"
+
+msgid "error"
+msgstr "erro"
+
+msgid "report"
+msgstr "relatório"
+
+msgid "file reading"
+msgstr "leitura do ficheiro"
+
+msgid "file readings"
+msgstr "leituras do ficheiro"
+
+msgid "field"
+msgstr "campo"
+
+msgid "field name"
+msgstr "nome do campo"
+
+msgid "estimated value"
+msgstr "valor estimado"
+
+msgid "field validation"
+msgstr "validação de campo"
+
+msgid "field validations"
+msgstr "validações de campo"
+
+msgid "template"
+msgstr "modelo"
+
+msgid "filled variables"
+msgstr "variáveis preenchidas"
+
+msgid "missing variables"
+msgstr "variáveis em falta"
+
+msgid "completed values"
+msgstr "valores completados"
+
+msgid "generated document"
+msgstr "documento gerado"
+
+msgid "generated documents"
+msgstr "documentos gerados"
+
+msgid "Scheduled"
+msgstr "Agendado"
+
+msgid "starts at"
+msgstr "início"
+
+msgid "ends at"
+msgstr "fim"
+
+msgid "location"
+msgstr "local"
+
+msgid "appointment"
+msgstr "agendamento"
+
+msgid "appointments"
+msgstr "agendamentos"
+
+msgid "creator"
+msgstr "criador"
+
+msgid "appointment participant"
+msgstr "participante do agendamento"
+
+msgid "appointment participants"
+msgstr "participantes do agendamento"
+
+msgid "current version"
+msgstr "versão atual"
+
+msgid "uploaded by"
+msgstr "carregado por"
+
+msgid "validated by"
+msgstr "validado por"
+
+msgid "The exact fields that were asked of the file."
+msgstr "Os campos exatos pedidos ao ficheiro."
+
+msgid "created by"
+msgstr "criado por"
+
+msgid "This file has not been read yet."
+msgstr "Este ficheiro ainda não foi lido."
+
+msgid "Unknown field."
+msgstr "Campo desconhecido."
+
+msgid "No document type given: content not checked."
+msgstr "Sem tipo de documento indicado: conteúdo não conferido."
+
+msgid "The file is missing from storage."
+msgstr "O ficheiro não está no armazenamento."
+
+msgid "The extraction service is unavailable."
+msgstr "O serviço de extração está indisponível."
+
+msgid "No readable text found, so the document type cannot be confirmed."
+msgstr ""
+"Não foi encontrado texto legível, por isso não se confirma o tipo de "
+"documento."
+
+#, python-format
+msgid "Looks like %(doc)s (found “%(found)s”)."
+msgstr "Parece %(doc)s (encontrado «%(found)s»)."
+
+#, python-format
+msgid "Does not look like %(doc)s."
+msgstr "Não parece %(doc)s."
+
+msgid "Step completed: the request moves on."
+msgstr "Passo concluído: o pedido avança."
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Starts at"
+msgstr "Início"
+
+msgid "Ends at"
+msgstr "Fim"
+
+msgid "Location"
+msgstr "Local"
+
+msgid "Appointment scheduled."
+msgstr "Agendamento marcado."
+
+msgid "No step of this request validates its files yet."
+msgstr "Nenhum passo deste pedido valida ainda os seus ficheiros."
+
+msgid "The end must be after the start."
+msgstr "O fim tem de ser depois do início."
+
+msgid "Scheduling completed."
+msgstr "Agendamento concluído."
+
+msgid "Each outside participant needs a name."
+msgstr "Cada interveniente externo precisa de um nome."
+
+msgid "Choose participants of the step's group."
+msgstr "Escolha participantes do grupo do passo."
+
+msgid "Appointment cancelled."
+msgstr "Agendamento cancelado."
+
+msgid "You cannot validate these values."
+msgstr "Não pode validar estes valores."
+
+msgid "Unknown file."
+msgstr "Ficheiro desconhecido."
+
+msgid "Unknown action."
+msgstr "Ação desconhecida."
+
+msgid "Enter a valid email address."
+msgstr "Introduza um endereço de email válido."
+
+msgid "machine readable"
+msgstr "legível por máquina"
+
+msgid "recognition phrases"
+msgstr "frases de reconhecimento"
+
+msgid "document types"
+msgstr "tipos de documento"
+
+msgid "None (confirmed by a person)"
+msgstr "Nenhuma (confirmado por uma pessoa)"
+
+msgid "NIF / NIPC checksum"
+msgstr "Dígito de controlo do NIF / NIPC"
+
+msgid "validator"
+msgstr "validação"
+
+msgid "document field"
+msgstr "campo do documento"
+
+msgid "document fields"
+msgstr "campos do documento"
+
+msgid "schema"
+msgstr "esquema"
+
+msgid "schema snapshot"
+msgstr "cópia do esquema"
+
+msgid "schema snapshots"
+msgstr "cópias do esquema"
+
+msgid "Its fields can be read from the file (text or OCR)."
+msgstr "Os seus campos podem ser lidos do ficheiro (texto ou OCR)."
+
+msgid "As printed on the document, before its value."
+msgstr "Tal como impresso no documento, antes do valor."
+
+msgid "Auto de inumação"
+msgstr "Auto de inumação"
+
+msgid "Auto de transladação"
+msgstr "Auto de transladação"
+
+msgid "Request number"
+msgstr "Número do pedido"
+
+msgid "Documents"
+msgstr "Documentos"
+
+msgctxt "button"
+msgid "Complete"
+msgstr "Completar"
+
+msgctxt "progress"
+msgid "Complete"
+msgstr "Completo"
+
+msgid "Validate"
+msgstr "Validar"
+
+msgid "Schedule"
+msgstr "Agendar"
+
+msgid ""
+"Not sent to the worker: check that Redis and the Celery worker are running, "
+"then restart the step."
+msgstr ""
+"Não foi enviado para o worker: confirme que o Redis e o worker Celery estão "
+"a correr e depois reinicie o passo."
+
+msgid "Running automatically…"
+msgstr "A correr automaticamente…"
+
+msgid "Awaiting validation"
+msgstr "À espera de validação"
+
+msgid "Restart step"
+msgstr "Reiniciar passo"
+
+msgid ""
+"The open task, this step’s previous tasks and every step after it are "
+"deleted, and the step runs again from the start."
+msgstr ""
+"A tarefa aberta, as tarefas anteriores deste passo e todos os passos "
+"seguintes são eliminados, e o passo volta a correr desde o início."
+
+msgid "Document type (lets steps check and read the file)"
+msgstr "Tipo de documento (permite aos passos verificar e ler o ficheiro)"
+
+msgid "Not specified"
+msgstr "Não indicado"
+
+msgid "Automatic function (optional — the step runs by itself)"
+msgstr "Função automática (opcional — o passo corre sozinho)"
+
+msgid "None — people do this step"
+msgstr "Nenhuma — o passo é feito por pessoas"
+
+msgid "Error step (outside the main flow; reached through “On error”)"
+msgstr ""
+"Passo de erro (fora do fluxo principal; alcançado através de “Em caso de "
+"erro”)"
+
+msgid "Error step"
+msgstr "Passo de erro"
+
+msgid "Live"
+msgstr "Ao vivo"
+
+msgid "Reconnecting…"
+msgstr "A religar…"
+
+msgid "Confidence"
+msgstr "Confiança"
+
+msgid "Fields not extracted:"
+msgstr "Campos não extraídos:"
+
+msgid "Field"
+msgstr "Campo"
+
+msgid "Estimated value"
+msgstr "Valor estimado"
+
+msgid "Validation"
+msgstr "Validação"
+
+msgid "Why"
+msgstr "Porquê"
+
+msgid "Vision"
+msgstr "Visão"
+
+msgid "corrected"
+msgstr "corrigido"
+
+msgid "Document"
+msgstr "Documento"
+
+msgctxt "document"
+msgid "Complete"
+msgstr "Completo"
+
+msgid "Value"
+msgstr "Valor"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "To complete"
+msgstr "Por completar"
+
+msgid "Filled in"
+msgstr "Preenchido"
+
+#, python-format
+msgid "%(n)s to complete"
+msgid_plural "%(n)s to complete"
+msgstr[0] "%(n)s por completar"
+msgstr[1] "%(n)s por completar"
+
+msgid "Word document"
+msgstr "Documento Word"
+
+msgid "Values not found are highlighted «…» in the document."
+msgstr "Os valores não encontrados ficam assinalados «…» no documento."
+
+msgctxt "button"
+msgid "Preview"
+msgstr "Pré-visualizar"
+
+msgid "Download"
+msgstr "Descarregar"
+
+msgid "Back to request"
+msgstr "Voltar ao pedido"
+
+msgid "Complete validation"
+msgstr "Concluir validação"
+
+msgid "Validate every value (or document) to complete the validation."
+msgstr "Valide todos os valores (ou documentos) para concluir a validação."
+
+msgid "Only the step’s group can validate these values."
+msgstr "Só o grupo responsável pelo passo pode validar estes valores."
+
+msgid "No preview for this format: download the file to see it."
+msgstr ""
+"Sem pré-visualização para este formato: descarregue o ficheiro para o ver."
+
+msgid "current"
+msgstr "atual"
+
+msgid "values validated"
+msgstr "valores validados"
+
+msgid "Reading again in the background: reload the page in a moment."
+msgstr ""
+"A ler novamente em segundo plano: recarregue a página dentro de momentos."
+
+msgid "Read again"
+msgstr "Ler novamente"
+
+msgid "Validate all"
+msgstr "Validar todas"
+
+msgid "Document validated"
+msgstr "Documento validado"
+
+msgid "Validate document"
+msgstr "Validar documento"
+
+msgid "Validation history"
+msgstr "Histórico de validações"
+
+msgid "The request has no documents."
+msgstr "O pedido não tem documentos."
+
+msgid "Could not validate. Try again."
+msgstr "Não foi possível validar. Tente novamente."
+
+msgid ""
+"The validated values are used from now on and the request moves on to the "
+"next step."
+msgstr ""
+"Os valores validados passam a ser usados e o pedido segue para o passo "
+"seguinte."
+
+#, python-format
+msgid "%(n)s version"
+msgid_plural "%(n)s versions"
+msgstr[0] "%(n)s versão"
+msgstr[1] "%(n)s versões"
+
+msgid "Write every missing value and save to complete the document."
+msgstr ""
+"Escreva todos os valores em falta e guarde para completar o documento."
+
+msgid "Only the step’s group can complete this document."
+msgstr "Só o grupo do passo pode completar este documento."
+
+msgid ""
+"The preview follows what you write; save to keep the values in the Word "
+"file."
+msgstr ""
+"A pré-visualização acompanha o que escreve; guarde para manter os valores no"
+" ficheiro Word."
+
+msgid "Values of the document"
+msgstr "Valores do documento"
+
+msgid "No document was written by this step."
+msgstr "Este passo não escreveu nenhum documento."
+
+msgid ""
+"The document is final from now on and the request moves on to the next step."
+msgstr ""
+"O documento fica final a partir de agora e o pedido avança para o passo "
+"seguinte."
+
+msgid "Updating preview…"
+msgstr "A atualizar a pré-visualização…"
+
+msgid "Could not update the preview."
+msgstr "Não foi possível atualizar a pré-visualização."
+
+msgid "Scheduling completed"
+msgstr "Agendamento concluído"
+
+msgid "by"
+msgstr "por"
+
+msgid "you"
+msgstr "você"
+
+msgid "Nobody has this task yet: claim it to schedule."
+msgstr "Ninguém tem esta tarefa: reclame-a para agendar."
+
+msgid "Appointments"
+msgstr "Agendamentos"
+
+msgid "Team"
+msgstr "Equipa"
+
+msgid "Show"
+msgstr "Mostrar"
+
+msgid "Mine"
+msgstr "Meus"
+
+msgid "Recurring offerings"
+msgstr "Ofertas recorrentes"
+
+msgid ""
+"Recurring offerings appear under Team; they are not assigned to a person."
+msgstr ""
+"As ofertas recorrentes aparecem em Equipa; não estão atribuídas a uma "
+"pessoa."
+
+msgid "Select a valid calendar filter."
+msgstr "Selecione um filtro de calendário válido."
+
+msgid "Schedule at least one appointment."
+msgstr "Marque pelo menos um agendamento."
+
+msgid "Confirm the appointment took place: the request moves on."
+msgstr "Confirme que o agendamento se realizou: o pedido avança."
+
+msgid "Confirm it took place"
+msgstr "Confirmar realização"
+
+msgid "New appointment"
+msgstr "Novo agendamento"
+
+msgid "Participants of the step’s group"
+msgstr "Participantes do grupo do passo"
+
+msgid "Creator"
+msgstr "Criador"
+
+msgid "Outside participants"
+msgstr "Intervenientes externos"
+
+msgid "Role (e.g. family member)"
+msgstr "Papel (p. ex. familiar)"
+
+msgid "Add outside participant"
+msgstr "Adicionar interveniente externo"
+
+msgid "Only the person this task is assigned to schedules the appointments."
+msgstr "Só a pessoa a quem esta tarefa está atribuída marca os agendamentos."
+
+#, python-format
+msgid "You can confirm after %(date)s: the request then moves on."
+msgstr "Pode confirmar depois de %(date)s: o pedido avança então."
+
+msgid "Participant"
+msgstr "Participante"
+
+msgid "Contact"
+msgstr "Contacto"
+
+msgid "Cancel this appointment?"
+msgstr "Cancelar este agendamento?"
+
+msgid "Cancel appointment"
+msgstr "Cancelar agendamento"
+
+msgid "Created by"
+msgstr "Criado por"
+
+msgid "still to complete in the document"
+msgstr "por completar no documento"
+
+#, python-format
+msgid "Could not be read here: %(error)s"
+msgstr "Não foi possível ler aqui: %(error)s"
+
+#, python-format
+msgid "Format not accepted: %(format)s."
+msgstr "Formato não aceite: %(format)s."
+
+msgid "No readable text found."
+msgstr "Não foi encontrado texto legível."
+
+msgid "No text layer and no OCR available to read the file."
+msgstr "Sem camada de texto e sem OCR disponível para ler o ficheiro."
+
+#, python-format
+msgid "OCR failed: %(error)s"
+msgstr "O OCR falhou: %(error)s"
+
+msgid "Readable text found."
+msgstr "Texto legível encontrado."
+
+#, python-format
+msgid "Real format: %(format)s."
+msgstr "Formato real: %(format)s."
+
+msgid "The document is blank: it has no text and no images."
+msgstr "O documento está em branco: não tem texto nem imagens."
+
+#, python-format
+msgid "The file cannot be read: %(error)s"
+msgstr "O ficheiro não se consegue ler: %(error)s"
+
+#, python-format
+msgid "The file name says one format but the content is %(format)s."
+msgstr "O nome do ficheiro indica um formato, mas o conteúdo é %(format)s."
+
+msgid "The file opens correctly."
+msgstr "O ficheiro abre corretamente."
+
+msgid "Set by the organization/service selected at the top of the page."
+msgstr "Definido pela organização/serviço selecionado no topo da página."
+
+msgid "Current file — choose another to replace it."
+msgstr "Ficheiro atual — escolha outro para o substituir."
+
+msgid "replaces the current file"
+msgstr "substitui o ficheiro atual"
+
+msgid "Remove the chosen file"
+msgstr "Remover o ficheiro escolhido"
+
+msgid "Drop another file here, or"
+msgstr "Arraste outro ficheiro para aqui, ou"
+
+msgid "Drop the file here, or"
+msgstr "Arraste o ficheiro para aqui, ou"
+
+msgid "browse"
+msgstr "escolha"
+
+#, python-format
+msgid "%(kinds)s · up to %(size)s"
+msgstr "%(kinds)s · até %(size)s"
+
+msgid "Enter a Portuguese licence plate, e.g. AA-00-AA."
+msgstr "Indique uma matrícula portuguesa, p. ex. AA-00-AA."
+
+msgid "A NIF has 9 digits."
+msgstr "O NIF tem 9 dígitos."
+
+msgid "This NIF is not valid."
+msgstr "Este NIF não é válido."
+
+msgid "Diesel"
+msgstr "Gasóleo"
+
+msgid "Gasoline"
+msgstr "Gasolina"
+
+msgid "Electric"
+msgstr "Elétrico"
+
+msgid "Hybrid"
+msgstr "Híbrido"
+
+msgid "LPG"
+msgstr "GPL"
+
+msgid "licence plate"
+msgstr "matrícula"
+
+msgid "make"
+msgstr "marca"
+
+msgid "fuel"
+msgstr "combustível"
+
+msgid "mileage (km)"
+msgstr "quilometragem (km)"
+
+msgid "next inspection"
+msgstr "próxima inspeção"
+
+msgid "vehicle"
+msgstr "veículo"
+
+msgid "vehicles"
+msgstr "veículos"
+
+msgid "address"
+msgstr "morada"
+
+msgid "postal code"
+msgstr "código postal"
+
+msgid "Use the format 0000-000."
+msgstr "Use o formato 0000-000."
+
+msgid "area (m²)"
+msgstr "área (m²)"
+
+msgid "capacity (people)"
+msgstr "lotação (pessoas)"
+
+msgid "opening hours"
+msgstr "horário"
+
+msgid "facility"
+msgstr "instalação"
+
+msgid "facilities"
+msgstr "instalações"
+
+msgid "NIF"
+msgstr "NIF"
+
+msgid "contact person"
+msgstr "pessoa de contacto"
+
+msgid "website"
+msgstr "website"
+
+msgid "supply category"
+msgstr "categoria de fornecimento"
+
+msgid "supplier"
+msgstr "fornecedor"
+
+msgid "suppliers"
+msgstr "fornecedores"
+
+msgid "Owner and identification"
+msgstr "Responsável e identificação"
+
+msgid "Vehicle details"
+msgstr "Dados do veículo"
+
+msgid "Equipment details"
+msgstr "Dados do equipamento"
+
+msgid "Stock"
+msgstr "Stock"
+
+msgid "Facility details"
+msgstr "Dados da instalação"
+
+msgid "Supplier details"
+msgstr "Dados do fornecedor"
+
+msgid "The year cannot be in the future."
+msgstr "O ano não pode estar no futuro."
+
+msgid "Trucks, vans and cars: plate, make, fuel, mileage."
+msgstr ""
+"Camiões, carrinhas e ligeiros: matrícula, marca, combustível, quilometragem."
+
+msgid "Machines and tools: serial number, capacity."
+msgstr "Máquinas e ferramentas: número de série, capacidade."
+
+msgid "Consumables tracked by stock: quantity, unit."
+msgstr "Consumíveis controlados por stock: quantidade, unidade."
+
+msgid "Buildings and spaces: address, area, capacity."
+msgstr "Edifícios e espaços: morada, área, lotação."
+
+msgid "External providers: NIF, contact, category."
+msgstr "Fornecedores externos: NIF, contacto, categoria."
+
+msgid "Choose the type of resource: each type has its own form."
+msgstr "Escolha o tipo de recurso: cada tipo tem o seu formulário."
+
+msgid "Fill in the owner and the details of this type."
+msgstr "Preencha o responsável e os dados deste tipo."
+
+msgid "Change type"
+msgstr "Mudar tipo"
+
+msgid "year of manufacture"
+msgstr "ano de fabrico"
+
+msgid "Already sent — choose another to replace it."
+msgstr "Já enviado — escolha outro para o substituir."
+
+msgid "Not found in the document: write it on the right."
+msgstr "Não encontrado no documento: escreva-o à direita."
+
+msgid "must be confirmed by a person (cannot be proven)"
+msgstr "tem de ser confirmado por uma pessoa (não pode ser provado)"
+
+msgid "neither reading found the field"
+msgstr "o campo não foi encontrado no documento"
+
+msgid "no deterministic check proved the value"
+msgstr "nenhuma verificação automática provou o valor"
+
+msgid "the value is doubtful or illegible"
+msgstr "o valor é duvidoso ou ilegível"
+
+msgid "not a valid date"
+msgstr "não é uma data válida"
+
+msgid "invalid NIF (9 digits with a check digit)"
+msgstr "NIF inválido (9 dígitos com dígito de controlo)"
+
+msgid "the two readings give different values"
+msgstr "as duas leituras dão valores diferentes"
+
+msgid "label not found"
+msgstr "rótulo não encontrado"
+
+# Document type catalogue and reading templates.
+msgid "After the label (or under it)"
+msgstr "A seguir ao rótulo (ou por baixo)"
+
+msgid "On the line below the label"
+msgstr "Na linha abaixo do rótulo"
+
+msgid "On the line after a text (no label)"
+msgstr "Na linha a seguir a um texto (sem rótulo)"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Date in day / month / year cells"
+msgstr "Data em células dia / mês / ano"
+
+msgid "NIF (9 digits)"
+msgstr "NIF (9 algarismos)"
+
+msgid "Cartão de Cidadão number check digits"
+msgstr "Dígitos de controlo do n.º do Cartão de Cidadão"
+
+msgid "Date proven by the MRZ"
+msgstr "Data provada pela MRZ"
+
+msgid "printed labels"
+msgstr "rótulos impressos"
+
+msgid "value position"
+msgstr "posição do valor"
+
+msgid "text before the value"
+msgstr "texto antes do valor"
+
+msgid ""
+"Every way the label is printed, e.g. «Local do óbito», «Local de "
+"falecimento»."
+msgstr ""
+"Todas as formas como o rótulo aparece impresso, p. ex. «Local do óbito», "
+"«Local de falecimento»."
+
+msgid "For values with no label: the text printed on the line before them."
+msgstr "Para valores sem rótulo: o texto impresso na linha anterior."
+
+msgid "Recognition phrases"
+msgstr "Frases de reconhecimento"
+
+msgid ""
+"One per line: text that shows a file is of this type (accents and case are "
+"ignored). Empty: the content is not checked."
+msgstr ""
+"Uma por linha: texto que mostra que um ficheiro é deste tipo (ignora acentos"
+" e maiúsculas). Vazio: o conteúdo não é verificado."
+
+msgid "Printed labels"
+msgstr "Rótulos impressos"
+
+msgid "One per line, every way it is printed. Empty: the field name."
+msgstr ""
+"Um por linha, todas as formas como aparece impresso. Vazio: o nome do campo."
+
+msgid "Sample document"
+msgstr "Documento de exemplo"
+
+msgid "Write the text printed on the line before the value."
+msgstr "Escreva o texto impresso na linha antes do valor."
+
+msgid "The file is too large."
+msgstr "O ficheiro é demasiado grande."
+
+msgid "Document types"
+msgstr "Tipos de documento"
+
+msgid "New document type"
+msgstr "Novo tipo de documento"
+
+msgid "Document type saved."
+msgstr "Tipo de documento guardado."
+
+msgid "Document type"
+msgstr "Tipo de documento"
+
+msgid "Read automatically"
+msgstr "Lido automaticamente"
+
+msgid "Fields"
+msgstr "Campos"
+
+msgid "Questions using it"
+msgstr "Perguntas que o pedem"
+
+msgid "Files read"
+msgstr "Ficheiros lidos"
+
+msgid ""
+"What the files sent with requests can be, and how the data is found on each "
+"kind of document."
+msgstr ""
+"O que podem ser os ficheiros enviados com os pedidos e como se encontram os "
+"dados em cada tipo de documento."
+
+msgid "Checked by hand"
+msgstr "Verificado à mão"
+
+msgid "Recognised by"
+msgstr "Reconhecido por"
+
+msgid "Fields and reading template"
+msgstr "Campos e molde de leitura"
+
+msgid ""
+"The extraction service has rules of its own for this type: they are used "
+"instead of the template below."
+msgstr ""
+"O serviço de extração tem regras próprias para este tipo: são usadas em vez "
+"do molde abaixo."
+
+msgid "Where each value is printed. A person always validates what was read."
+msgstr ""
+"Onde está impresso cada valor. Uma pessoa valida sempre o que foi lido."
+
+msgid "Value position"
+msgstr "Posição do valor"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Validator"
+msgstr "Validador"
+
+msgid "No fields are read from this document type: it is checked by hand."
+msgstr "Não se leem campos deste tipo de documento: é verificado à mão."
+
+msgid "Try it on a document"
+msgstr "Experimentar num documento"
+
+msgid "Upload a sample to see what is read from it. Nothing is saved."
+msgstr "Carregue um exemplo para ver o que é lido. Nada é guardado."
+
+msgid "Read"
+msgstr "Ler"
+
+msgid "None of the recognition phrases was found."
+msgstr "Nenhuma das frases de reconhecimento foi encontrada."
+
+msgid "Value read"
+msgstr "Valor lido"
+
+msgid "Text read"
+msgstr "Texto lido"
+
+msgid "Requested by"
+msgstr "Pedido por"
+
+msgid "No request form asks for this document yet."
+msgstr "Nenhum formulário de pedido pede ainda este documento."
+
+msgid "Latest files read"
+msgstr "Últimos ficheiros lidos"
+
+msgid "No file of this type was read yet."
+msgstr "Ainda não foi lido nenhum ficheiro deste tipo."
+
+msgid "not found"
+msgstr "não encontrado"
+
+#, python-format
+msgid "Recognised as this type (found “%(found)s”)."
+msgstr "Reconhecido como este tipo (encontrado “%(found)s”)."
+
+msgid ""
+"The fields to read and, for each, how it is printed: its labels, where the "
+"value is and its format."
+msgstr ""
+"Os campos a ler e, para cada um, como está impresso: os rótulos, onde está o"
+" valor e o formato."
+
+msgid "Add field"
+msgstr "Adicionar campo"
+
+msgid "Remove this field"
+msgstr "Remover este campo"
+
+msgid "Time (06:45)"
+msgstr "Hora (06:45)"
+
+msgid "occurrence of the label"
+msgstr "ocorrência do rótulo"
+
+msgid ""
+"Which printed occurrence holds the value: 2 when the label is also printed "
+"in a heading before it."
+msgstr ""
+"Que ocorrência impressa tem o valor: 2 quando o rótulo também aparece antes "
+"num título."
+
+msgid "continues on the next lines"
+msgstr "continua nas linhas seguintes"
+
+msgid "The value goes on over the following lines (an address, notes)."
+msgstr "O valor continua pelas linhas seguintes (uma morada, observações)."
+
+#, python-format
+msgid "occurrence %(n)s of the label"
+msgstr "ocorrência %(n)s do rótulo"
+
+msgid "How do you want to build the work plan?"
+msgstr "Como quer construir o plano de trabalho?"
+
+msgid "Form"
+msgstr "Formulário"
+
+msgid ""
+"Steps as a list, one card per step. Quick for short, mostly linear plans."
+msgstr ""
+"Passos em lista, um cartão por passo. Rápido para planos curtos e sobretudo "
+"lineares."
+
+msgid "Flowchart"
+msgstr "Fluxograma"
+
+msgid ""
+"Drag steps on a canvas and connect them. Clearer for branches and error "
+"paths."
+msgstr ""
+"Arraste passos numa tela e ligue-os. Mais claro para ramificações e caminhos"
+" de erro."
+
+msgid "Both edit the same plan, so you can switch at any time."
+msgstr "Ambos editam o mesmo plano, por isso pode trocar a qualquer momento."
+
+msgid "position"
+msgstr "posição"
+
+msgid "Information"
+msgstr "Informação"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Are you sure?"
+msgstr "Tem a certeza?"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Choose an option"
+msgstr "Escolha uma opção"
+
+msgid "Restart this step?"
+msgstr "Reiniciar este passo?"
+
+msgid "Keep it"
+msgstr "Manter"
+
+msgid "Switch to form"
+msgstr "Mudar para formulário"
+
+msgid "Switch to flowchart"
+msgstr "Mudar para fluxograma"
+
+msgid "Offering details, how it starts and request form"
+msgstr "Detalhes da oferta, como começa e formulário do pedido"
+
+msgid "next"
+msgstr "seguinte"
+
+msgid "on error"
+msgstr "em erro"
+
+msgid "Handed over"
+msgstr "Delegado"
+
+msgid "Remove step?"
+msgstr "Remover passo?"
+
+msgid "“{name}” and its connections are removed from the plan."
+msgstr "«{name}» e as suas ligações são removidos do plano."
+
+msgid "Every step is placed again automatically, by its position in the flow."
+msgstr ""
+"Todos os passos são posicionados de novo automaticamente, segundo a sua "
+"posição no fluxo."
+
+msgid "Arrange the flowchart?"
+msgstr "Organizar o fluxograma?"
+
+msgid "Arrange"
+msgstr "Organizar"
+
+msgid "You have unsaved changes"
+msgstr "Tem alterações por guardar"
+
+msgid ""
+"Both editors show the same plan, but unsaved changes are only kept if you "
+"save first."
+msgstr ""
+"Os dois editores mostram o mesmo plano, mas as alterações só são mantidas se"
+" guardar primeiro."
+
+msgid "Save draft and switch"
+msgstr "Guardar rascunho e mudar"
+
+msgid "Saves the draft (without publishing) and opens it in the other editor."
+msgstr "Guarda o rascunho (sem publicar) e abre-o no outro editor."
+
+msgid "Switch without saving"
+msgstr "Mudar sem guardar"
+
+msgid "Your changes since the last save are lost."
+msgstr "As alterações desde a última gravação perdem-se."
+
+msgid "Leave without saving"
+msgstr "Sair sem guardar"
+
+msgid "Start time"
+msgstr "Hora de início"
+
+msgid "End time"
+msgstr "Hora de fim"
+
+msgctxt "button"
+msgid "Waiting"
+msgstr "Aguardando"
+
+msgid "Search the service’s buildings or type a place"
+msgstr "Pesquise os edifícios do serviço ou escreva um local"
+
+msgid "No building of the service matches: the place is kept as written."
+msgstr "Nenhum edifício do serviço corresponde: o local fica como escrito."
+
+msgid "building"
+msgstr "edifício"
+
+msgid ""
+"Drag from a dot on the right of a step to another step to connect them. "
+"Click a step to edit it."
+msgstr ""
+"Arraste de um ponto à direita de um passo para outro passo para os ligar. "
+"Clique num passo para o editar."
+
+msgid "Zoom out"
+msgstr "Afastar"
+
+msgid "Zoom in"
+msgstr "Aproximar"
+
+msgid "Reset zoom"
+msgstr "Repor zoom"
+
+msgid "Outside the main flow"
+msgstr "Fora do fluxo principal"
+
+msgid "The flowchart needs JavaScript. Use the form editor instead."
+msgstr "O fluxograma precisa de JavaScript. Use o editor de formulário."
+
+msgid "The flowchart could not be loaded. Use the form editor instead."
+msgstr "Não foi possível carregar o fluxograma. Use o editor de formulário."
+
+msgid ""
+"Connect Start to the first step of the plan. Steps reached from it through "
+"«next» form the main flow."
+msgstr ""
+"Ligue o Início ao primeiro passo do plano. Os passos alcançados a partir "
+"dele através de «seguinte» formam o fluxo principal."
+
+msgid ""
+"The plan finishes here. A step whose «next» is not connected also goes to "
+"the end."
+msgstr ""
+"O plano termina aqui. Um passo cujo «seguinte» não está ligado também vai "
+"para o fim."
+
+msgid "No step selected"
+msgstr "Nenhum passo selecionado"
+
+msgid "Click a step on the canvas to edit it, or add a new one."
+msgstr "Clique num passo na tela para o editar, ou adicione um novo."
+
+msgid "Green dot: where the plan goes when the step is done."
+msgstr "Ponto verde: para onde o plano segue quando o passo é concluído."
+
+msgid "Red dot: where it goes when the step fails (optional)."
+msgstr "Ponto vermelho: para onde segue quando o passo falha (opcional)."
+
+msgid "Select a connection and press Delete to remove it."
+msgstr "Selecione uma ligação e prima Delete para a remover."
+
+msgid ""
+"Outside the main flow: reached only through an «On error» branch (or not "
+"connected yet)."
+msgstr ""
+"Fora do fluxo principal: alcançado apenas através de um ramo «Em caso de "
+"erro» (ou ainda não ligado)."
+
+msgid "Edit request"
+msgstr "Editar pedido"
+
+msgid "Request updated."
+msgstr "Pedido atualizado."
+
+msgid "This request can no longer be changed."
+msgstr "Este pedido já não pode ser alterado."
+
+msgid "You cannot change this request."
+msgstr "Não pode alterar este pedido."
+
+msgid ""
+"A new file replaces the current one; the previous one stays in its version "
+"history and the new one is read again."
+msgstr ""
+"Um ficheiro novo substitui o atual; o anterior fica no histórico de versões "
+"e o novo é lido outra vez."
+
+# «Preencher formulário».
+msgid "Fill in form"
+msgstr "Preencher formulário"
+
+msgid ""
+"Waits for a person of the step's group, who fills in this step's form (e.g. "
+"the grave's code) and completes the step. The answers are shown in the "
+"request's details and can be used in documents."
+msgstr ""
+"Aguarda que uma pessoa do grupo do passo preencha o formulário deste passo "
+"(p. ex. o código da sepultura) e o conclua. As respostas aparecem nos "
+"detalhes do pedido e podem ser usadas nos documentos."
+
+msgid "Waiting for the form to be filled in."
+msgstr "À espera de que o formulário seja preenchido."
+
+msgid "Questions"
+msgstr "Perguntas"
+
+msgid "Results visible to the requester"
+msgstr "Resultados visíveis ao requerente"
+
+msgid "Approve or reject"
+msgstr "Aprovar ou rejeitar"
+
+msgid "Off: only people with access to the step's tasks see them."
+msgstr "Desligado: só quem tem acesso às tarefas do passo os vê."
+
+msgid "Rejecting follows the step's «On error» branch."
+msgstr "Rejeitar segue o ramo «Em caso de erro» do passo."
+
+msgid "Form saved."
+msgstr "Formulário guardado."
+
+msgid "Fill in every required question."
+msgstr "Preencha todas as perguntas obrigatórias."
+
+#, python-format
+msgid "%(field)s: add at least one question."
+msgstr "%(field)s: adicione pelo menos uma pergunta."
+
+msgid "This step has no error branch to follow."
+msgstr "Este passo não tem ramo de erro a seguir."
+
+msgid "Form saved"
+msgstr "Formulário guardado"
+
+msgid "The answers are visible to the requester."
+msgstr "As respostas são visíveis ao requerente."
+
+msgid ""
+"Internal: only people with access to this step’s tasks see the answers."
+msgstr "Interno: só quem tem acesso às tarefas deste passo vê as respostas."
+
+msgid "This step’s form has no questions."
+msgstr "O formulário deste passo não tem perguntas."
+
+msgid "Reject"
+msgstr "Rejeitar"
+
+msgid "Approve"
+msgstr "Aprovar"
+
+msgid "Complete step"
+msgstr "Concluir passo"
+
+msgid "Only the step’s group can fill in this form."
+msgstr "Só o grupo do passo pode preencher este formulário."
+
+msgid "Nothing filled in."
+msgstr "Nada preenchido."
+
+msgid "Process data"
+msgstr "Dados do processo"
+
+msgid "Filled in on the steps while the request runs."
+msgstr "Preenchidos nos passos durante o andamento do pedido."
+
+msgid "Public"
+msgstr "Público"
+
+msgid "Fill in"
+msgstr "Preencher"
+
+msgid "Service, offering and version"
+msgstr "Serviço, oferta e versão"
+
+msgid "Change the request’s offering?"
+msgstr "Mudar a oferta do pedido?"
+
+msgid "Change and start over"
+msgstr "Mudar e recomeçar"
+
+msgid ""
+"The request’s steps will start over in the chosen version: its current tasks"
+" are cancelled and its files must be validated again (the history is kept). "
+"Answers and files are kept."
+msgstr ""
+"Os passos do pedido recomeçam na versão escolhida: as tarefas atuais são "
+"canceladas e os ficheiros têm de ser validados outra vez (o histórico "
+"mantém-se). As respostas e os ficheiros mantêm-se."
+
+msgctxt "version"
+msgid "active"
+msgstr "ativa"
+
+msgctxt "version"
+msgid "current"
+msgstr "atual"
+
+msgid "No published versions."
+msgstr "Sem versões publicadas."
+
+msgctxt "button"
+msgid "Change"
+msgstr "Mudar"
+
+msgid ""
+"Changing it starts the request’s steps over in the chosen version. Answers "
+"and files with the same question are kept."
+msgstr ""
+"Ao mudar, os passos do pedido recomeçam na versão escolhida. As respostas e "
+"os ficheiros das mesmas perguntas mantêm-se."
+
+msgid ""
+"Only the people of this request’s service offering can change its fields."
+msgstr ""
+"Só as pessoas da oferta de serviço deste pedido podem alterar os seus "
+"campos."
+
+msgid "Cancelled: request moved to another offering"
+msgstr "Cancelada: pedido mudado de oferta"
+
+msgid "Only published versions can run requests."
+msgstr "Só versões publicadas podem correr pedidos."
+
+msgid "You can't change this request's offering."
+msgstr "Não pode mudar a oferta deste pedido."
+
+msgid "This version is not available for this request."
+msgstr "Esta versão não está disponível para este pedido."
+
+msgid "The request already runs this version."
+msgstr "O pedido já corre nesta versão."
+
+msgid "Choose a version."
+msgstr "Escolha uma versão."
+
+#, python-format
+msgid ""
+"The request now runs %(offering)s v%(version)s: its steps started over."
+msgstr ""
+"O pedido corre agora em %(offering)s v%(version)s: os passos recomeçaram."
+
+msgid "Form filled in."
+msgstr "Formulário preenchido."
+
+msgid "To fill in"
+msgstr "Por preencher"
+
+msgctxt "task action"
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Mark all as read"
+msgstr "Marcar todas como lidas"
+
+msgid "%(counter)s unread"
+msgid_plural "%(counter)s unread"
+msgstr[0] "%(counter)s não lida"
+msgstr[1] "%(counter)s não lidas"
+
+msgid "%(since)s ago"
+msgstr "há %(since)s"
+
+msgid "You're all caught up."
+msgstr "Está tudo em dia."
+
+msgid "New notifications will appear here."
+msgstr "As novas notificações aparecem aqui."
+
+msgid "View all notifications"
+msgstr "Ver todas as notificações"
+
+msgctxt "button"
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "New item in your service"
+msgstr "Novo item no seu serviço"
+
+msgid "Assigned to you"
+msgstr "Atribuído a si"
+
+msgid "Received"
+msgstr "Recebido"
+
+msgid "Status changed"
+msgstr "Estado alterado"
+
+#, python-format
+msgid "New request: %(title)s"
+msgstr "Novo pedido: %(title)s"
+
+#, python-format
+msgid "New incident: %(title)s"
+msgstr "Novo incidente: %(title)s"
+
+#, python-format
+msgid "New problem: %(title)s"
+msgstr "Novo problema: %(title)s"
+
+#, python-format
+msgid "New change: %(title)s"
+msgstr "Nova alteração: %(title)s"
+
+#, python-format
+msgid "Request assigned to you: %(title)s"
+msgstr "Pedido atribuído a si: %(title)s"
+
+#, python-format
+msgid "Incident assigned to you: %(title)s"
+msgstr "Incidente atribuído a si: %(title)s"
+
+#, python-format
+msgid "Problem assigned to you: %(title)s"
+msgstr "Problema atribuído a si: %(title)s"
+
+#, python-format
+msgid "We received your request: %(title)s"
+msgstr "Recebemos o seu pedido: %(title)s"
+
+#, python-format
+msgid "We received your incident report: %(title)s"
+msgstr "Recebemos a sua comunicação de incidente: %(title)s"
+
+#, python-format
+msgid "We received your change request: %(title)s"
+msgstr "Recebemos o seu pedido de alteração: %(title)s"
+
+#, python-format
+msgid "%(title)s: status changed to %(status)s"
+msgstr "%(title)s: estado alterado para %(status)s"
+
+msgid "News about your requests."
+msgstr "Novidades sobre os seus pedidos."
+
+msgid "kind"
+msgstr "tipo"
+
+msgid "link"
+msgstr "ligação"
+
+msgid "subject"
+msgstr "assunto"
+
+msgid "Waiting for a scheduled date"
+msgstr "À espera de data agendada"
+
+msgid "scheduled date"
+msgstr "data agendada"
+
+msgid "Scheduled date"
+msgstr "Data agendada"
+
+msgid "Scheduled dates"
+msgstr "Datas agendadas"
+
+msgid "Choose the scheduled date."
+msgstr "Escolha a data agendada."
+
+msgid "The scheduled date cannot be in the past."
+msgstr "A data agendada não pode estar no passado."
+
+msgid "Task paused until this date"
+msgstr "Tarefa em pausa até esta data"
+
+msgid "Scheduling step"
+msgstr "Passo de agendamento"
+
+msgid "This task has no record to schedule a date on."
+msgstr "Esta tarefa não tem um registo onde agendar a data."
+
+msgid "No comment."
+msgstr "Sem comentário."
+
+msgid "Select an eligible person before starting this task."
+msgstr "Selecione uma pessoa elegível antes de iniciar esta tarefa."
+
+msgid "A comment is required to edit a pause."
+msgstr "É necessário um comentário para editar uma pausa."
+
+msgid "Appointment finished."
+msgstr "Agendamento terminado."
+
+msgid "Appointment rescheduled."
+msgstr "Agendamento reagendado."
+
+msgid "Appointment started."
+msgstr "Agendamento iniciado."
+
+msgid "Appointment updated."
+msgstr "Agendamento atualizado."
+
+msgid "Cancellation reason"
+msgstr "Motivo do cancelamento"
+
+msgid "Choose the date."
+msgstr "Escolha a data."
+
+msgid "Dates recorded while the process is running."
+msgstr "Datas registadas enquanto o processo decorre."
+
+msgid "Delete notification"
+msgstr "Eliminar notificação"
+
+msgid "Edit pause"
+msgstr "Editar pausa"
+
+msgid "Enter a valid date and time."
+msgstr "Introduza uma data e hora válidas."
+
+msgid "Finished"
+msgstr "Terminado"
+
+msgid "In progress"
+msgstr "Em curso"
+
+msgid "New end"
+msgstr "Novo fim"
+
+msgid "New start"
+msgstr "Novo início"
+
+msgid "Pause edited"
+msgstr "Pausa editada"
+
+msgid "Reason for this change"
+msgstr "Motivo desta alteração"
+
+msgid "Reschedule"
+msgstr "Reagendar"
+
+msgid "Stop the appointment in progress first."
+msgstr "Termine primeiro o agendamento em curso."
+
+msgid "This appointment cannot be changed that way now."
+msgstr "Este agendamento não pode ser alterado dessa forma neste momento."
+
+msgid "This task cannot have its pause edited."
+msgstr "A pausa desta tarefa não pode ser editada."
+
+msgid "This task has no active pause."
+msgstr "Esta tarefa não tem uma pausa ativa."
+
+msgid "Unknown appointment action."
+msgstr "Ação de agendamento desconhecida."
+
+msgid "cancellation text"
+msgstr "texto de cancelamento"
+
+msgid "finished at"
+msgstr "terminado em"
+
+msgid "pause reason"
+msgstr "motivo da pausa"
+
+#, python-format
+msgid "The text must not exceed %(limit)s characters."
+msgstr "O texto não pode exceder %(limit)s caracteres."
+
+#, python-format
+msgid "%(done)s of %(total)s"
+msgstr "%(done)s de %(total)s"
+
+msgctxt "appointment"
+msgid "Start"
+msgstr "Iniciar"
+
+msgctxt "appointment"
+msgid "Stop"
+msgstr "Terminar"
+
+#, python-format
+msgid "%(counter)s participant"
+msgid_plural "%(counter)s participants"
+msgstr[0] "%(counter)s participante"
+msgstr[1] "%(counter)s participantes"
+
+msgid "Preview not available"
+msgstr "Pré-visualização indisponível"
+
+msgid "This document does not exist any more, or you cannot see it."
+msgstr "Este documento já não existe, ou não tem permissão para o ver."
+
+msgid ""
+"The Word file of this document is no longer stored. Restart the step to "
+"write it again."
+msgstr ""
+"O ficheiro Word deste documento já não está guardado. Reinicie o passo para "
+"o escrever outra vez."
+
+msgid "This document could not be shown as a page. You can still download it."
+msgstr ""
+"Não foi possível mostrar este documento como página. Ainda o pode "
+"descarregar."
+
+msgid "Types"
+msgstr "Tipos"
+
+msgid "Legend"
+msgstr "Legenda"
+
+msgid "Upcoming"
+msgstr "Próximos"
+
+msgid "From today, in the period shown."
+msgstr "A partir de hoje, no período mostrado."
+
+msgid "No upcoming appointments in this period."
+msgstr "Sem agendamentos próximos neste período."
+
+msgid "File types"
+msgstr "Tipos de Ficheiros"
+
+msgid "Inactive version: it can't be chosen"
+msgstr "Versão inativa: não pode ser escolhida"
+
+#, python-format
+msgid "A step can have at most %(n)d inputs."
+msgstr "Um passo pode ter no máximo %(n)d entradas."
+
+msgid "The work plan is too large."
+msgstr "O plano de trabalho é demasiado grande."
+
+#, python-format
+msgid "A work plan can have at most %(n)d steps."
+msgstr "Um plano de trabalho pode ter no máximo %(n)d passos."
+
+#, python-format
+msgid "A form can have at most %(n)d questions."
+msgstr "Um formulário pode ter no máximo %(n)d perguntas."
+
+msgctxt "place"
+msgid "District"
+msgstr "Distrito"
+
+msgctxt "place"
+msgid "Municipality"
+msgstr "Concelho"
+
+msgctxt "place"
+msgid "Parish"
+msgstr "Freguesia"
+
+msgid "Recurring requests"
+msgstr "Pedidos recorrentes"
+
+msgid ""
+"Recurring requests appear under Team; they are not assigned to a person."
+msgstr ""
+"Os pedidos recorrentes aparecem em Equipa; não estão atribuídos a uma "
+"pessoa."
+
+msgid "create the request in advance (days)"
+msgstr "criar o pedido com antecedência (dias)"
+
+msgid ""
+"Its request is created this many days before each date and shows on the "
+"calendar; 0 = on the day."
+msgstr ""
+"O pedido é criado este número de dias antes de cada data e aparece no "
+"calendário; 0 = no próprio dia."
+
+msgid "At most 365 days."
+msgstr "No máximo 365 dias."
+
+msgid "request created %(n)s day before"
+msgid_plural "request created %(n)s days before"
+msgstr[0] "pedido criado %(n)s dia antes"
+msgstr[1] "pedido criado %(n)s dias antes"
+
+msgid "request created on the day"
+msgstr "pedido criado no próprio dia"
+
+msgid "Appointment in progress."
+msgstr "Agendamento em curso."
+
+#, python-format
+msgid "Scheduled for %(date)s."
+msgstr "Agendado para %(date)s."
+
+msgid "Confirm"
+msgstr "Confirmar"
+
+msgid "The appointment took place: confirm the step."
+msgstr "O agendamento já se realizou: confirme o passo."
+
+msgid "This step (it waits until they take place)"
+msgstr "Este passo (espera até se realizarem)"
+
+msgid "The next step (it ends once they are scheduled)"
+msgstr "O passo seguinte (termina quando ficam marcados)"
+
+msgid "Who attends the appointments"
+msgstr "Quem realiza os agendamentos"
+
+msgid ""
+"«The next step»: another team does the work on the date (e.g. «Executar "
+"limpeza»). This step ends once the date is set, its people are proposed as "
+"participants, and the appointments move to the next step's task, which can "
+"only be finished after they took place."
+msgstr ""
+"«O passo seguinte»: outra equipa faz o trabalho na data (ex.: «Executar "
+"limpeza»). Este passo termina quando a data fica marcada, as pessoas desse "
+"passo são propostas como participantes e os agendamentos passam para a "
+"tarefa do passo seguinte, que só pode ser concluída depois de se realizarem."
+
+#, python-format
+msgid "Scheduled for %(date)s: confirm to hand it to «%(step)s»."
+msgstr "Agendado para %(date)s: confirme para passar a «%(step)s»."
+
+#, python-format
+msgid "Scheduled for %(date)s: finish the task after it."
+msgstr "Agendado para %(date)s: conclua a tarefa depois dessa data."
+
+msgid "The appointment took place."
+msgstr "O agendamento já se realizou."
+
+msgid "Every appointment was cancelled."
+msgstr "Todos os agendamentos foram cancelados."
+
+msgid "Appointments received from the scheduling step"
+msgstr "Agendamentos recebidos do passo de agendamento"
+
+#, python-format
+msgid "Participants of «%(step)s» (the team that does the work)"
+msgstr "Participantes de «%(step)s» (a equipa que faz o trabalho)"
+
+msgid "Execute appointment"
+msgstr "Executar agendamento"
+
+msgid ""
+"Attends the appointment scheduled on the «Create appointment» step right "
+"before it, e.g. by another team. The appointment moves to this step's task; "
+"one person of its group takes the task, starts and stops the appointment, "
+"and confirms the step once it took place."
+msgstr ""
+"Realiza o agendamento marcado no passo «Criar agendamento» imediatamente "
+"antes, por exemplo por outra equipa. O agendamento passa para a tarefa deste"
+" passo; uma pessoa do grupo assume a tarefa, inicia e para o agendamento e "
+"confirma o passo depois de ele se realizar."
+
+msgid "Waiting for the appointment to take place."
+msgstr "A aguardar a realização do agendamento."
+
+msgid "Carried out"
+msgstr "Realizado"
+
+msgid "No appointment from the scheduling step."
+msgstr "Sem agendamento do passo de agendamento."
+
+msgid ""
+"Waits for the person the task is assigned to, who schedules one or more "
+"appointments of the request (date, time, place, the step's group and outside"
+" parties); they are always the creator and a participant. Once the "
+"appointments have taken place, that person or anyone of the step's group "
+"confirms it and the request moves on. Followed by «Execute appointment», it "
+"ends once the date is set: another team attends it there."
+msgstr ""
+"Aguarda a pessoa a quem a tarefa está atribuída, que marca um ou mais "
+"agendamentos do pedido (data, hora, local, o grupo do passo e participantes "
+"externos); é sempre a criadora e uma participante. Depois de os agendamentos"
+" se realizarem, essa pessoa ou alguém do grupo do passo confirma e o pedido "
+"avança. Seguido de «Executar agendamento», termina assim que a data fica "
+"marcada: é outra equipa que o realiza nesse passo."
+
+#, python-format
+msgid ""
+"«%(step)s» executes an appointment: the step right before it must be «Create"
+" appointment»."
+msgstr ""
+"«%(step)s» executa um agendamento: o passo imediatamente antes tem de ser "
+"«Criar agendamento»."
+
+#, python-format
+msgid "Request moved to %(offering)s."
+msgstr "Pedido movido para %(offering)s."
+
+msgid "Waiting for the appointment."
+msgstr "A aguardar agendamento"
+
+msgid "Task completed."
+msgstr "Tarefa concluída."
+
+msgid "Nobody has this task yet: whoever schedules takes it."
+msgstr "Ninguém tem esta tarefa: quem agendar fica com ela."
+
+msgctxt "button"
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Awaiting approval"
+msgstr "Por aprovar"
+
+msgid "approved by"
+msgstr "aprovado por"
+
+msgid "approved at"
+msgstr "aprovado em"
+
+msgid "Appointment sent for approval."
+msgstr "Agendamento enviado para aprovação."
+
+msgid "Appointment approved."
+msgstr "Agendamento aprovado."
+
+msgid "Participants"
+msgstr "Participantes"
+
+msgid "Nobody in the team that attends."
+msgstr "Ninguém na equipa que realiza."
+
+msgid "Wait for a manager of the service to approve the appointment."
+msgstr "Aguarde que um gestor do serviço aprove o agendamento."
+
+msgid "Waiting for the appointment to be approved."
+msgstr "A aguardar aprovação do agendamento."
+
+msgid "Choose participants of the team that attends."
+msgstr "Escolha participantes da equipa que realiza."
+
+msgid "Who carries it out"
+msgstr "Quem realiza"
+
+msgid "Choose who carries the appointment out."
+msgstr "Escolha quem realiza o agendamento."
+
+msgid "No appointment yet."
+msgstr "Ainda sem agendamentos."
+
+msgid "Only the step’s group schedules the appointments."
+msgstr "Só o grupo do passo marca os agendamentos."
+
+msgid "Approved by"
+msgstr "Aprovado por"
+
+msgid "This step already has an appointment."
+msgstr "Este passo já tem um agendamento."
+
+msgid "Teams"
+msgstr "Equipas"
+
+msgid "team"
+msgstr "equipa"
+
+msgid "teams"
+msgstr "equipas"
+
+msgid "members"
+msgstr "membros"
+
+msgid "New team"
+msgstr "Nova equipa"
+
+msgid "Team deleted."
+msgstr "Equipa apagada."
+
+msgid "No teams yet."
+msgstr "Ainda sem equipas."
+
+msgid "People working in the chosen service."
+msgstr "Pessoas que trabalham no serviço escolhido."
+
+msgid "Choose people working in this service."
+msgstr "Escolha pessoas que trabalham neste serviço."
+
+msgid "Choose the service first: its people can then be members."
+msgstr ""
+"Escolha primeiro o serviço: as pessoas desse serviço podem então ser "
+"membros."
+
+msgid "Choose a service to list its people."
+msgstr "Escolha um serviço para ver as suas pessoas."
+
+msgid ""
+"Groups of people of a service, picked as a whole when choosing who carries "
+"an appointment out."
+msgstr ""
+"Grupos de pessoas de um serviço, escolhidos de uma vez ao indicar quem "
+"realiza um agendamento."
+
+#, python-format
+msgid "%(counter)s member"
+msgid_plural "%(counter)s members"
+msgstr[0] "%(counter)s membro"
+msgstr[1] "%(counter)s membros"
+
+#, python-format
+msgid "Delete the team «%(name)s»? Its people are not affected."
+msgstr "Apagar a equipa «%(name)s»? As pessoas não são afetadas."
+
+msgid "No teams in this service yet."
+msgstr "Sem equipas neste serviço."
+
+msgid "Create a team"
+msgstr "Criar uma equipa"
+
+msgid ""
+"A team of the service selected in the header; its people can be members."
+msgstr ""
+"Uma equipa do serviço escolhido no cabeçalho; as pessoas desse serviço podem"
+" ser membros."
+
+msgid "Select a service you manage in the header."
+msgstr "Escolha no cabeçalho um serviço que gere."
+
+msgid "Nobody works in this service yet."
+msgstr "Ainda ninguém trabalha neste serviço."
+
+msgid "People working in this service."
+msgstr "Pessoas que trabalham neste serviço."
+
+msgid "This service already has a team with this name."
+msgstr "Este serviço já tem uma equipa com este nome."

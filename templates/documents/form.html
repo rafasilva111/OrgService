@@ -1,0 +1,43 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% if object %}{{ object.label }}{% else %}{% translate 'New document type' %}{% endif %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Document type' %}{% endblock %}
+
+{% block content %}
+<form method="post" class="max-w-5xl space-y-6" novalidate>
+  {% csrf_token %}
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold text-zinc-900">{% if object %}{{ object.label }}{% else %}{% translate 'New document type' %}{% endif %}</h1>
+      <p class="mt-1 text-sm text-zinc-500">{% translate 'The fields to read and, for each, how it is printed: its labels, where the value is and its format.' %}</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="{% if object %}{% url 'documents:detail' object.pk %}{% else %}{% url 'documents:index' %}{% endif %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">{% translate 'Cancel' %}</a>
+      <button type="submit" class="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">{% translate 'Save' %}</button>
+    </div>
+  </div>
+
+  {% if form.non_field_errors or formset.non_form_errors %}<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ form.non_field_errors }}{{ formset.non_form_errors }}</div>{% endif %}
+
+  <section class="grid gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:grid-cols-2">
+    {% form_field form.label %}
+    {% form_field form.code %}
+    <div class="sm:col-span-2">{% form_field form.description %}</div>
+    {% form_field form.keywords %}
+    <div class="self-start pt-6">{% form_field form.machine_readable %}</div>
+  </section>
+
+  <section class="space-y-3" x-data="{ add() { const box = this.$refs.list; const total = document.getElementById('id_fields-TOTAL_FORMS'); const n = Number(total.value); box.insertAdjacentHTML('beforeend', this.$refs.empty.innerHTML.replaceAll('__prefix__', n)); total.value = n + 1; } }">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Fields' %}</h2>
+      <button type="button" @click="add()" class="rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-600 hover:border-indigo-400 hover:text-indigo-700">+ {% translate 'Add field' %}</button>
+    </div>
+    {{ formset.management_form }}
+    <div x-ref="list" class="space-y-3">
+      {% for f in formset %}{% include "documents/_field_form.html" %}{% endfor %}
+    </div>
+    <template x-ref="empty">{% with f=formset.empty_form %}{% include "documents/_field_form.html" %}{% endwith %}</template>
+  </section>
+</form>
+{% endblock content %}

@@ -1,0 +1,350 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% translate 'Validate' %} · {{ req.title }} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Validate' %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-lg font-semibold text-zinc-900">{% translate 'Validate' %} · #{{ req.pk }} {{ req.title }}</h1>
+      <p class="mt-1 text-sm text-zinc-500">{{ req.service.name }}{% if req.offering %} · {{ req.offering.name }}{% endif %}</p>
+      {% if task %}{# The task this page validates: its step and whether it still waits. #}
+      <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <span class="font-medium text-zinc-800">{{ task.step.name }}</span>
+        {% if awaiting %}<span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-300">{% translate 'Awaiting validation' %}</span>
+        {% else %}<span class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ task.status|pill_class }}">{{ task.get_status_display }}</span>{% if task.assigned_to %} <span class="text-xs text-zinc-500">· {{ task.assigned_to }}{% if task.completed_at %} · {{ task.completed_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>{% endif %}{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'requests:detail' req.pk %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">&larr; {% translate 'Back to request' %}</a>
+      {% if task and awaiting and can_confirm %}
+      {# Completes the task once every value is validated; the flow then moves on. #}
+      <form method="post" data-confirm="{{ _('The validated values are used from now on and the request moves on to the next step.') }}"
+            data-confirm-title="{{ _('Complete validation') }}" data-confirm-ok="{{ _('Complete validation') }}">
+        {% csrf_token %}<input type="hidden" name="action" value="complete">
+        <button type="submit" data-complete-validation {% if not can_complete %}disabled{% endif %}
+                title="{% if not can_complete %}{{ missing|join:' ' }}{% endif %}"
+                class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">✓ {% translate 'Complete validation' %}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if task and awaiting and can_confirm and not can_complete %}<p data-complete-hint class="-mt-3 text-xs text-zinc-500">{% translate 'Validate every value (or document) to complete the validation.' %}</p>{% endif %}
+  {% if task and awaiting and not can_confirm %}<p class="-mt-3 text-xs text-zinc-500">{% translate 'Only the step’s group can validate these values.' %}</p>{% endif %}
+
+  {% if documents %}
+  {# One tab per file: the file on the left, what was read from it on the right. #}
+  <div x-data="{ tab: {{ tab }} }" class="space-y-4">
+    <div class="flex gap-1 overflow-x-auto rounded-xl border border-zinc-200 bg-white px-2 pt-2 shadow-sm" role="tablist" aria-label="{% translate 'Documents' %}">
+      {% for doc in documents %}
+      <button type="button" role="tab" @click="tab = {{ forloop.counter0 }}" :aria-selected="tab === {{ forloop.counter0 }}"
+              :class="tab === {{ forloop.counter0 }} ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-zinc-500 hover:text-zinc-800'"
+              class="flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+        {% with stage=doc.version.stage %}
+        <span aria-hidden="true" data-stage-dot="{{ doc.attachment.pk }}" class="size-2 rounded-full {% if stage == 'validated' %}bg-emerald-500{% elif stage == 'to_validate' %}bg-indigo-500{% elif stage == 'warning' %}bg-amber-500{% else %}bg-zinc-300{% endif %}"></span>
+        {% endwith %}
+        <span class="max-w-[12rem] truncate" title="{{ doc.attachment.original_name }}">{{ doc.report.document_label|default:doc.attachment.original_name }}</span>
+      </button>
+      {% endfor %}
+    </div>
+
+    {% for doc in documents %}
+    <div x-show="tab === {{ forloop.counter0 }}" {% if forloop.counter0 != tab %}style="display: none"{% endif %} role="tabpanel" class="grid items-start gap-6 lg:grid-cols-2">
+      {# Left: the file (current version) and its earlier versions. #}
+      <section class="min-w-0 space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm lg:sticky lg:top-4">
+        {% with version=doc.version %}
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <h2 class="min-w-0 truncate text-sm font-semibold text-zinc-800" title="{{ doc.attachment.original_name }}">{{ doc.attachment.original_name }} <span class="font-normal text-zinc-400">· {% if version %}v{{ version.number }} · {% endif %}{{ doc.attachment.size|filesizeformat }}</span></h2>
+          <div class="flex items-center gap-3">
+            {% if version %}{% include "requests/_file_stage.html" with stage=version.stage attachment=doc.attachment.pk %}{% endif %}
+            <a href="{% if version %}{% url 'requests:file_version' version.pk %}{% else %}{% url 'requests:attachment' doc.attachment.pk %}{% endif %}" class="font-medium text-indigo-600 hover:text-indigo-800">⬇ {% translate 'Download' %}</a>
+          </div>
+        </div>
+        {% if version %}{% url 'requests:file_version' version.pk as file_url %}{% else %}{% url 'requests:attachment' doc.attachment.pk as file_url %}{% endif %}
+        {% if doc.preview == "application/pdf" %}
+        <iframe src="{{ file_url }}?inline=1" title="{{ doc.attachment.original_name }}" loading="lazy" class="h-[75vh] w-full rounded-lg border border-zinc-200 bg-zinc-50"></iframe>
+        {% elif doc.preview %}
+        <div class="flex max-h-[75vh] justify-center overflow-auto rounded-lg border border-zinc-200 bg-zinc-50 p-2">
+          <img src="{{ file_url }}?inline=1" alt="{{ doc.attachment.original_name }}" loading="lazy" class="h-auto max-w-full object-contain">
+        </div>
+        {% else %}
+        <p class="rounded-lg border border-dashed border-zinc-300 px-4 py-10 text-center text-sm text-zinc-500">{% translate 'No preview for this format: download the file to see it.' %}</p>
+        {% endif %}
+        {% if doc.versions|length > 1 %}
+        <details class="text-xs">
+          <summary class="cursor-pointer font-medium text-zinc-600">{% blocktranslate count n=doc.versions|length %}{{ n }} version{% plural %}{{ n }} versions{% endblocktranslate %}</summary>
+          <ul class="mt-2 divide-y divide-zinc-100 rounded-lg border border-zinc-200">
+            {% for v in doc.versions %}
+            <li class="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span class="font-medium text-zinc-800">v{{ v.number }}</span>
+              {% if v.pk == version.pk %}<span class="text-indigo-700">{% translate 'current' %}</span>{% endif %}
+              <span class="min-w-0 flex-1 truncate text-zinc-500" title="{{ v.original_name }}">{{ v.original_name }} · {{ v.created_at|date:"SHORT_DATETIME_FORMAT" }}{% if v.uploaded_by %} · {{ v.uploaded_by }}{% endif %}</span>
+              {% include "requests/_file_stage.html" with stage=v.stage attachment="" %}
+              <a href="{% url 'requests:file_version' v.pk %}" class="font-medium text-indigo-600 hover:text-indigo-800">⬇</a>
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+        {% endwith %}
+      </section>
+
+      {# Right: what was read from the current version (OCR container). #}
+      <section class="min-w-0 rounded-xl border border-zinc-200 bg-white text-xs shadow-sm" data-validate-scope data-attachment="{{ doc.attachment.pk }}">
+        <h2 class="border-b border-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-800">OCR</h2>
+        <div class="p-2">
+          {% if doc.report %}
+          {% include "offerings/_document_report.html" with doc=doc.report open=True editable=can_confirm %}
+          {% else %}
+          <p class="px-2 py-6 text-center text-zinc-500">{% translate 'This file has not been read yet.' %}</p>
+          {% endif %}
+        </div>
+        {% if can_confirm and doc.version %}
+        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-zinc-100 px-4 py-3">
+          {% if doc.report.total %}<p class="mr-auto text-[11px] text-zinc-500"><span data-progress>{{ doc.report.done }}</span>/{{ doc.report.total }} {% translate 'values validated' %}</p>{% endif %}
+          <p class="hidden text-[11px] text-red-700" data-validate-all-error role="alert"></p>
+          <p class="hidden text-[11px] text-zinc-500" data-reread-note>{% translate 'Reading again in the background: reload the page in a moment.' %}</p>
+          <button type="button" data-reread class="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 disabled:opacity-60">↻ {% translate 'Read again' %}</button>
+          {% if doc.report.fields %}
+          <button type="button" data-validate-all
+                  class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">{% translate 'Validate all' %}</button>
+          {% elif doc.report %}{# No fields to validate: the person validates the document as a whole. #}
+          <button type="button" data-validate-document aria-pressed="{% if doc.report.document_validated %}true{% else %}false{% endif %}"
+                  class="rounded-md px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-60 {% if doc.report.document_validated %}bg-emerald-600 hover:bg-emerald-700{% else %}bg-indigo-600 hover:bg-indigo-700{% endif %}">{% if doc.report.document_validated %}✓ {% translate 'Document validated' %}{% else %}{% translate 'Validate document' %}{% endif %}</button>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if doc.history %}
+        <details class="border-t border-zinc-100 px-4 py-3">
+          <summary class="cursor-pointer font-medium text-zinc-600">{% translate 'Validation history' %} ({{ doc.history|length }})</summary>
+          <ul class="mt-2 space-y-1">
+            {% for h in doc.history %}
+            <li class="text-zinc-600"><span class="text-zinc-400">{{ h.created_at|date:"SHORT_DATETIME_FORMAT" }}</span> · {{ h.validated_by|default:"—" }} · {% if h.field_code %}<span class="font-medium">{{ h.field_label|default:h.field_code }}</span>: {% if h.estimated_value != h.value %}<span class="text-zinc-400 line-through">{{ h.estimated_value|default:"—" }}</span> → {% endif %}{{ h.value|default:"—" }}{% else %}<span class="font-medium">{% translate 'Document validated' %}</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </section>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="rounded-xl border border-zinc-200 bg-white px-4 py-10 text-center text-sm text-zinc-500 shadow-sm">{% translate 'The request has no documents.' %}</p>
+  {% endif %}
+</div>
+{% if can_confirm %}{% csrf_token %}{% endif %}
+{% endblock content %}
+
+{% block extra_js %}
+{% if can_confirm %}
+<script>
+  // «Validar» button of one field: saves the value in the background (no reload).
+  // Green while the value shown is the one validated; blue again once it is edited.
+  (() => {
+    const LABELS = {
+      validate: "{% filter escapejs %}{% translate 'Validate' %}{% endfilter %}",
+      validated: "✓ {% filter escapejs %}{% translate 'Validated' %}{% endfilter %}",
+      failed: "{% filter escapejs %}{% translate 'Could not validate. Try again.' %}{% endfilter %}",
+      documentValidated: "✓ {% filter escapejs %}{% translate 'Document validated' %}{% endfilter %}",
+    };
+    // Stage badge and tab dot colours (same as requests/_file_stage.html).
+    const STAGE = {
+      to_read: ["bg-zinc-100", "text-zinc-600", "ring-zinc-200", "bg-zinc-300"],
+      warning: ["bg-amber-50", "text-amber-700", "ring-amber-200", "bg-amber-500"],
+      to_validate: ["bg-indigo-50", "text-indigo-700", "ring-indigo-200", "bg-indigo-500"],
+      validated: ["bg-emerald-50", "text-emerald-700", "ring-emerald-200", "bg-emerald-500"],
+    };
+    const STAGE_PREFIX = { warning: "⚠ ", validated: "✓ " };
+    const ALL_STAGE_CLASSES = Object.values(STAGE).flat();
+
+    function post(fields) {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(fields)) {
+        for (const item of Array.isArray(value) ? value : [value]) body.append(key, item);
+      }
+      return fetch(window.location.pathname, {
+        method: "POST", body, credentials: "same-origin",
+        headers: {
+          "X-CSRFToken": document.querySelector("[name=csrfmiddlewaretoken]").value,
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      }).then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(data.error || LABELS.failed);
+        return data;
+      });
+    }
+
+    // The file's stage badge(s), tab dot and progress, after a validation.
+    function showStage(attachment, data) {
+      const [bg, text, ring, dot] = STAGE[data.stage] || STAGE.to_read;
+      document.querySelectorAll(`[data-stage-badge="${attachment}"]`).forEach((badge) => {
+        badge.classList.remove(...ALL_STAGE_CLASSES);
+        badge.classList.add(bg, text, ring);
+        badge.textContent = (STAGE_PREFIX[data.stage] || "") + data.stage_label;
+      });
+      document.querySelectorAll(`[data-stage-dot="${attachment}"]`).forEach((el) => {
+        el.classList.remove(...ALL_STAGE_CLASSES);
+        el.classList.add(dot);
+      });
+      const scope = document.querySelector(`[data-validate-scope][data-attachment="${attachment}"]`);
+      const progress = scope && scope.querySelector("[data-progress]");
+      if (progress && data.total !== undefined) progress.textContent = data.done;
+      // «Concluir validação» becomes available once everything is validated.
+      const complete = document.querySelector("[data-complete-validation]");
+      if (complete && data.can_complete !== undefined) {
+        complete.disabled = !data.can_complete;
+        if (data.can_complete) complete.removeAttribute("title");
+        const hint = document.querySelector("[data-complete-hint]");
+        if (hint) hint.classList.toggle("hidden", data.can_complete);
+      }
+    }
+    const BLUE = ["bg-indigo-600", "hover:bg-indigo-700"];
+    const GREEN = ["bg-emerald-600", "hover:bg-emerald-700"];
+
+    function isDone(row) {
+      const input = row.querySelector("[data-validate-input]");
+      return row.dataset.confirmed === "1" && input.value.trim() === row.dataset.saved;
+    }
+
+    function paint(row) {
+      const button = row.querySelector("[data-validate-button]");
+      const done = isDone(row);
+      button.classList.remove(...(done ? BLUE : GREEN));
+      button.classList.add(...(done ? GREEN : BLUE));
+      button.textContent = done ? LABELS.validated : LABELS.validate;
+      button.setAttribute("aria-pressed", done ? "true" : "false");
+      row.querySelector("[data-validate-by]").classList.toggle("hidden", !done);
+    }
+
+    async function validate(row) {
+      const input = row.querySelector("[data-validate-input]");
+      const button = row.querySelector("[data-validate-button]");
+      const error = row.querySelector("[data-validate-error]");
+      if (button.disabled) return false;
+      button.disabled = true;
+      error.classList.add("hidden");
+      try {
+        const data = await post({
+          action: "validate", attachment: row.dataset.attachment,
+          field: row.dataset.field, value: input.value,
+        });
+        markValidated(row, data);
+        showStage(row.dataset.attachment, data);
+        return true;
+      } catch (exc) {
+        error.textContent = exc.message || LABELS.failed;
+        error.classList.remove("hidden");
+        return false;
+      } finally {
+        button.disabled = false;
+        paint(row);
+      }
+    }
+
+    // A row the server validated: green, with who and when.
+    function markValidated(row, result) {
+      const input = row.querySelector("[data-validate-input]");
+      input.value = result.value;
+      row.dataset.saved = result.value;
+      row.dataset.confirmed = "1";
+      row.querySelector("[data-validate-error]").classList.add("hidden");
+      row.querySelector("[data-validate-by]").textContent =
+        "✓ " + result.by + (result.at ? " · " + result.at : "");
+      paint(row);
+    }
+
+    // «Validar todas»: every field of this document not validated yet, in ONE
+    // request (all or nothing).
+    async function validateAll(button) {
+      const scope = button.closest("[data-validate-scope]");
+      const error = scope.querySelector("[data-validate-all-error]");
+      const rows = [...scope.querySelectorAll("[data-validate-row]")].filter((r) => !isDone(r));
+      error.classList.add("hidden");
+      if (!rows.length) return;
+      const buttons = rows.map((r) => r.querySelector("[data-validate-button]"));
+      button.disabled = true;
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        const data = await post({
+          action: "validate_all", attachment: scope.dataset.attachment,
+          field: rows.map((r) => r.dataset.field),
+          value: rows.map((r) => r.querySelector("[data-validate-input]").value),
+        });
+        for (const row of rows) {
+          const result = data.results[row.dataset.field];
+          if (result) markValidated(row, result);
+        }
+        showStage(scope.dataset.attachment, data);
+      } catch (exc) {
+        error.textContent = exc.message || LABELS.failed;
+        error.classList.remove("hidden");
+      } finally {
+        button.disabled = false;
+        buttons.forEach((b) => { b.disabled = false; });
+      }
+    }
+
+    // «Validar documento»: a file without fields is validated as a whole.
+    async function validateDocument(button) {
+      const scope = button.closest("[data-validate-scope]");
+      const error = scope.querySelector("[data-validate-all-error]");
+      button.disabled = true;
+      error.classList.add("hidden");
+      try {
+        const data = await post({ action: "validate", attachment: scope.dataset.attachment,
+                                  field: "", value: "" });
+        button.classList.remove("bg-indigo-600", "hover:bg-indigo-700");
+        button.classList.add("bg-emerald-600", "hover:bg-emerald-700");
+        button.textContent = LABELS.documentValidated;
+        button.setAttribute("aria-pressed", "true");
+        showStage(scope.dataset.attachment, data);
+      } catch (exc) {
+        error.textContent = exc.message || LABELS.failed;
+        error.classList.remove("hidden");
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // «Ler novamente»: read the current version again (in the background).
+    async function reread(button) {
+      const scope = button.closest("[data-validate-scope]");
+      const error = scope.querySelector("[data-validate-all-error]");
+      button.disabled = true;
+      try {
+        await post({ action: "reread", attachment: scope.dataset.attachment });
+        scope.querySelector("[data-reread-note]").classList.remove("hidden");
+      } catch (exc) {
+        error.textContent = exc.message || LABELS.failed;
+        error.classList.remove("hidden");
+        button.disabled = false;
+      }
+    }
+
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-validate-button]");
+      if (button) validate(button.closest("[data-validate-row]"));
+      const all = event.target.closest("[data-validate-all]");
+      if (all && !all.disabled) validateAll(all);
+      const whole = event.target.closest("[data-validate-document]");
+      if (whole && !whole.disabled) validateDocument(whole);
+      const again = event.target.closest("[data-reread]");
+      if (again && !again.disabled) reread(again);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.target.matches("[data-validate-input]")) {
+        event.preventDefault();
+        validate(event.target.closest("[data-validate-row]"));
+      }
+    });
+    document.addEventListener("input", (event) => {
+      if (event.target.matches("[data-validate-input]")) paint(event.target.closest("[data-validate-row]"));
+    });
+  })();
+</script>
+{% endif %}
+{% endblock extra_js %}

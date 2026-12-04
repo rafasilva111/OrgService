@@ -10,10 +10,10 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.common.management.commands import seed_default_data
+from apps.notifications.models import Notification
 from apps.offerings.execution import eligible_people
 from apps.offerings.models import (
     ExecutionStatus,
-    Notification,
     OfferingExecution,
     OfferingTask,
     PauseReason,
@@ -31,6 +31,10 @@ MARKER = "[demo-cemetery-productivity-v1:"
 OFFERINGS = ("Limpar cemitério", "Realizar um funeral", "Realizar transladação")
 DEMO_COUNT = 24
 LEGACY_COUNT = 100
+
+
+#: Steps whose tasks a person finishes (the built-in functions all end with one).
+PERSON_STEP_TYPES = (StepType.TASK, StepType.APPROVAL, StepType.GATEWAY, StepType.FUNCTION)
 
 
 def marker(index):
@@ -109,6 +113,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        # Demo data is history, not news: nobody is notified about it.
+        from apps.notifications.notify import notifications_muted
+
+        with notifications_muted():
+            return self._handle(*args, **options)
+
+    def _handle(self, *args, **options):
         service = Service.objects.filter(
             name="Cemitérios", organization__code="santa-maria-sao-pedro-matacaes"
         ).first()
@@ -125,7 +136,8 @@ class Command(BaseCommand):
             path = main_path(offering)
             candidates = {}
             for step in path:
-                if step.step_type in (StepType.TASK, StepType.APPROVAL, StepType.GATEWAY):
+                # Function steps count too: a person validates/completes them.
+                if step.step_type in PERSON_STEP_TYPES:
                     candidates[step.pk] = eligible_people(step)
                     if not candidates[step.pk]:
                         raise CommandError(f"No eligible assignees for {offering} / {step.name}.")
@@ -252,9 +264,9 @@ class Command(BaseCommand):
                         task_status = (
                             TaskStatus.DONE
                             if done
-                            else TaskStatus.BLOCKED
+                            else TaskStatus.FAILED
                             if is_blocked
-                            else TaskStatus.PAUSED
+                            else TaskStatus.WAITING
                             if is_paused
                             else TaskStatus.IN_PROGRESS
                         )
@@ -336,11 +348,7 @@ class Command(BaseCommand):
             if execution.status != ExecutionStatus.COMPLETED:
                 continue
             tasks = list(execution.tasks.select_related("step").order_by("step__order", "pk"))
-            manual = [
-                task
-                for task in tasks
-                if task.step.step_type in (StepType.TASK, StepType.APPROVAL, StepType.GATEWAY)
-            ]
+            manual = [task for task in tasks if task.step.step_type in PERSON_STEP_TYPES]
             if not manual:
                 raise CommandError(f"Execution {execution.pk} has no manual task; inspect first.")
             task = manual[-1]

@@ -1,0 +1,2 @@
+{# Who takes part in an appointment (people of the team and outside parties). Pass a; external_only=True lists only the outside parties (the team is shown in «Quem realiza»). #}
+{% if external_only %}{% include "requests/_participant_table.html" with rows=a.outside_participants %}{% else %}{% include "requests/_participant_table.html" with rows=a.participants.all %}{% endif %}

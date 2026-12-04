@@ -1,0 +1,2 @@
+{# Unread count on the header bell; re-sent out of band whenever the dropdown panel refreshes. #}
+<span id="notif-badge"{% if oob %} hx-swap-oob="true"{% endif %} class="pointer-events-none absolute -right-0.5 -top-0.5 min-w-[1.125rem] rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-[1.125rem] text-white ring-2 ring-white{% if not unread_count %} hidden{% endif %}">{% if unread_count > 9 %}9+{% else %}{{ unread_count }}{% endif %}</span>

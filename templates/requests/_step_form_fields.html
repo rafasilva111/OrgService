@@ -1,0 +1,25 @@
+{% load i18n ui %}{# A step's form («Preencher formulário»): each question's name and help text on the left, its field on the right. Expects form (a RequestAnswersForm). #}
+<div class="divide-y divide-zinc-100" data-step-form-fields>
+  {% for spec, kind, bound in form.groups %}
+  <div class="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
+    <div>
+      <label for="{{ bound.0.id_for_label }}" class="text-sm font-medium text-zinc-800">{{ spec.label }}{% if spec.required %} <span class="text-red-500" aria-hidden="true">*</span>{% endif %}</label>
+      {% if spec.help_text %}<p class="mt-0.5 text-xs text-zinc-500" data-help>{{ spec.help_text }}</p>{% endif %}
+    </div>
+    <div class="min-w-0">
+      {% if kind == "file" %}
+      {% include "partials/file_dropzone.html" with b=bound.0 no_label=True %}
+      {% elif kind == "address" %}
+      <div class="grid gap-2 sm:grid-cols-[2fr_1fr_1.5fr]">{% for b in bound %}{% form_field b %}{% endfor %}</div>
+      {% elif kind == "choices" %}
+      {% with b=bound.0 %}
+      <div class="flex flex-wrap gap-2">{% for opt in b %}<label class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 text-sm text-zinc-700">{{ opt.tag }} {{ opt.choice_label }}</label>{% endfor %}</div>
+      {% for e in b.errors %}<p class="mt-1 text-xs text-red-600">{{ e }}</p>{% endfor %}
+      {% endwith %}
+      {% else %}
+      {% form_field bound.0 bare=True %}
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>

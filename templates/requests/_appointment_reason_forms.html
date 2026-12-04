@@ -1,0 +1,30 @@
+{% load i18n ui %}{# The «Reagendar» and «Cancelar» forms of one appointment, opened from its menu (_appointment_actions.html; needs a, actions, btn, field). #}
+{# inline=True on «Agendar»: they open above its button row and look like the edit form's fields (_appointment_form_fields.html); elsewhere, a compact grey box. #}
+{% with input="block w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" caption="mb-1 block text-xs font-medium text-zinc-600" %}
+  {% if "reschedule" in actions %}
+  <form x-show="form === 'reschedule'" x-cloak method="post" action="{% url 'requests:appointment_action' a.pk 'reschedule' %}" class="{% if inline %}mt-4 space-y-4 text-sm{% else %}mt-2 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/60 p-3{% endif %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if inline %}
+    <label class="block"><span class="{{ caption }}">{% translate 'New start' %} <span class="text-red-600" aria-hidden="true">*</span></span><input type="datetime-local" name="starts_at" data-datetime-picker="start" required class="{{ input }}"></label>
+    {% if a.kind != "PAUSE" %}<label class="block"><span class="{{ caption }}">{% translate 'New end' %}</span><input type="datetime-local" name="ends_at" data-datetime-picker="end" class="{{ input }}"></label>{% endif %}
+    <label class="block"><span class="{{ caption }}">{% translate 'Reason for this change' %} <span class="text-red-600" aria-hidden="true">*</span></span><textarea name="reason" rows="3" required maxlength="4000" class="{{ input }}"></textarea></label>
+    {% else %}
+    <label class="block font-medium text-zinc-800">{% translate 'New start' %} <span class="text-red-500">*</span><input type="datetime-local" name="starts_at" data-datetime-picker="start" required class="{{ field }}"></label>
+    {% if a.kind != "PAUSE" %}<label class="block font-medium text-zinc-800">{% translate 'New end' %}<input type="datetime-local" name="ends_at" data-datetime-picker="end" class="{{ field }}"></label>{% endif %}
+    <label class="block font-medium text-zinc-800">{% translate 'Reason for this change' %} <span class="text-red-500">*</span><textarea name="reason" rows="2" required maxlength="4000" class="{{ field }}"></textarea></label>
+    {% endif %}
+    <button class="{{ btn }}">{% translate 'Reschedule' %}</button>
+  </form>
+  {% endif %}
+
+  {% if "cancel" in actions %}
+  <form x-show="form === 'cancel'" x-cloak method="post" action="{% url 'requests:appointment_action' a.pk 'cancel' %}"
+        data-confirm="{% translate 'Cancel this appointment?' %}" data-confirm-variant="danger" data-confirm-ok="{% translate 'Cancel' %}" data-confirm-cancel="{% translate 'Keep it' %}" class="{% if inline %}mt-4 space-y-4 text-sm{% else %}mt-2 space-y-2 rounded-md border border-zinc-200 bg-zinc-50/60 p-3{% endif %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if inline %}
+    <label class="block"><span class="{{ caption }}">{% translate 'Cancellation reason' %}</span><textarea name="reason" rows="3" maxlength="4000" class="{{ input }}"></textarea></label>
+    {% else %}
+    <label class="block font-medium text-zinc-800">{% translate 'Cancellation reason' %}<textarea name="reason" rows="2" maxlength="4000" class="{{ field }}"></textarea></label>
+    {% endif %}
+    <button class="{% task_button 'red' %}">{% translate 'Cancel' %}</button>
+  </form>
+  {% endif %}
+{% endwith %}

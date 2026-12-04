@@ -1,0 +1,125 @@
+{% load i18n %}{% comment %}
+Fields of one step shared by the form editor (step card) and the flowchart
+(side panel): responsible offering, SLA, role, automatic function and the
+message to the requester. Rendered inside offeringBuilder() with ``step`` in scope.
+{% endcomment %}
+<fieldset class="space-y-2 rounded-lg border border-zinc-200 bg-white p-3">
+  <legend class="px-1 text-xs font-medium text-zinc-600">{% translate 'Responsible service offering' %}</legend>
+  <div class="grid gap-2 sm:grid-cols-3">
+    <select x-model="loc(step).district" @change="pickLevel(step, 'district')" aria-label="{% translate 'District' %}"
+            class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+      <option value="">{% translate 'District' %}…</option>
+      <template x-for="o in districts()" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === loc(step).district"></option></template>
+    </select>
+    <select x-model="loc(step).municipality" @change="pickLevel(step, 'municipality')" :disabled="!loc(step).district" aria-label="{% translate 'Municipality' %}"
+            class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm disabled:bg-zinc-100 disabled:text-zinc-400">
+      <option value="">{% translate 'All municipalities' %}</option>
+      <template x-for="o in municipalities(step)" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === loc(step).municipality"></option></template>
+    </select>
+    <select x-model="loc(step).parish" @change="pickLevel(step, 'parish')" :disabled="!loc(step).municipality" aria-label="{% translate 'Parish' %}"
+            class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm disabled:bg-zinc-100 disabled:text-zinc-400">
+      <option value="">{% translate 'All parishes' %}</option>
+      <template x-for="o in parishes(step)" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === loc(step).parish"></option></template>
+    </select>
+  </div>
+  <select x-model="step.service_offering" aria-label="{% translate 'Responsible service offering' %}"
+          class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+    <option value="">{% translate 'This offering' %}</option>
+    <template x-for="o in offeringsFor(step)" :key="o[0]"><option :value="String(o[0])" x-text="o[1]" :selected="String(o[0]) === step.service_offering"></option></template>
+  </select>
+  <p x-show="!loc(step).district" class="text-xs text-zinc-500">{% translate 'Choose a district to list the offerings of other services.' %}</p>
+  <div class="grid gap-2 sm:grid-cols-2">
+    <label class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'SLA' %}
+      <input x-show="!external(step)" type="text" x-model="step.sla" placeholder="{% translate 'e.g. 1d 4h 30m' %}" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+      <span x-show="external(step)" x-text="offeringRow(step)?.[4] || '—'" title="{% translate 'Total SLA of the responsible service offering' %}"
+            class="rounded-lg border border-zinc-200 bg-zinc-100 px-2 py-1.5 text-sm text-zinc-600"></span>
+    </label>
+    <label class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Responsible role' %}
+      <select x-model="step.role" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+        <option value="">{% translate 'No role' %}</option>
+        <template x-if="step.role && !rolesFor(step).some((r) => String(r[0]) === step.role)">
+          <option :value="step.role" x-text="unavailableRole(step.role)"></option>
+        </template>
+        <template x-for="r in rolesFor(step)" :key="r[0]"><option :value="String(r[0])" x-text="r[1]" :selected="String(r[0]) === step.role"></option></template>
+      </select>
+    </label>
+  </div>
+  <p x-show="external(step) && offeringRow(step)?.[6]" x-text="offeringRow(step)?.[6]"
+     class="rounded-md bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600"></p>
+</fieldset>
+<fieldset x-show="!external(step)" class="space-y-2 rounded-lg border border-zinc-200 bg-white p-3" data-function-picker>
+  <legend class="px-1 text-xs font-medium text-zinc-600">{% translate 'Automatic function (optional — the step runs by itself)' %}</legend>
+  <select x-model="step.function" @change="step.config = {}" aria-label="{% translate 'Automatic function' %}"
+          class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+    <option value="">{% translate 'None — people do this step' %}</option>
+    <template x-for="f in options.functions" :key="f[0]"><option :value="f[0]" x-text="f[1]" :selected="f[0] === step.function"></option></template>
+  </select>
+  <template x-if="fn(step)">
+    <div class="space-y-2">
+      <p class="text-xs text-zinc-500" x-text="fn(step)[2]"></p>
+      <template x-for="q in fn(step)[3]" :key="q.name">
+        <div>
+        {# The step's own questions («Preencher formulário»), edited like the request form. #}
+        <template x-if="q.kind === 'form'">
+          <div class="space-y-2" data-step-form-editor>
+            <p class="text-xs font-medium text-zinc-600" x-text="q.label + (q.required ? ' *' : '')"></p>
+            <template x-for="(sq, qi) in stepQuestions(step, q.name)" :key="sq.uid">
+              <div class="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/60 p-2">
+                <div class="flex items-center gap-2">
+                  <input type="text" x-model="sq.label" placeholder="{% translate 'Question' %}" class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+                  <select x-model="sq.field_type" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm" aria-label="{% translate 'Field type' %}">
+                    <template x-for="t in options.formFieldTypes" :key="t[0]"><option :value="t[0]" x-text="t[1]" :selected="t[0] === sq.field_type"></option></template>
+                  </select>
+                  <button type="button" @click="moveStepQuestion(step, q.name, qi, -1)" :disabled="qi === 0" class="grid size-7 place-items-center rounded-lg border border-zinc-300 text-zinc-500 hover:bg-zinc-100 disabled:opacity-40" aria-label="{% translate 'Move up' %}">↑</button>
+                  <button type="button" @click="stepQuestions(step, q.name).splice(qi, 1)" class="grid size-7 place-items-center rounded-lg border border-red-200 text-red-500 hover:bg-red-50" aria-label="{% translate 'Remove question' %}">✕</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <label class="inline-flex items-center gap-1.5 text-xs text-zinc-700"><input type="checkbox" x-model="sq.required"> {% translate 'Required' %}</label>
+                  <input type="text" x-model="sq.help_text" placeholder="{% translate 'Help text (optional)' %}" class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs">
+                </div>
+                <label x-show="sq.field_type === 'CHOICE' || sq.field_type === 'MULTICHOICE'" class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Options (one per line)' %}
+                  <textarea x-model="sq.options" rows="2" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"></textarea>
+                </label>
+                <label x-show="sq.field_type === 'FILE'" class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Document type (lets steps check and read the file)' %}
+                  <select x-model="sq.document_type" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+                    <option value="">{% translate 'Not specified' %}</option>
+                    <template x-for="d in options.documentTypes" :key="d[0]"><option :value="String(d[0])" x-text="d[1]" :selected="String(d[0]) === sq.document_type"></option></template>
+                  </select>
+                </label>
+              </div>
+            </template>
+            <button type="button" @click="addStepQuestion(step, q.name)" class="w-full rounded-lg border border-dashed border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-indigo-400 hover:text-indigo-700">+ {% translate 'Add question' %}</button>
+          </div>
+        </template>
+        <template x-if="q.kind === 'boolean'">
+          <label class="inline-flex items-start gap-2 text-xs font-medium text-zinc-700">
+            <input type="checkbox" x-model="step.config[q.name]" class="mt-0.5 rounded border-zinc-300">
+            <span><span x-text="q.label"></span><span x-show="q.help" x-text="' — ' + q.help" class="font-normal text-zinc-500"></span></span>
+          </label>
+        </template>
+        <template x-if="q.kind !== 'form' && q.kind !== 'boolean'">
+        <label class="grid gap-1 text-xs font-medium text-zinc-600">
+          <span x-text="q.label + (q.required ? ' *' : '')"></span>
+          <template x-if="q.kind === 'choice'">
+            <select x-model="step.config[q.name]" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+              <option value="">—</option>
+              <template x-for="c in q.choices" :key="c[0]"><option :value="c[0]" x-text="c[1]" :selected="c[0] === step.config[q.name]"></option></template>
+            </select>
+          </template>
+          <template x-if="q.kind === 'text'">
+            <input type="text" x-model="step.config[q.name]" :maxlength="q.maxLength" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+          </template>
+          <template x-if="q.kind === 'textarea'">
+            <textarea x-model="step.config[q.name]" rows="2" :maxlength="q.maxLength" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"></textarea>
+          </template>
+          <span x-show="q.help" x-text="q.help" class="font-normal text-zinc-500"></span>
+        </label>
+        </template>
+        </div>
+      </template>
+    </div>
+  </template>
+</fieldset>
+<label x-show="!external(step) && !step.function" class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Message to the requester (optional — makes this step a notification)' %}
+  <textarea x-model="step.message" rows="2" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"></textarea>
+</label>

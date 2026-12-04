@@ -6,7 +6,9 @@ services:
     env_file:
       - .env
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Loopback only: reachable by a host-side runserver, never from outside
+      # (Docker-published ports bypass host firewalls such as ufw).
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,6 +27,7 @@ services:
       - .env
     environment:
       CELERY_BROKER_URL: redis://redis:6379/0
+      CHANNEL_LAYER_URL: redis://redis:6379/1
     ports:
       - "${DJANGO_PORT:-8000}:8000"
     volumes:
@@ -33,18 +36,17 @@ services:
       - ./config:/app/config
       - ./locale:/app/locale
       - ./manage.py:/app/manage.py
+      # Uploads and the documents the worker writes: one folder for web, worker and beat
+      # (otherwise the web never sees a file generated in the worker, and vice versa).
+      - ./media:/app/media
     depends_on:
       db:
         condition: service_healthy
-    command: >
-      sh -c 'if [ "$$ENVIRONMENT" = "dev" ]; then
-        exec python manage.py runserver 0.0.0.0:8000;
-      else
-        exec gunicorn config.wsgi:application -b 0.0.0.0:8000 -w 4 --timeout 120;
-      fi'
+    # No command: docker-entrypoint.sh starts runserver (ENVIRONMENT=dev) or daphne.
 
   redis:
     image: redis:7-alpine
+    container_name: redis
     restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
@@ -57,21 +59,26 @@ services:
   worker:
     build: .
     restart: unless-stopped
+    container_name: worker
     env_file:
       - .env
     environment:
       CELERY_BROKER_URL: redis://redis:6379/0
+      CHANNEL_LAYER_URL: redis://redis:6379/1
       SEED_DATA: "0"
     depends_on:
       web:
         condition: service_started
       redis:
         condition: service_healthy
+    volumes:
+      - ./media:/app/media
     entrypoint: []
     command: celery -A config worker --loglevel=info
 
   beat:
     build: .
+    container_name: beat
     restart: unless-stopped
     env_file:
       - .env
@@ -83,6 +90,8 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
+    volumes:
+      - ./media:/app/media
     entrypoint: []
     command: celery -A config beat --loglevel=info --schedule=/tmp/celerybeat-schedule
 

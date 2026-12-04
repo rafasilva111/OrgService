@@ -1,0 +1,53 @@
+{% load i18n ui %}{# «Preencher documento»: the Word file written and each variable — laid out like a document of «Extrair dados» (offerings/_document_report.html). #}
+<details class="group">
+<summary class="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+  <span aria-hidden="true" class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 transition-transform duration-200 group-open:rotate-90 group-hover:bg-zinc-200">
+    <svg viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 .02-1.06L11.17 10 7.23 6.29a.75.75 0 1 1 1.04-1.08l4.5 4.25a.75.75 0 0 1 0 1.08l-4.5 4.25a.75.75 0 0 1-1.06-.02Z" clip-rule="evenodd"/></svg>
+  </span>
+  <span class="min-w-0 flex-1">
+    <span class="block truncate font-medium text-zinc-800">{% translate 'Document' %}</span>
+    <span class="block truncate text-[11px] text-zinc-400" title="{{ result.document_name }}">{{ result.document_name }}</span>
+  </span>
+  <span class="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">{{ result.params.filled }}/{{ result.params.total }}</span>
+  {% if result.missing %}
+  <span class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-200">{% blocktranslate count n=result.missing|length %}{{ n }} to complete{% plural %}{{ n }} to complete{% endblocktranslate %}</span>
+  {% else %}
+  <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">✓ {% translate 'Complete' context 'document' %}</span>
+  {% endif %}
+</summary>
+<div class="border-t border-zinc-100 px-3 pb-2 pt-2">
+  {% include "offerings/_generated_document_card.html" %}
+  <table class="mt-2 w-full table-fixed">
+    <colgroup><col class="w-1/3"><col class="w-1/3"><col class="w-1/3"></colgroup>
+    <thead class="text-left text-[11px] uppercase tracking-wide text-zinc-400">
+      <tr><th class="py-1 pr-2 font-medium">{% translate 'Field' %}</th><th class="py-1 pr-2 font-medium">{% translate 'Value' %}</th><th class="py-1 font-medium">{% translate 'State' %}</th></tr>
+    </thead>
+    <tbody class="divide-y divide-zinc-100">
+      {% if result.fields %}
+      {# Missing first: that is what a person has to complete. #}
+      {% for f in result.fields %}{% if f.state == "missing" %}
+      <tr class="align-top">
+        <td class="break-words py-1 pr-2 font-medium text-zinc-700">{{ f.label }}{% if user.is_staff %}<div class="font-mono text-[11px] font-normal text-zinc-400">{{ f.path }}</div>{% endif %}</td>
+        <td class="py-1 pr-2 text-zinc-400">…</td>
+        <td class="py-1 text-amber-700">? {% translate 'To complete' %}</td>
+      </tr>
+      {% endif %}{% endfor %}
+      {% for f in result.fields %}{% if f.state == "filled" %}
+      <tr class="align-top">
+        <td class="break-words py-1 pr-2 font-medium text-zinc-700">{{ f.label }}{% if user.is_staff %}<div class="font-mono text-[11px] font-normal text-zinc-400">{{ f.path }}</div>{% endif %}</td>
+        <td class="break-words py-1 pr-2 text-zinc-800">{{ f.value|default:"—" }}</td>
+        <td class="py-1 text-emerald-700">✓ {% translate 'Filled in' %}</td>
+      </tr>
+      {% endif %}{% endfor %}
+      {% else %}{# Reports written before the values were kept: only the variables. #}
+      {% for m in result.missing %}
+      <tr class="align-top"><td class="break-words py-1 pr-2 font-mono text-[11px] text-zinc-700">{{ m }}</td><td class="py-1 pr-2 text-zinc-400">…</td><td class="py-1 text-amber-700">? {% translate 'To complete' %}</td></tr>
+      {% endfor %}
+      {% for p in result.filled %}
+      <tr class="align-top"><td class="break-words py-1 pr-2 font-mono text-[11px] text-zinc-700">{{ p }}</td><td class="py-1 pr-2 text-zinc-400">—</td><td class="py-1 text-emerald-700">✓ {% translate 'Filled in' %}</td></tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+</details>

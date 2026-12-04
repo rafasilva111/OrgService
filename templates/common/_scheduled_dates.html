@@ -1,0 +1,10 @@
+{% load i18n %}{# The appointments of a request, incident, problem or change (Appointment.of): scheduling steps and pauses «Waiting for a scheduled date». Pass subject_appointments. #}
+<section class="rounded-xl border border-zinc-200 bg-white shadow-sm" data-scheduled-dates>
+  <div class="border-b border-zinc-100 px-5 py-3">
+    <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Appointments' %}</h2>
+    <p class="mt-0.5 text-xs text-zinc-500">{% translate 'Dates recorded while the process is running.' %}</p>
+  </div>
+  <div class="space-y-2 px-5 py-3 text-xs">
+    {% include "requests/_appointments.html" with appointments=subject_appointments %}
+  </div>
+</section>

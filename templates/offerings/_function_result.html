@@ -1,0 +1,3 @@
+{% load ui %}{# A step function's result on its task: the function's own card (StepFunction.card_template, built on offerings/functions/_card.html). #}
+{% function_card task result as card %}
+{% include card.template with tone=card.tone icon=card.icon primary=card.primary %}

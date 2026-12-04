@@ -1,0 +1,51 @@
+{% load i18n ui %}{% comment %}
+«Quem realiza»: who of the attending team carries the appointment out. Left, its people;
+right, its teams — all toggles in two columns sharing one state (``picked``). A team is
+on when all its members are picked; clicking it adds them, clicking again removes them.
+The hidden checkboxes are what is posted. Pass approval (appointment_approval tag);
+readonly=True shows the same block, disabled (an approved appointment).
+{% endcomment %}
+{{ approval.chosen_ids|json_script:approval.dom_id }}
+<fieldset class="space-y-2 text-xs" x-data="{
+    picked: JSON.parse(document.getElementById('{{ approval.dom_id }}').textContent),
+    has(ids) { return ids.length > 0 && ids.every((i) => this.picked.includes(i)); },
+    toggle(ids) {
+      this.picked = this.has(ids)
+        ? this.picked.filter((i) => !ids.includes(i))
+        : [...new Set([...this.picked, ...ids])];
+    },
+  }">
+  <legend class="mb-1 font-medium text-zinc-600">{% translate 'Who carries it out' %}{% if not readonly %} <span class="text-red-600">*</span>{% endif %}</legend>
+  {# Posted with the block, so «Guardar» knows nobody ticked from «not on this form». #}
+  {% if not readonly %}<input type="hidden" name="participants_posted" value="1">{% endif %}
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <p class="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400">{% translate 'People' %}</p>
+      <div class="grid grid-cols-2 gap-1.5">
+        {% for person in approval.people %}
+        <label class="min-w-0 {% if readonly %}cursor-default{% else %}cursor-pointer{% endif %}">
+          <input type="checkbox" name="participant" value="{{ person.pk }}" x-model="picked" class="peer sr-only"{% if readonly %} disabled{% endif %}>
+          <span class="block truncate text-left peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600/30"
+                {% if readonly %}:class="picked.includes('{{ person.pk }}') ? '{% task_button 'readonly' %}' : '{% task_button 'muted' %}'"{% else %}:class="picked.includes('{{ person.pk }}') ? '{% task_button 'selected' %}' : '{% task_button 'neutral' %}'"{% endif %}>{{ person.full_name }}</span>
+        </label>
+        {% empty %}
+        <p class="col-span-2 text-zinc-500">{% translate 'Nobody in the team that attends.' %}</p>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <p class="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-zinc-400">{% translate 'Teams' %}</p>
+      {% if approval.teams %}
+      <div class="grid grid-cols-2 gap-1.5">
+        {% for team in approval.teams %}
+        <button type="button" class="truncate text-left disabled:cursor-default"{% if readonly %} disabled{% endif %} :aria-pressed="has([{% for m in team.members %}'{{ m }}'{% if not forloop.last %}, {% endif %}{% endfor %}]).toString()"
+                :class="has([{% for m in team.members %}'{{ m }}'{% if not forloop.last %}, {% endif %}{% endfor %}]) ? '{% if readonly %}{% task_button 'readonly' %}{% else %}{% task_button 'selected' %}{% endif %}' : '{% if readonly %}{% task_button 'muted' %}{% else %}{% task_button 'neutral' %}{% endif %}'"
+                @click="toggle([{% for m in team.members %}'{{ m }}'{% if not forloop.last %}, {% endif %}{% endfor %}])">{{ team.name }}</button>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-zinc-500">{% translate 'No teams in this service yet.' %}{% if not readonly %} <a href="{% url 'people:teams' %}" class="font-medium text-indigo-600 hover:text-indigo-800">{% translate 'Create a team' %}</a>{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+</fieldset>

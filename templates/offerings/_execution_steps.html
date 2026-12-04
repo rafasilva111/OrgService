@@ -5,10 +5,18 @@
     {% if show_step_averages %}<p class="px-4 pt-1 text-xs text-zinc-500">{% translate 'Average active time uses completed tasks in this offering version and excludes recorded pauses.' %}</p>{% endif %}
     <ol class="divide-y divide-zinc-100">
       {% for step, tasks in step_tasks %}
-      <li class="flex items-start gap-3 px-4 py-3">
+      <li class="flex items-start gap-3 px-4 py-3" data-scroll-anchor="step-{{ step.pk }}">
         <span class="grid size-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">{{ step.order }}</span>
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-zinc-800">{{ step.name }}</p>
+          {# Labels on the title line, so the step's content uses the full width. #}
+          <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            {# The step's latest task status next to its name (not repeated on the task's own line). #}
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1"><p class="text-sm font-medium text-zinc-800">{{ step.name }}</p>{% with last=tasks|last %}{% if last %}<span data-task-status class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ last.status|pill_class }}">{{ last.get_status_display }}</span>{% endif %}{% endwith %}</div>
+            <div class="flex shrink-0 items-baseline gap-3">
+              {% if step.pk == execution.current_step_id %}<span class="text-xs font-medium text-indigo-700">{% translate 'Current step' %}</span>{% endif %}
+              <span class="text-xs text-zinc-500">{% if step.function %}⚙ {{ step.function|function_label }}{% else %}{{ step.get_step_type_display }}{% endif %}</span>
+            </div>
+          </div>
           {% if step.show_average_duration %}
           <p class="mt-1 text-xs text-zinc-500">{% translate 'Average active time' %}: {% if step.average_duration is not None %}{% include "offerings/_sla_duration.html" with duration=step.average_duration sla=step.sla_minutes %}{% else %}{% translate 'No reliable completed tasks' %}{% endif %}</p>
           <p class="text-xs text-zinc-500">{% translate 'Maximum time' %}: {{ step.sla_minutes|minutes:3 }}</p>
@@ -18,101 +26,116 @@
           <p class="text-xs text-zinc-500">{% translate 'Total SLA' %}: {{ step.total_sla_minutes|minutes:3 }}</p>
           {% endif %}
           {% for task in tasks %}
-          <div class="mt-2 space-y-1">
-            <p class="text-xs text-zinc-700">{{ task.title }} · {{ task.get_status_display }}</p>
-            <dl class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-zinc-500">
-              {% if step.responsible_role %}<div class="inline-flex whitespace-nowrap"><dt class="font-medium">{% translate 'Responsible role' %}:</dt><dd class="ml-1">{{ step.responsible_role.name }}</dd></div>{% endif %}
-              {% if task.assigned_to %}<div class="inline-flex whitespace-nowrap"><dt class="font-medium">{% translate 'Assigned to' %}:</dt><dd class="ml-1">{{ task.assigned_to }}</dd></div>{% endif %}
-              {% if task.started_at %}<div class="inline-flex whitespace-nowrap"><dt class="font-medium">{% translate 'Started' %}:</dt><dd class="ml-1">{{ task.started_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
-              {% if task.completed_at %}<div class="inline-flex whitespace-nowrap"><dt class="font-medium">{% translate 'Completed' %}:</dt><dd class="ml-1">{{ task.completed_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
-              {% if task.started_at and task.completed_at %}<div class="inline-flex whitespace-nowrap"><dt class="font-medium">{% translate 'Duration' %}:</dt><dd class="ml-1">{{ task.started_at|elapsed:task.completed_at }}</dd></div>{% endif %}
-              {% if task.deadline %}<div class="inline-flex whitespace-nowrap"><dt class="font-medium">{% translate 'Deadline' %}:</dt><dd class="ml-1">{{ task.deadline|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
+          {% pause_form task as pause_form %}
+          <div class="mt-2 space-y-1" x-data="{ pausing: {% if pause_form.is_bound %}true{% else %}false{% endif %} }">
+            {# Earlier tasks of the step (or one titled differently) keep their own line and status. #}
+            {% if not forloop.last or task.title != step.name %}<p class="flex flex-wrap items-center gap-2 text-xs text-zinc-700">{{ task.title }} <span class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ task.status|pill_class }}">{{ task.get_status_display }}</span></p>{% endif %}
+            {# A step handed to another service: which one, on its own line above the group. #}
+            {% if step.is_external %}<dl class="{% data_line %}"><div class="{% data_item %}"><dt class="font-medium">{% translate 'Responsible service' %}:</dt><dd class="ml-1">{{ step.effective_service.name }}</dd></div></dl>{% endif %}
+            <dl class="{% data_line %}">
+              {% if step.responsible_role %}<div class="{% data_item %}"><dt class="font-medium">{% translate 'Responsible role' %}:</dt><dd class="ml-1">{{ step.responsible_role.name }}</dd></div>{% endif %}
+              {% if task.assigned_to %}<div class="{% data_item %}"><dt class="font-medium">{% translate 'Assigned to' %}:</dt><dd class="ml-1">{{ task.assigned_to }}</dd></div>{% endif %}
+            </dl>
+            {# Times on a line of their own. #}
+            <dl class="{% data_line %}">
+              {% if task.started_at %}<div class="{% data_item %}"><dt class="font-medium">{% translate 'Started' %}:</dt><dd class="ml-1">{{ task.started_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
+              {% if task.completed_at %}<div class="{% data_item %}"><dt class="font-medium">{% translate 'Completed' %}:</dt><dd class="ml-1">{{ task.completed_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
+              {% if task.started_at and task.completed_at %}<div class="{% data_item %}"><dt class="font-medium">{% translate 'Duration' %}:</dt><dd class="ml-1">{{ task.started_at|elapsed:task.completed_at }}</dd></div>{% endif %}
+              {% if task.deadline %}<div class="{% data_item %}"><dt class="font-medium">{% translate 'Deadline' %}:</dt><dd class="ml-1">{{ task.deadline|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
             </dl>
             {% for event in task.history %}
-            <p class="text-xs text-zinc-500">{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.actor|default:"—" }} · {{ event.action_label }}{% if event.detail %} · {{ event.detail_label }}{% endif %}</p>
+            <p class="text-xs text-zinc-500">{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.actor|default:"—" }} · {{ event.action_label }}{% if event.detail_label %} · {{ event.detail_label }}{% endif %}</p>
             {% endfor %}
-            {% if task.is_current %}
-            {% if task.can_manage and task.status == "PENDING" and execution.status == "WAITING" %}
-            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="resume" class="rounded border border-indigo-300 px-2 py-1 text-xs text-indigo-700">{% translate 'Resume' %}</button></form>
+            {% with result=task|task_result %}{% if result.function %}{% include "offerings/_function_result.html" %}{% endif %}{% endwith %}
+            {% if task.is_current and step.step_type == "FUNCTION" %}
+            {# Automatic step: nobody works it; a manager decides only after a failure. #}
+            {% if task.queue_failed %}<p class="text-xs font-medium text-red-700">⚠ {% translate 'Not sent to the worker: check that Redis and the Celery worker are running, then restart the step.' %}</p>
+            {% elif task.status == "IN_PROGRESS" and not task|function_validation_url %}<p class="text-xs font-medium text-indigo-700" data-function-running>⚙ {% translate 'Running automatically…' %}</p>
             {% endif %}
-            {% if task.can_pause_resume and task.status == "PAUSED" and execution.status == "WAITING" %}
-            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="resume" class="rounded border border-indigo-300 px-2 py-1 text-xs text-indigo-700">{% translate 'Resume' %}</button></form>
+            {# Same row of buttons as a manual task: actions on the left, «Restart step» on the right. #}
+            <div class="flex flex-wrap items-center gap-2">
+            {% if task|function_validation_url and task|function_requires_assignee %}
+            {# One person takes the task and finishes it on the function's page. #}
+            {# «Criar agendamento»: no claim, whoever schedules takes the task. #}
+            {% if task.can_claim and step.function != "create_appointment" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="claim" class="{% task_button 'neutral' %}">{% translate 'Claim task' %}</button></form>
+            {% endif %}
+            {# No «Assign» here: «Schedule» (in the box above) handles who does it. #}
+            {% endif %}
+            {% if task.can_manage and task.status == "FAILED" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="flex gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
+              {% for edge in task.outcomes %}{% if edge.outcome == "FAILURE" %}<button name="action" value="branch" class="{% task_button 'neutral' %}">{% translate 'Follow error branch' %}</button>{% endif %}{% endfor %}
+            </form>
+            {% endif %}
+            {% if step.inline_restart %}{% include "offerings/_restart_step_form.html" %}{% endif %}
+            </div>
+            {% elif task.is_current %}
+            {% if task.status == "WAITING" %}{% with pause=task.current_pause %}{% if pause %}
+            {% include "offerings/tasks/_pause_card.html" with tone="amber" icon="⏸" %}
+            {% endif %}{% endwith %}{% endif %}
+            {% if task.can_pause_resume and execution.status == "WAITING" and task.status == "WAITING" %}
+            {% include "offerings/_pause_form.html" %}
             {% endif %}
             <div class="flex flex-wrap items-center gap-2">
-            {% if task.can_manage and execution.status == "RUNNING" and task.status == "PENDING" or task.can_manage and execution.status == "RUNNING" and task.status == "ASSIGNED" or task.can_manage and execution.status == "RUNNING" and task.status == "IN_PROGRESS" %}
-            {% if not task.assigned_to_id %}
-            <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="flex flex-wrap gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
-              <input type="hidden" name="action" value="assign">
-              <select name="assignee" required class="rounded border border-zinc-300 px-2 py-1 text-xs">
-                <option value="">{% translate 'Select an eligible person' %}</option>
-                {% for person in task.eligible %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
-              </select>
-              <button class="rounded border border-zinc-300 px-2 py-1 text-xs">{% translate 'Assign' %}</button>
-            </form>
-            {% elif task.eligible %}
-            <details class="text-xs text-zinc-600">
-              <summary class="cursor-pointer">{% translate 'Reassign' %}</summary>
-              <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="mt-2 flex flex-wrap gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
-                <input type="hidden" name="action" value="assign">
-                <select name="assignee" required class="rounded border border-zinc-300 px-2 py-1 text-xs">
-                  <option value="">{% translate 'Select an eligible person' %}</option>
-                  {% for person in task.eligible %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
-                </select>
-                <button class="rounded border border-zinc-300 px-2 py-1 text-xs">{% translate 'Reassign' %}</button>
-              </form>
-            </details>
+            {% if task.can_manage and task.status == "PENDING" and execution.status == "WAITING" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="resume" class="{% task_button 'neutral' %}">{% translate 'Resume' %}</button></form>
             {% endif %}
-            {% endif %}
-            {% if task.can_claim and execution.status == "RUNNING" %}
-            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="claim" class="rounded border border-indigo-300 px-2 py-1 text-xs text-indigo-700">{% translate 'Claim task' %}</button></form>
-            {% endif %}
-            </div>
-            {% if task.can_execute and execution.status == "RUNNING" and task.status == "PENDING" and not step.responsible_role or task.can_execute and execution.status == "RUNNING" and task.status == "ASSIGNED" %}
-            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="start" class="rounded border border-indigo-300 px-2 py-1 text-xs text-indigo-700">{% translate 'Start' %}</button></form>
-            {% endif %}
-            {% if task.can_execute and execution.status == "RUNNING" and task.status == "IN_PROGRESS" %}
+            {% if task.can_pause_resume and task.status == "WAITING" and execution.status == "WAITING" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="resume" class="{% task_button 'neutral' %}">{% translate 'Resume' %}</button></form>
             <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="flex flex-wrap gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
               {% if step.step_type == "GATEWAY" %}
-              <select name="outcome" required class="rounded border border-zinc-300 px-2 py-1 text-xs">
+              <select name="outcome" required class="{% task_select %}">
                 {% for edge in task.outcomes %}<option value="{{ edge.outcome }}">{{ edge.get_outcome_display }} → {{ edge.to_step.name }}</option>{% endfor %}
               </select>
               {% endif %}
-              <button name="action" value="complete" class="rounded border border-emerald-300 px-2 py-1 text-xs text-emerald-700">{% translate 'Complete' %}</button>
-              <button name="action" value="fail" class="rounded border border-red-300 px-2 py-1 text-xs text-red-700">{% translate 'Fail' %}</button>
+              <button name="action" value="complete" class="{% task_button 'green' %}">{% translate 'Finish' %}</button>
+            </form>
+            {% endif %}
+            {% if task.can_start and execution.status == "RUNNING" and task.status == "ASSIGNED" and task.assigned_to_id %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="start" class="{% task_button 'neutral' %}">{% translate 'Start' context 'task action' %}</button></form>
+            {% endif %}
+            {% if task.can_manage and execution.status == "RUNNING" and task.status == "PENDING" or task.can_manage and execution.status == "RUNNING" and task.status == "ASSIGNED" or task.can_manage and execution.status == "RUNNING" and task.status == "IN_PROGRESS" %}
+            {% if not task.assigned_to_id or task.eligible %}{% include "offerings/_task_assign_form.html" %}{% endif %}
+            {% endif %}
+            {% if task.can_claim and execution.status == "RUNNING" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}<button name="action" value="claim" class="{% task_button 'neutral' %}">{% translate 'Claim task' %}</button></form>
+            {% endif %}
+            {% if task.can_complete and execution.status == "RUNNING" and task.status == "IN_PROGRESS" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="flex flex-wrap gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
+              {% if step.step_type == "GATEWAY" %}
+              <select name="outcome" required class="{% task_select %}">
+                {% for edge in task.outcomes %}<option value="{{ edge.outcome }}">{{ edge.get_outcome_display }} → {{ edge.to_step.name }}</option>{% endfor %}
+              </select>
+              {% endif %}
+              <button name="action" value="complete" class="{% task_button 'green' %}">{% translate 'Complete task' %}</button>
+              <button name="action" value="fail" class="{% task_button 'red' %}">{% translate 'Fail' %}</button>
+            </form>
+            {% endif %}
+            {% if task.can_manage and task.status == "FAILED" %}
+            <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="flex gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
+              {% for edge in task.outcomes %}{% if edge.outcome == "FAILURE" %}<button name="action" value="branch" class="{% task_button 'neutral' %}">{% translate 'Follow error branch' %}</button>{% endif %}{% endfor %}
             </form>
             {% endif %}
             {% if task.can_pause_resume and execution.status == "RUNNING" and task.status == "IN_PROGRESS" %}
-            <details class="text-xs text-zinc-600">
-              <summary class="cursor-pointer">{% translate 'Pause task' %}</summary>
-              <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="mt-2 space-y-2" x-data="{ reason: '' }">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
-                <input type="hidden" name="action" value="pause">
-                <label class="block">{% translate 'Pause reason' %}
-                  <select name="reason" x-model="reason" required class="block w-full rounded border border-zinc-300 px-2 py-1 text-xs">
-                    <option value="">{% translate 'Select a reason' %}</option>
-                    {% for value, label in pause_reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-                  </select>
-                </label>
-                <label class="block">{% translate 'Comment' %}
-                  <textarea name="comment" rows="2" maxlength="4000" :required="reason === 'COMMENT'" class="block w-full rounded border border-zinc-300 px-2 py-1 text-xs"></textarea>
-                </label>
-                <button class="rounded border border-amber-300 px-2 py-1 text-xs text-amber-700">{% translate 'Pause task' %}</button>
-              </form>
-            </details>
+            <button type="button" @click="pausing = !pausing" :aria-expanded="pausing.toString()" aria-controls="pause-form-{{ task.pk }}"
+                    class="{% task_button 'amber' %}" :class="pausing && 'bg-amber-50'">⏸ {% translate 'Pause task' %}</button>
             {% endif %}
-            {% if task.can_manage and task.status == "BLOCKED" %}
-            <form method="post" action="{% url 'offerings:task_action' task.pk %}" class="flex gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
-              <button name="action" value="retry" class="rounded border border-zinc-300 px-2 py-1 text-xs">{% translate 'Retry' %}</button>
-              {% for edge in task.outcomes %}{% if edge.outcome == "FAILURE" %}<button name="action" value="branch" class="rounded border border-zinc-300 px-2 py-1 text-xs">{% translate 'Follow error branch' %}</button>{% endif %}{% endfor %}
-            </form>
+            {% if step.inline_restart %}{% include "offerings/_restart_step_form.html" %}{% endif %}
+            </div>
+            {% if task.can_pause_resume and execution.status == "RUNNING" and task.status == "IN_PROGRESS" %}
+            {% include "offerings/_pause_form.html" %}
             {% endif %}
             {% endif %}
           </div>
           {% empty %}
           <p class="mt-1 text-xs text-zinc-500">{% translate 'No task recorded for this step.' %}</p>
           {% endfor %}
+          {% with first=tasks.0 %}
+          {% if first and first.can_manage and step.step_type != "START" and step.step_type != "END" and not step.inline_restart %}{% if execution.status == "RUNNING" or execution.status == "WAITING" %}
+          {% include "offerings/_restart_step_form.html" with task=first extra_class="mt-2 flex justify-end" %}
+          {% endif %}{% endif %}
+          {% endwith %}
         </div>
-        {% if step.pk == execution.current_step_id %}<span class="shrink-0 text-xs font-medium text-indigo-700">{% translate 'Current step' %}</span>{% endif %}
-        <span class="shrink-0 text-xs text-zinc-500">{{ step.get_step_type_display }}</span>
       </li>
       {% empty %}
       <li class="px-4 py-8 text-center text-sm text-zinc-500">{% translate 'No steps defined.' %}</li>

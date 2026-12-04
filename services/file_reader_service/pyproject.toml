@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "file-reader-service"
+version = "0.1.0"
+description = "Read many file formats through one interface: FileReader.read(path) -> FileResult."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+pdf = ["PyMuPDF"]
+office = ["python-docx", "openpyxl", "xlrd", "python-pptx"]
+data = ["PyYAML", "lxml", "pandas"]
+html = ["beautifulsoup4"]
+images = ["Pillow"]
+ocr = ["rapidocr_onnxruntime", "Pillow"]
+email = ["extract-msg"]
+archives = ["py7zr", "rarfile"]
+encoding = ["charset-normalizer"]
+all = [
+    "PyMuPDF", "python-docx", "openpyxl", "xlrd", "python-pptx", "PyYAML", "lxml",
+    "pandas", "beautifulsoup4", "Pillow", "rapidocr_onnxruntime", "extract-msg", "py7zr",
+    "rarfile", "charset-normalizer",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:django"

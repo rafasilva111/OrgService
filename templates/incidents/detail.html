@@ -31,6 +31,8 @@
     <p class="whitespace-pre-wrap text-sm leading-relaxed text-zinc-600">{% if incident.description %}{{ incident.description }}{% else %}{% translate 'No description provided.' %}{% endif %}</p>
   </div>
 
+  {% include "common/_process_data.html" %}
+
   <div class="rounded-xl border border-zinc-200 bg-white shadow-sm">
     <h2 class="border-b border-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-800">{% translate 'Updates' %}</h2>
     <ul class="divide-y divide-zinc-100">
@@ -45,7 +47,8 @@
     </ul>
   </div>
   </div>
-  {% if execution %}<aside class="min-w-0">{% include "offerings/_execution_steps.html" %}</aside>{% endif %}
+  {% if execution %}<aside class="min-w-0" data-live="steps">{% include "offerings/_execution_steps.html" %}</aside>{% endif %}
   </div>
 </div>
+{% if execution %}{% include "offerings/_live_updates.html" %}{% endif %}
 {% endblock content %}

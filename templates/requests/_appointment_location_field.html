@@ -1,0 +1,75 @@
+{% load i18n ui %}{% comment %}
+«Local» of the «Novo agendamento» form (pass field = form.location; form). Typing suggests
+the attending service's buildings (form.facility_options: name and address, accents
+ignored); picking one posts its pk as «facility» and its name as the place. Text that
+matches no building is posted as written (no building).
+{% endcomment %}
+{% with options_id=field.auto_id|add:"_options" %}
+{{ form.facility_options|json_script:options_id }}
+<div class="block" x-data="locationField('{{ options_id }}', '{{ form.facility.value|default:''|escapejs }}')" @click.outside="open = false" data-location-field>
+  <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-zinc-600">{{ field.label }}</label>
+  <div class="relative">
+    <input type="text" name="{{ field.html_name }}" id="{{ field.id_for_label }}" value="{{ field.value|default:'' }}" maxlength="255" autocomplete="off"
+           x-ref="input" x-model="query" @input="facility = null; open = true; active = 0" @focus="open = options.length > 0"
+           @keydown.arrow-down.prevent="open = true; active = Math.min(active + 1, matches.length - 1)"
+           @keydown.arrow-up.prevent="active = Math.max(active - 1, 0)"
+           @keydown.enter="if (open && matches.length) { $event.preventDefault(); choose(matches[active]); }"
+           @keydown.escape="open = false" @keydown.tab="open = false"
+           role="combobox" aria-autocomplete="list" :aria-expanded="(open && options.length > 0).toString()" aria-controls="{{ options_id }}_list"
+           placeholder="{% if form.facility_options %}{% translate 'Search the service’s buildings or type a place' %}{% endif %}"
+           class="{{ field.field.widget.attrs.class }}{% if form.facility_options %} pr-9{% endif %}">
+    {% if form.facility_options %}<svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.3 9.9l3.15 3.15a.75.75 0 1 0 1.06-1.06l-3.15-3.15A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clip-rule="evenodd"/></svg>{% endif %}
+    <input type="hidden" name="{{ form.facility.html_name }}" :value="facility || ''">
+    <ul id="{{ options_id }}_list" role="listbox" x-show="open && options.length > 0" x-cloak
+        class="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-zinc-200 bg-white py-1 text-sm shadow-lg">
+      <template x-for="(o, i) in matches" :key="o.id">
+        <li role="option" :aria-selected="(i === active).toString()" @mousedown.prevent="choose(o)" @mouseenter="active = i"
+            :class="i === active ? 'bg-indigo-50' : ''" class="cursor-pointer px-3 py-2">
+          <span class="block text-zinc-800" x-text="o.name"></span>
+          <span class="block text-xs text-zinc-500" x-show="o.address" x-text="o.address"></span>
+        </li>
+      </template>
+      <li x-show="!matches.length" class="px-3 py-2 text-xs text-zinc-500">{% translate 'No building of the service matches: the place is kept as written.' %}</li>
+    </ul>
+  </div>
+  {# A building picked: its «Linha de dados» (service, address). #}
+  <dl x-show="picked" x-cloak class="mt-1.5 {% data_line %}">
+    <div class="{% data_item %}"><dt class="font-medium">{% translate 'Service' %}:</dt><dd class="ml-1" x-text="picked && picked.service"></dd></div>
+    <div class="{% data_item %}" x-show="picked && picked.address"><dt class="font-medium">{% translate 'Address' %}:</dt><dd class="ml-1" x-text="picked && picked.address"></dd></div>
+  </dl>
+  {% for e in field.errors %}<span class="mt-1 block text-xs text-red-700">{{ e }}</span>{% endfor %}
+</div>
+{% endwith %}
+<script>
+  if (!window.__locationField) {
+    window.__locationField = true;
+    document.addEventListener("alpine:init", function () {
+      var fold = function (s) { return (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); };
+      Alpine.data("locationField", function (optionsId, facility) {
+        var el = document.getElementById(optionsId);
+        var options = el ? JSON.parse(el.textContent) : [];
+        return {
+          options: options,
+          facility: Number(facility) || null,
+          query: "",
+          open: false,
+          active: 0,
+          init: function () { this.query = this.$refs.input.value; },
+          get picked() { var id = this.facility; return id ? this.options.find(function (o) { return o.id === id; }) || null : null; },
+          get matches() {
+            var q = fold(this.query).trim();
+            var list = q ? this.options.filter(function (o) { return fold(o.name + " " + o.address).indexOf(q) !== -1; }) : this.options;
+            return list.slice(0, 8);
+          },
+          choose: function (o) {
+            this.query = o.name;
+            this.facility = o.id;
+            this.open = false;
+            var input = this.$refs.input;
+            this.$nextTick(function () { input.dispatchEvent(new Event("change", { bubbles: true })); });
+          },
+        };
+      });
+    });
+  }
+</script>

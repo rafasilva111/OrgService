@@ -15,7 +15,7 @@ def _resolve(url_name: str) -> str | None:
 def navigation(request):
     """Grouped sidebar items with a resolved URL and active-state flag.
 
-    ``requires_staff`` items are hidden for non-staff users (apex semantics);
+    ``requires_staff`` items are hidden for non-staff users;
     platform sections use required-staff=False and enforce permissions in views.
     The Overview item is context-aware: it targets the selected service or
     organization dashboard when a session pick exists.

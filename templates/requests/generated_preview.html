@@ -1,0 +1,28 @@
+{% load i18n %}<!doctype html>
+{# A written document as a page, shown framed in a dialog. #}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ document.name }}</title>
+  <style>
+    body { margin: 0; background: #f4f4f5; font-family: Verdana, ui-sans-serif, system-ui, sans-serif; color: #18181b; }
+    .sheet { box-sizing: border-box; max-width: 210mm; min-height: 297mm; margin: 16px auto; padding: 20mm 22mm;
+             background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .12); font-size: 11px; line-height: 1.55; }
+    .sheet p { margin: 0 0 .35em; }
+    .doc-header, .doc-footer { color: #71717a; font-size: 10px; }
+    .doc-header { border-bottom: 1px solid #e4e4e7; margin-bottom: 1.5em; padding-bottom: .5em; }
+    .doc-footer { border-top: 1px solid #e4e4e7; margin-top: 2em; padding-top: .5em; }
+    mark.to-complete { background: #fde047; color: inherit; padding: 0 1px; border-radius: 2px; }
+    .doc-table { border-collapse: collapse; width: 100%; margin: .5em 0; }
+    .doc-table td { border: 1px solid #d4d4d8; padding: 4px 6px; vertical-align: top; }
+    hr.page-break { border: 0; border-top: 2px dashed #d4d4d8; margin: 2em -22mm; }
+    .legend { max-width: 210mm; margin: 12px auto 0; padding: 0 4px; font-size: 12px; color: #52525b; }
+    @media (max-width: 640px) { .sheet { padding: 16px; margin: 8px; min-height: 0; } hr.page-break { margin: 2em 0; } }
+  </style>
+</head>
+<body>
+  <p class="legend"><mark class="to-complete">…</mark> {% translate 'still to complete in the document' %}</p>
+  <article class="sheet" aria-label="{{ document.name }}">{{ body }}</article>
+</body>
+</html>

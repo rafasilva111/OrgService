@@ -1,0 +1,63 @@
+{% load i18n %}{# Live updates for one execution: WebSocket → re-render the [data-live] panels. #}
+<div id="live-status" class="fixed bottom-4 right-4 z-40 hidden items-center gap-1.5 rounded-full border bg-white px-3 py-1 text-xs font-medium shadow-sm"
+     data-on="{% translate 'Live' %}" data-off="{% translate 'Reconnecting…' %}"></div>
+<script>
+(() => {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const url = `${scheme}://${location.host}/ws/executions/{{ execution.pk }}/`;
+  const badge = document.getElementById("live-status");
+  let retry = 1000, timer = null, pending = false, connectedOnce = false;
+
+  function status(online) {
+    badge.classList.remove("hidden"); badge.classList.add("flex");
+    badge.className = badge.className.replace(/border-\S+|text-(emerald|amber)-\S+/g, "");
+    badge.classList.add(online ? "border-emerald-200" : "border-amber-200",
+                        online ? "text-emerald-700" : "text-amber-700");
+    badge.textContent = (online ? "● " : "○ ") + badge.dataset[online ? "on" : "off"];
+  }
+  // Someone working inside a panel (a select, a textarea…): do not pull it away.
+  function busy() {
+    const active = document.activeElement;
+    return active && active !== document.body &&
+      [...document.querySelectorAll("[data-live]")].some((el) => el.contains(active));
+  }
+  async function refresh() {
+    if (busy()) { pending = true; return; }
+    pending = false;
+    let html;
+    try {
+      const response = await fetch(location.href, { credentials: "same-origin" });
+      if (!response.ok) return;
+      html = await response.text();
+    } catch { return; }
+    const fresh = new DOMParser().parseFromString(html, "text/html");
+    document.querySelectorAll("[data-live]").forEach((el) => {
+      const next = fresh.querySelector(`[data-live="${el.dataset.live}"]`);
+      if (!next) return;
+      const open = [...el.querySelectorAll("details")].map((d) => d.open);
+      el.replaceWith(next);
+      next.querySelectorAll("details").forEach((d, i) => { if (open[i]) d.open = true; });
+      if (window.htmx) htmx.process(next);  // Alpine picks new nodes up by itself
+    });
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(refresh, 250); }
+  document.addEventListener("focusout", () => { if (pending) setTimeout(() => pending && refresh(), 0); });
+
+  function connect() {
+    const socket = new WebSocket(url);
+    socket.onopen = () => {
+      status(true); retry = 1000;
+      if (connectedOnce) schedule();  // catch up on what happened while offline
+      connectedOnce = true;
+    };
+    socket.onmessage = schedule;
+    socket.onclose = (event) => {
+      if (event.code === 4403) return;  // not allowed: stay quiet
+      status(false);
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 30000);
+    };
+  }
+  connect();
+})();
+</script>

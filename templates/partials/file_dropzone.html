@@ -1,0 +1,56 @@
+{% load i18n ui %}{# One file question as a dropzone. Expects b (the bound FileField) and spec. The file goes with the form: no separate upload. A file kept from a submission that failed (b.field.pending_token, apps/requests/pending_uploads.py) is shown as the current file and used unless another is chosen or it is removed. #}
+<div class="grid gap-1.5"
+     x-data="{
+       name: '', size: 0, over: false, kept: {% if b.field.current_file %}true{% else %}false{% endif %},
+       fmt(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; },
+       picked() { const f = $refs.input.files[0]; this.name = f ? f.name : ''; this.size = f ? f.size : 0; },
+       drop(e) {
+         this.over = false;
+         if ($refs.input.disabled || !e.dataTransfer.files.length) return;
+         const one = new DataTransfer(); one.items.add(e.dataTransfer.files[0]);
+         $refs.input.files = one.files; this.picked();
+       },
+       clear() { $refs.input.value = ''; this.picked(); $refs.input.focus(); },
+     }">
+  {% if not no_label %}
+  <label for="{{ b.id_for_label }}" class="text-sm font-medium text-zinc-700">{{ b.label }}{% if b.field.required %} <span class="text-red-500" aria-hidden="true">*</span>{% endif %}</label>
+  {% if spec.help_text %}<p class="text-xs text-zinc-500">{{ spec.help_text }}</p>{% endif %}
+  {% endif %}
+
+  {# A file already on the request (editing): kept unless another is chosen. #}
+  {% if b.field.current_file %}
+  {% if b.field.pending_token %}<input type="hidden" name="{{ b.html_name }}__pending" value="{{ b.field.pending_token }}" :disabled="!kept">{% endif %}
+  <div x-show="!name && kept" class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-2" data-kept-file>
+    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200">{% icon "file-text" "size-4" %}</span>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-sm font-medium text-zinc-800">{{ b.field.current_file }}</p>
+      <p class="text-xs text-zinc-500">{% if b.field.pending_token %}{% translate 'Already sent — choose another to replace it.' %}{% else %}{% translate 'Current file — choose another to replace it.' %}{% endif %}</p>
+    </div>
+    {% if b.field.pending_token %}<button type="button" @click="kept = false; $refs.input.required = {{ spec.required|yesno:'true,false' }}" class="rounded-md p-1.5 text-zinc-400 transition hover:bg-white hover:text-red-600" aria-label="{% translate 'Remove the chosen file' %}">{% icon "x" "size-4" %}</button>{% endif %}
+  </div>
+  {% endif %}
+
+  {# The file chosen now. #}
+  <div x-show="name" x-cloak class="flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50/50 p-2">
+    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white text-indigo-600 ring-1 ring-indigo-200">{% icon "file-text" "size-4" %}</span>
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-sm font-medium text-zinc-800" x-text="name"></p>
+      <p class="text-xs text-zinc-500"><span x-text="fmt(size)"></span>{% if b.field.current_file %} · {% translate 'replaces the current file' %}{% endif %}</p>
+    </div>
+    <button type="button" @click="clear()" class="rounded-md p-1.5 text-zinc-400 transition hover:bg-white hover:text-red-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600" aria-label="{% translate 'Remove the chosen file' %}">{% icon "x" "size-4" %}</button>
+  </div>
+
+  {# Drop or browse. The input stays in the label: clicking anywhere opens the picker. #}
+  <label x-show="!name" @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="drop($event)"
+         class="group block rounded-lg border-2 border-dashed px-4 py-6 text-center transition {% if b.field.disabled %}cursor-not-allowed border-zinc-200 bg-zinc-50 opacity-70{% else %}cursor-pointer focus-within:border-indigo-600 focus-within:ring-2 focus-within:ring-indigo-600/20{% endif %} {% if b.errors %}border-red-300 bg-red-50/40{% endif %}"
+         :class="over ? 'border-indigo-600 bg-indigo-50' : '{% if not b.errors %}border-zinc-300 hover:border-indigo-400 hover:bg-zinc-50{% endif %}'">
+    <span class="mx-auto mb-2 inline-flex size-10 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-100">{% icon "upload-cloud" "size-5" %}</span>
+    <span class="block text-sm font-semibold text-zinc-800">{% if b.field.current_file %}{% translate 'Drop another file here, or' %}{% else %}{% translate 'Drop the file here, or' %}{% endif %} <span class="text-indigo-600 underline-offset-2 group-hover:underline">{% translate 'browse' %}</span></span>
+    <span class="mt-1 block text-xs text-zinc-500">{% attachment_caption %}</span>
+    <input x-ref="input" type="file" name="{{ b.html_name }}" id="{{ b.id_for_label }}" accept="{% attachment_accept %}"
+           @change="picked()" class="sr-only"
+           {% if b.field.required %}required aria-required="true"{% endif %}{% if b.field.disabled %} disabled{% endif %}{% if b.errors %} aria-invalid="true" aria-describedby="{{ b.id_for_label }}-errors"{% endif %}>
+  </label>
+
+  {% if b.errors %}<div id="{{ b.id_for_label }}-errors">{% for e in b.errors %}<p class="text-xs text-red-600">{{ e }}</p>{% endfor %}</div>{% endif %}
+</div>

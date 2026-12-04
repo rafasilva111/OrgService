@@ -39,9 +39,14 @@ class FormFieldSpec:
     required: bool = False
     help_text: str = ""
     options: list = field(default_factory=list)
+    document_type_id: int | None = None  # FILE: what the uploaded file is
 
 
 # ------------------------------------------------------------- definition
+#: Most questions a form may have (the request form and each step's form).
+MAX_FORM_QUESTIONS = 100
+
+
 def parse_form_definition(raw):
     """Validate the builder JSON. Returns ``(specs, errors)`` where ``errors``
     maps the field index to messages (and ``-1`` to form-wide messages)."""
@@ -51,6 +56,10 @@ def parse_form_definition(raw):
         return [], {-1: [_("The request form could not be read.")]}
     if not isinstance(data, list):
         return [], {-1: [_("The request form could not be read.")]}
+    if len(data) > MAX_FORM_QUESTIONS:
+        return [], {
+            -1: [_("A form can have at most %(n)d questions.") % {"n": MAX_FORM_QUESTIONS}]
+        }
     specs, errors, taken = [], {}, set()
     for index, item in enumerate(data):
         item = item if isinstance(item, dict) else {}
@@ -70,6 +79,20 @@ def parse_form_definition(raw):
             problems.append(_("A choice needs at least two options (one per line)."))
         if field_type not in CHOICE_TYPES:
             options = []
+        document_type_id = None
+        if field_type == FormFieldType.FILE and item.get("document_type") not in (None, ""):
+            from apps.documents.models import DocumentType
+
+            try:
+                document_type_id = int(item["document_type"])
+            except (TypeError, ValueError):
+                document_type_id = None
+            if (
+                document_type_id is None
+                or not DocumentType.objects.filter(pk=document_type_id).exists()
+            ):
+                problems.append(_("Unknown document type."))
+                document_type_id = None
         # Keep the key stable across edits/versions so answers stay comparable.
         key = slugify(str(item.get("key") or label))[:48] or f"field-{index + 1}"
         base, n = key, 2
@@ -85,6 +108,7 @@ def parse_form_definition(raw):
                 required=bool(item.get("required")),
                 help_text=str(item.get("help_text") or "").strip()[:255],
                 options=options,
+                document_type_id=document_type_id,
             )
         )
         if problems:
@@ -107,6 +131,7 @@ def save_form_definition(offering, specs):
             required=spec.required,
             help_text=spec.help_text,
             options=spec.options,
+            document_type_id=spec.document_type_id,
             order=(index + 1) * 10,
         )
         for index, spec in enumerate(specs)
@@ -122,6 +147,7 @@ def form_definition_from_offering(offering):
             "required": f.required,
             "help_text": f.help_text,
             "options": "\n".join(f.options or []),
+            "document_type": f.document_type_id or "",
         }
         for f in offering.form_fields.order_by("order")
     ]
@@ -227,16 +253,81 @@ class RequestAnswersForm(forms.Form):
     """Questions of one offering. ``groups()`` yields ``(spec, kind, [bound])``
     for the template (kind: ``plain`` / ``choices`` / ``address``)."""
 
-    def __init__(self, specs, *args, disabled=False, **kwargs):
+    def __init__(
+        self,
+        specs,
+        *args,
+        disabled=False,
+        pending=None,
+        offering_id=None,
+        existing_files=None,
+        **kwargs,
+    ):
+        """``pending`` (``apps.requests.pending_uploads.PendingUploads``) keeps the
+        files of a submission that failed, so they need not be chosen again.
+        ``existing_files`` (``{key: RequestAttachment}``, editing a request): those
+        questions are already answered; a new upload replaces the file."""
         super().__init__(*args, **kwargs)
         self.specs = list(specs)
+        self.existing_files = dict(existing_files or {})
+        self.pending = pending
+        self.offering_id = offering_id
         self._names = {}
+        self._pending = {}  # question key -> pending entry used by this submission
         for spec in self.specs:
             pairs = _django_fields(spec)
             self._names[spec.key] = [n for n, _f in pairs]
             for name, form_field in pairs:
                 form_field.disabled = disabled
                 self.fields[name] = form_field
+            current = self.existing_files.get(spec.key)
+            if spec.field_type == FormFieldType.FILE and current is not None:
+                field = self.fields[f"q_{spec.key}"]
+                field.required = False
+                field.current_file = current.original_name  # shown by the dropzone
+            if spec.field_type == FormFieldType.FILE and self.is_bound and pending is not None:
+                name = f"q_{spec.key}"
+                entry = pending.get(
+                    self.data.get(f"{name}__pending"), offering_id=offering_id, key=spec.key
+                )
+                if entry is not None and not self.files.get(name):
+                    self._pending[spec.key] = (self.data.get(f"{name}__pending"), entry)
+                    self._show_pending(spec.key, *self._pending[spec.key])
+
+    def _show_pending(self, key, token, entry):
+        field = self.fields[f"q_{key}"]
+        field.required = False  # already answered by the kept file
+        field.pending_token = token
+        field.current_file = entry["name"]
+
+    def keep_uploads(self):
+        """After a failed submission: keep each valid new file, so the page shows
+        it as the current one and the next submission uses it."""
+        if self.pending is None or not self.is_bound:
+            return
+        for spec in self.specs:
+            name = f"q_{spec.key}"
+            upload = self.files.get(name)
+            if spec.field_type != FormFieldType.FILE or not upload or self.errors.get(name):
+                continue
+            upload.seek(0)
+            token = self.pending.keep(upload, offering_id=self.offering_id, key=spec.key)
+            entry = self.pending.get(token, offering_id=self.offering_id, key=spec.key)
+            self._pending[spec.key] = (token, entry)
+            self._show_pending(spec.key, token, entry)
+
+    def discard_used_after_commit(self):
+        """Delete the kept files this submission used, once its request is saved."""
+        from django.db import transaction
+
+        tokens = self.used_pending_tokens
+        if tokens and self.pending is not None:
+            transaction.on_commit(lambda: self.pending.discard(tokens))
+
+    @property
+    def used_pending_tokens(self):
+        """Tokens of the kept files this submission used (delete them once saved)."""
+        return [token for token, _entry in self._pending.values()]
 
     def groups(self):
         for spec in self.specs:
@@ -245,6 +336,8 @@ class RequestAnswersForm(forms.Form):
                 kind = "address"
             elif spec.field_type in (FormFieldType.BOOLEAN, FormFieldType.MULTICHOICE):
                 kind = "choices"
+            elif spec.field_type == FormFieldType.FILE:
+                kind = "file"  # a dropzone (partials/file_dropzone.html)
             else:
                 kind = "plain"
             yield spec, kind, bound
@@ -264,6 +357,8 @@ class RequestAnswersForm(forms.Form):
             if spec.field_type == FormFieldType.FILE:
                 if value:
                     files.append((spec.key, value))
+                elif spec.key in self._pending:
+                    files.append((spec.key, self.pending.open(self._pending[spec.key][1])))
                 continue
             if value in (None, "", []):
                 continue
@@ -275,22 +370,75 @@ class RequestAnswersForm(forms.Form):
         return data, files
 
 
-def answers_form_for(offering, data=None, files=None, *, disabled=False):
+def initial_from_answers(specs, form_data) -> dict:
+    """Stored answers (``Request.form_data``) as the form's initial values, to
+    edit a request."""
+    initial = {}
+    for spec in specs:
+        value = (form_data or {}).get(spec.key)
+        name = f"q_{spec.key}"
+        if value in (None, "", [], {}) or spec.field_type == FormFieldType.FILE:
+            continue
+        if spec.field_type == FormFieldType.ADDRESS and isinstance(value, dict):
+            for part in ADDRESS_PARTS:
+                initial[f"{name}__{part}"] = value.get(part, "")
+        elif spec.field_type == FormFieldType.BOOLEAN:
+            initial[name] = "yes" if value else "no"
+        else:
+            initial[name] = value
+    return initial
+
+
+def answers_form_for(offering, data=None, files=None, *, disabled=False, pending=None):
     return RequestAnswersForm(
-        offering.form_fields.order_by("order"), data=data, files=files, disabled=disabled
+        offering.form_fields.order_by("order"),
+        data=data,
+        files=files,
+        disabled=disabled,
+        pending=pending,
+        offering_id=offering.pk,
     )
 
 
 # -------------------------------------------------------------- display
-def answer_rows(request, *, include_empty=False):
-    """``[{"label", "text", "attachment"}]`` for a request's answers, in the
-    order of the offering's questions (unknown keys are listed last)."""
+#: ``RequestAttachment.field_key`` prefix of the files sent on a step's form
+#: («Preencher formulário»): not answers of the request form.
+STEP_FILE_PREFIX = "step--"
+
+
+def answer_text(spec, value) -> str:
+    """One stored answer as shown to people (dates localised, yes/no…)."""
     from datetime import date
 
     from django.utils.formats import date_format
 
+    if value in (None, "", [], {}):
+        return ""
+    if spec.field_type == FormFieldType.BOOLEAN:
+        return str(_("Yes") if value else _("No"))
+    if spec.field_type == FormFieldType.DATE:
+        try:
+            return date_format(date.fromisoformat(value), "SHORT_DATE_FORMAT")
+        except (TypeError, ValueError):
+            return str(value)
+    if spec.field_type == FormFieldType.ADDRESS and isinstance(value, dict):
+        locality = " ".join(p for p in (value.get("postal_code"), value.get("locality")) if p)
+        return ", ".join(p for p in (value.get("street"), locality) if p)
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
+    return str(value)
+
+
+def answer_rows(request, *, include_empty=False):
+    """``[{"label", "text", "attachment"}]`` for a request's answers, in the
+    order of the offering's questions (unknown keys are listed last). Files sent
+    on steps' forms are not part of them."""
     data = dict(request.form_data or {})
-    attachments = {a.field_key: a for a in request.attachments.all()}
+    attachments = {
+        a.field_key: a
+        for a in request.attachments.all()
+        if not a.field_key.startswith(STEP_FILE_PREFIX)
+    }
     rows = []
     specs = list(request.offering.form_fields.order_by("order")) if request.offering_id else []
     for spec in specs:
@@ -298,21 +446,9 @@ def answer_rows(request, *, include_empty=False):
         value = data.pop(spec.key, None)
         if attachment is None and value in (None, "", [], {}) and not include_empty:
             continue
-        text = ""
-        if value in (None, "", [], {}):
-            text = ""
-        elif spec.field_type == FormFieldType.BOOLEAN:
-            text = _("Yes") if value else _("No")
-        elif spec.field_type == FormFieldType.DATE and value:
-            text = date_format(date.fromisoformat(value), "SHORT_DATE_FORMAT")
-        elif spec.field_type == FormFieldType.ADDRESS and isinstance(value, dict):
-            locality = " ".join(p for p in (value.get("postal_code"), value.get("locality")) if p)
-            text = ", ".join(p for p in (value.get("street"), locality) if p)
-        elif isinstance(value, list):
-            text = ", ".join(value)
-        elif value is not None:
-            text = str(value)
-        rows.append({"label": spec.label, "text": text, "attachment": attachment})
+        rows.append(
+            {"label": spec.label, "text": answer_text(spec, value), "attachment": attachment}
+        )
     for key, value in data.items():
         rows.append({"label": key, "text": str(value), "attachment": None})
     for attachment in attachments.values():

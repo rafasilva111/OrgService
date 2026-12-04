@@ -4,8 +4,52 @@
 {% block title %}{% if offering %}{% translate 'Edit service offering' %}{% else %}{% translate 'New service offering' %}{% endif %} — {% translate 'OrgService Platform' %}{% endblock %}
 {% block header_title %}{% if offering %}{% translate 'Edit service offering' %}{% else %}{% translate 'New service offering' %}{% endif %}{% endblock %}
 
+{% block extra_head %}
+{% if editor_mode == "flow" %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css">
+<script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js"></script>
+<style>
+  .flow-canvas { background-color: #fafafa; background-image: radial-gradient(#d4d4d8 1px, transparent 1px); background-size: 20px 20px; }
+  .flow-canvas .drawflow .drawflow-node { width: 200px; min-height: 0; padding: 0; border: 1px solid #d4d4d8; border-radius: 0.75rem; background: #fff; color: #18181b; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+  .flow-canvas .drawflow .drawflow-node.selected, .flow-canvas .drawflow .drawflow-node.flow-active { background: #fff; border-color: #6366f1; box-shadow: 0 0 0 3px rgb(99 102 241 / 0.25); }
+  .flow-canvas .drawflow .drawflow-node.flow-outside { border-style: dashed; border-color: #f59e0b; background: #fffbeb; }
+  .flow-canvas .drawflow .drawflow-node.flow-invalid { border-color: #ef4444; box-shadow: 0 0 0 3px rgb(239 68 68 / 0.2); }
+  .flow-canvas .drawflow .drawflow-node.flow-start, .flow-canvas .drawflow .drawflow-node.flow-end { width: 120px; border-radius: 9999px; }
+  .flow-canvas .drawflow .drawflow-node.flow-start { background: #ecfdf5; border-color: #6ee7b7; }
+  .flow-canvas .drawflow .drawflow-node.flow-end { background: #f4f4f5; border-color: #a1a1aa; }
+  .flow-canvas .drawflow .drawflow-node .input, .flow-canvas .drawflow .drawflow-node .output { width: 14px; height: 14px; border: 2px solid #fff; box-shadow: 0 0 0 1px #a1a1aa; background: #a1a1aa; }
+  .flow-canvas .drawflow .drawflow-node .input { left: -8px; top: 0; background: #6366f1; box-shadow: 0 0 0 1px #6366f1; }
+  .flow-canvas .drawflow .drawflow-node .output { right: -8px; }
+  .flow-canvas .drawflow .drawflow-node .outputs { display: flex; flex-direction: column; gap: 14px; }
+  .flow-canvas .drawflow .drawflow-node .output_1 { background: #10b981; box-shadow: 0 0 0 1px #10b981; }
+  .flow-canvas .drawflow .drawflow-node .output_2 { background: #ef4444; box-shadow: 0 0 0 1px #ef4444; }
+  /* Port labels sit above (next) and below (on error) their dot, clear of the wires. */
+  .flow-canvas .drawflow .drawflow-node.flow-step .output::after { position: absolute; left: 4px; font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
+  .flow-canvas .drawflow .drawflow-node.flow-step .output_1::after { top: -15px; }
+  .flow-canvas .drawflow .drawflow-node.flow-step .output_2::after { top: 17px; }
+  .flow-canvas .drawflow .drawflow-node.flow-step .output_1::after { content: "{{ _('next')|escapejs }}"; color: #047857; }
+  .flow-canvas .drawflow .drawflow-node.flow-step .output_2::after { content: "{{ _('on error')|escapejs }}"; color: #b91c1c; }
+  .flow-canvas .drawflow .connection .main-path { stroke: #10b981; stroke-width: 2.5px; }
+  .flow-canvas .drawflow .connection.output_2 .main-path { stroke: #ef4444; stroke-dasharray: 6 4; }
+  .flow-canvas .drawflow .connection .main-path:hover, .flow-canvas .drawflow .connection .main-path.selected { stroke: #6366f1; stroke-width: 4px; }
+  .flow-canvas .drawflow-delete { width: 24px; height: 24px; line-height: 20px; background: #ef4444; font-size: 12px; }
+  .flow-node { padding: 10px 12px; }
+  .flow-node-kind { display: inline-block; border-radius: 9999px; padding: 1px 8px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; background: #f4f4f5; color: #52525b; }
+  .flow-node-kind.kind-FUNCTION { background: #f5f3ff; color: #6d28d9; }
+  .flow-node-kind.kind-NOTIFY { background: #eff6ff; color: #1d4ed8; }
+  .flow-node-kind.kind-APPROVAL { background: #fff7ed; color: #c2410c; }
+  .flow-node-kind.kind-EXTERNAL { background: #ecfeff; color: #0e7490; }
+  .flow-node-title { margin-top: 4px; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .flow-node-title.is-empty { color: #a1a1aa; font-style: italic; font-weight: 500; }
+  .flow-node-meta { margin-top: 2px; font-size: 11px; color: #71717a; overflow-wrap: anywhere; }
+  .flow-terminal { padding: 8px 12px; text-align: center; font-size: 13px; font-weight: 600; }
+</style>
+{% endif %}
+{% endblock %}
+
 {% block content %}
 {{ editor_definition|json_script:"editor-definition" }}
+{{ editor_layout|json_script:"editor-layout" }}
 {{ editor_options|json_script:"editor-options" }}
 {{ step_errors|json_script:"editor-step-errors" }}
 {{ editor_schedule|json_script:"editor-schedule" }}
@@ -17,7 +61,14 @@
     <h1 class="text-xl font-semibold text-zinc-900">
       {% if offering %}{{ offering.name }} <span class="ml-1 rounded-full bg-zinc-100 px-2.5 py-0.5 align-middle font-mono text-xs font-medium text-zinc-600">v{{ offering.version }} · {{ offering.get_status_display }}</span>{% else %}{% translate 'New service offering' %}{% endif %}
     </h1>
-    <p class="mt-1 text-sm text-zinc-500">{% translate 'Define the work plan: the steps, who does them, and where to go when a step fails. Drafts can be changed freely; publishing makes the offering available for new requests.' %}</p>
+    <div class="mt-1 flex flex-wrap items-start justify-between gap-3">
+      <p class="max-w-3xl text-sm text-zinc-500">{% translate 'Define the work plan: the steps, who does them, and where to go when a step fails. Drafts can be changed freely; publishing makes the offering available for new requests.' %}</p>
+      {# Same plan, other editor. Alpine asks first when there are unsaved changes. #}
+      <a href="{{ other_editor_url }}" x-data @click.prevent="$dispatch('switch-editor', { url: $el.href })"
+         class="inline-flex shrink-0 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">
+        {% if editor_mode == "flow" %}{% icon "list-form" class_name="size-4" %} {% translate 'Switch to form' %}{% else %}{% icon "flowchart" class_name="size-4" %} {% translate 'Switch to flowchart' %}{% endif %}
+      </a>
+    </div>
   </div>
 
   {% if plan_errors or form.non_field_errors %}
@@ -31,17 +82,28 @@
   <div class="flex flex-wrap items-start gap-6">
     <form method="post" id="offering-form" novalidate
           class="min-w-0 grow-[999] basis-[36rem] space-y-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm"
-          x-data="offeringBuilder()" @submit="sync()" @change="changed()">
+          x-data="offeringBuilder()" @submit="sync()" @change="changed()" @switch-editor.window="switchEditor($event.detail.url)">
       {% csrf_token %}
+      <input type="hidden" name="editor" id="id_editor" value="{{ editor_mode }}">
+      <input type="hidden" name="flow_layout" id="id_flow_layout" value="{{ editor_layout_json }}">
       <input type="hidden" name="definition" id="id_definition" value="{{ editor_definition_json }}">
       <input type="hidden" name="form_definition" id="id_form_definition" value="{{ editor_form_json }}">
+      {% if editor_mode == "flow" %}
+      {# The canvas is the main thing here: the offering's details fold away once it exists. #}
+      <details class="group rounded-lg border border-zinc-200" {% if not offering or form.errors %}open{% endif %}>
+        <summary class="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-zinc-800">
+          {% translate 'Offering details, how it starts and request form' %}
+          <span class="text-zinc-400 transition group-open:rotate-180">{% icon "chevron-down" class_name="size-4" %}</span>
+        </summary>
+        <div class="space-y-6 border-t border-zinc-100 p-4">
+      {% endif %}
       <div class="grid gap-4 sm:grid-cols-2">
-        {% apex_field form.service %}
-        {% apex_field form.offering_type %}
+        {% form_field form.service %}
+        {% form_field form.offering_type %}
       </div>
-      {% apex_field form.name %}
-      {% apex_field form.description %}
-      {% apex_field form.default_priority %}
+      {% form_field form.name %}
+      {% form_field form.description %}
+      {% form_field form.default_priority %}
 
       <fieldset class="space-y-3 rounded-lg border border-zinc-200 p-4">
         <legend class="px-1 text-sm font-semibold text-zinc-800">{% translate 'How it starts' %}</legend>
@@ -80,15 +142,15 @@
             {% for e in form.recurrence_weekdays.errors %}<p class="text-xs text-red-600">{{ e }}</p>{% endfor %}
           </div>
           <div class="grid gap-3 sm:grid-cols-2">
-            <div x-show="frequency === 'MONTHLY' || frequency === 'YEARLY'">{% apex_field form.recurrence_month_day %}</div>
-            <div x-show="frequency === 'YEARLY'">{% apex_field form.recurrence_month %}</div>
+            <div x-show="frequency === 'MONTHLY' || frequency === 'YEARLY'">{% form_field form.recurrence_month_day %}</div>
+            <div x-show="frequency === 'YEARLY'">{% form_field form.recurrence_month %}</div>
           </div>
           <div class="grid gap-3 sm:grid-cols-2">
-            {% apex_field form.recurrence_start %}
-            {% apex_field form.recurrence_end %}
+            {% form_field form.recurrence_start %}
+            {% form_field form.recurrence_end %}
           </div>
+          {% form_field form.recurrence_lead_days %}
           <p id="schedule-summary" class="text-sm font-medium text-indigo-700"></p>
-          <p class="text-xs text-zinc-500">{% translate 'The schedule is recorded with the offering; runs are not started automatically yet.' %}</p>
         </div>
       </fieldset>
 
@@ -111,6 +173,12 @@
               <label class="inline-flex items-center gap-1.5 text-sm text-zinc-700"><input type="checkbox" x-model="f.required"> {% translate 'Required' %}</label>
               <input type="text" x-model="f.help_text" placeholder="{% translate 'Help text (optional)' %}" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
             </div>
+            <label x-show="f.field_type === 'FILE'" class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Document type (lets steps check and read the file)' %}
+              <select x-model="f.document_type" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+                <option value="">{% translate 'Not specified' %}</option>
+                <template x-for="d in options.documentTypes" :key="d[0]"><option :value="String(d[0])" x-text="d[1]" :selected="String(d[0]) === f.document_type"></option></template>
+              </select>
+            </label>
             <label x-show="f.field_type === 'CHOICE' || f.field_type === 'MULTICHOICE'" class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Options (one per line)' %}
               <textarea x-model="f.options" rows="3" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"></textarea>
             </label>
@@ -125,6 +193,12 @@
         </button>
       </fieldset>
 
+      {% if editor_mode == "flow" %}
+        </div>
+      </details>
+
+      {% include "offerings/_builder_flow.html" %}
+      {% else %}
       <div class="space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Steps' %}</h2>
@@ -133,9 +207,9 @@
 
         <template x-for="(step, i) in steps" :key="step.key">
           <div class="space-y-3 rounded-lg border p-3"
-               :class="errors[i] ? 'border-red-300 bg-red-50/40' : 'border-zinc-200 bg-zinc-50/40'">
+               :class="errors[i] ? 'border-red-300 bg-red-50/40' : (step.error ? 'border-amber-300 bg-amber-50/40' : 'border-zinc-200 bg-zinc-50/40')">
             <div class="flex items-center gap-2">
-              <span class="grid size-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600" x-text="(i + 2) * 10"></span>
+              <span class="grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold" :class="step.error ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-zinc-600'" x-text="number(i)"></span>
               <input type="text" x-model="step.name" placeholder="{% translate 'Step name' %}"
                      class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-indigo-500">
               <button type="button" @click="move(i, -1)" :disabled="i === 0" class="grid size-8 place-items-center rounded-lg border border-zinc-300 text-zinc-500 hover:bg-zinc-100 disabled:opacity-40" aria-label="{% translate 'Move up' %}">↑</button>
@@ -143,55 +217,11 @@
               <button type="button" @click="remove(i)" class="grid size-8 place-items-center rounded-lg border border-red-200 text-red-500 hover:bg-red-50" aria-label="{% translate 'Remove step' %}">✕</button>
             </div>
 
-            <fieldset class="space-y-2 rounded-lg border border-zinc-200 bg-white p-3">
-              <legend class="px-1 text-xs font-medium text-zinc-600">{% translate 'Responsible service offering' %}</legend>
-              <div class="grid gap-2 sm:grid-cols-3">
-                <select x-model="loc(step).district" @change="pickLevel(step, 'district')" aria-label="{% translate 'District' %}"
-                        class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
-                  <option value="">{% translate 'District' %}…</option>
-                  <template x-for="o in districts()" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === loc(step).district"></option></template>
-                </select>
-                <select x-model="loc(step).municipality" @change="pickLevel(step, 'municipality')" :disabled="!loc(step).district" aria-label="{% translate 'Municipality' %}"
-                        class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm disabled:bg-zinc-100 disabled:text-zinc-400">
-                  <option value="">{% translate 'All municipalities' %}</option>
-                  <template x-for="o in municipalities(step)" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === loc(step).municipality"></option></template>
-                </select>
-                <select x-model="loc(step).parish" @change="pickLevel(step, 'parish')" :disabled="!loc(step).municipality" aria-label="{% translate 'Parish' %}"
-                        class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm disabled:bg-zinc-100 disabled:text-zinc-400">
-                  <option value="">{% translate 'All parishes' %}</option>
-                  <template x-for="o in parishes(step)" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === loc(step).parish"></option></template>
-                </select>
-              </div>
-              <select x-model="step.service_offering" aria-label="{% translate 'Responsible service offering' %}"
-                      class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
-                <option value="">{% translate 'This offering' %}</option>
-                <template x-for="o in offeringsFor(step)" :key="o[0]"><option :value="String(o[0])" x-text="o[1]" :selected="String(o[0]) === step.service_offering"></option></template>
-              </select>
-              <p x-show="!loc(step).district" class="text-xs text-zinc-500">{% translate 'Choose a district to list the offerings of other services.' %}</p>
-              <div class="grid gap-2 sm:grid-cols-2">
-                <label class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'SLA' %}
-                  <input x-show="!external(step)" type="text" x-model="step.sla" placeholder="{% translate 'e.g. 1d 4h 30m' %}" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
-                  <span x-show="external(step)" x-text="offeringRow(step)?.[4] || '—'" title="{% translate 'Total SLA of the responsible service offering' %}"
-                        class="rounded-lg border border-zinc-200 bg-zinc-100 px-2 py-1.5 text-sm text-zinc-600"></span>
-                </label>
-                <label class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Responsible role' %}
-                  <select x-model="step.role" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
-                    <option value="">{% translate 'No role' %}</option>
-                    <template x-if="step.role && !rolesFor(step).some((r) => String(r[0]) === step.role)">
-                      <option :value="step.role" x-text="unavailableRole(step.role)"></option>
-                    </template>
-                    <template x-for="r in rolesFor(step)" :key="r[0]"><option :value="String(r[0])" x-text="r[1]" :selected="String(r[0]) === step.role"></option></template>
-                  </select>
-                </label>
-              </div>
-              <p x-show="external(step) && offeringRow(step)?.[6]" x-text="offeringRow(step)?.[6]"
-                 class="rounded-md bg-zinc-50 px-2 py-1.5 text-xs text-zinc-600"></p>
-            </fieldset>
+            {% include "offerings/_builder_step_fields.html" %}
 
-
-
-            <label x-show="!external(step)" class="grid gap-1 text-xs font-medium text-zinc-600">{% translate 'Message to the requester (optional — makes this step a notification)' %}
-              <textarea x-model="step.message" rows="2" class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm"></textarea>
+            <label class="flex items-center gap-2 text-xs font-medium text-amber-800">
+              <input type="checkbox" x-model="step.error" class="rounded border-zinc-300">
+              {% translate 'Error step (outside the main flow; reached through “On error”)' %}
             </label>
 
             <div class="grid gap-3 sm:grid-cols-2">
@@ -222,6 +252,7 @@
           + {% translate 'Add step' %}
         </button>
       </div>
+      {% endif %}
 
       <div class="flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-4">
         <button type="submit" name="action" value="save" class="rounded-lg border border-indigo-300 bg-white px-5 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50">{% translate 'Save draft' %}</button>
@@ -230,11 +261,13 @@
       </div>
     </form>
 
+    {% if editor_mode != "flow" %}
     <aside id="offering-preview" class="min-w-0 grow basis-[40rem] lg:sticky lg:top-6"
            hx-post="{% url 'offerings:preview' %}" hx-trigger="load, refresh-preview delay:300ms"
            hx-include="#offering-form" hx-target="this" hx-swap="innerHTML">
       <div class="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/60 px-4 py-8 text-center text-sm text-zinc-500">{% translate 'Preview' %}…</div>
     </aside>
+    {% endif %}
   </div>
 </div>
 
@@ -253,9 +286,43 @@
       inputs: Array.isArray(s.inputs) ? s.inputs.join(", ") : str(s.inputs),
       service_offering: str(s.service_offering),
       message: str(s.message),
+      function: str(s.function),
+      config: (s.config && typeof s.config === "object") ? { ...s.config } : {},
+      error: Boolean(s.error),
       next: str(s.next),
       on_error: str(s.on_error),
+      // Flowchart position; kept by the form editor too so switching never loses it.
+      position: (s.position && typeof s.position === "object") ? { ...s.position } : {},
     });
+    // ---- flowchart (editor=flow) state kept out of Alpine's reactive proxies.
+    const EDITOR_MODE = document.getElementById("id_editor").value;
+    let flow = null; // the Drawflow instance
+    let building = false; // true while drawing: Drawflow events are ignored
+    const nodeIds = {}; // step key | "start" | "end" -> Drawflow node id
+    const nodeKeys = {}; // Drawflow node id -> step key | "start" | "end"
+    const esc = (v) => str(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const T = {
+      unnamed: "{{ _('Unnamed step')|escapejs }}",
+      start: "{{ _('Start')|escapejs }}",
+      end: "{{ _('End')|escapejs }}",
+      task: "{{ _('Task')|escapejs }}",
+      approval: "{{ _('Approval')|escapejs }}",
+      notify: "{{ _('Notification')|escapejs }}",
+      external: "{{ _('Handed over')|escapejs }}",
+      sla: "{{ _('SLA')|escapejs }}",
+      removeTitle: "{{ _('Remove step?')|escapejs }}",
+      removeMessage: "{{ _('“{name}” and its connections are removed from the plan.')|escapejs }}",
+      removeOk: "{{ _('Remove step')|escapejs }}",
+      arrangeMessage: "{{ _('Every step is placed again automatically, by its position in the flow.')|escapejs }}",
+      arrangeTitle: "{{ _('Arrange the flowchart?')|escapejs }}",
+      arrangeOk: "{{ _('Arrange')|escapejs }}",
+      switchTitle: "{{ _('You have unsaved changes')|escapejs }}",
+      switchMessage: "{{ _('Both editors show the same plan, but unsaved changes are only kept if you save first.')|escapejs }}",
+      switchSave: "{{ _('Save draft and switch')|escapejs }}",
+      switchSaveHelp: "{{ _('Saves the draft (without publishing) and opens it in the other editor.')|escapejs }}",
+      switchDiscard: "{{ _('Switch without saving')|escapejs }}",
+      switchDiscardHelp: "{{ _('Your changes since the last save are lost.')|escapejs }}",
+    };
     return {
       steps: read("editor-definition").map(normalize),
       // "How it starts" state (bound to the checkboxes / frequency select).
@@ -275,7 +342,17 @@
       errors: read("editor-step-errors"),
       // Location cascade state per step (not posted): {district, municipality, parish}.
       locs: {},
+      layout: read("editor-layout"), // flowchart positions of Início/Fim
+      keyErrors: {}, // step key -> server messages (filled in init)
+      dirty: false, // unsaved changes (asked about before switching editors)
+      ready: false,
       init() {
+        // Server errors are per posted index; the flowchart reorders steps, so key them.
+        this.keyErrors = {};
+        Object.entries(this.errors).forEach(([i, e]) => {
+          if (this.steps[i]) this.keyErrors[this.steps[i].key] = e;
+        });
+        setTimeout(() => { this.ready = true; });
         this.steps.forEach((s) => this.initLoc(s));
         // ``service`` is bound to the Service select (x-model): everything that
         // depends on it (external steps, cascade pre-fill) re-evaluates on change.
@@ -372,6 +449,41 @@
         this.steps.splice(j, 0, step);
         this.errors = {};
       },
+      fn(step) {
+        return step.function ? this.options.functions.find((f) => f[0] === step.function) : null;
+      },
+      // A step's own questions («Preencher formulário»): edited like the request form.
+      stepQuestions(step, name) {
+        if (!Array.isArray(step.config[name])) step.config[name] = [];
+        step.config[name].forEach((q) => {
+          if (!q.uid) q.uid = newKey();
+          if (Array.isArray(q.options)) q.options = q.options.join("\n");
+          if ("document_type_id" in q) {  // as saved: converted once for the select
+            q.document_type = str(q.document_type_id);
+            delete q.document_type_id;
+          }
+        });
+        return step.config[name];
+      },
+      addStepQuestion(step, name) {
+        this.stepQuestions(step, name).push({
+          uid: newKey(), key: "", label: "", field_type: "TEXT", required: false,
+          help_text: "", options: "", document_type: "",
+        });
+      },
+      moveStepQuestion(step, name, i, delta) {
+        const list = this.stepQuestions(step, name);
+        const j = i + delta;
+        if (j < 0 || j >= list.length) return;
+        const [q] = list.splice(i, 1);
+        list.splice(j, 0, q);
+      },
+      number(i) {
+        // Main steps are numbered 20, 30…; error steps E1, E2…
+        const step = this.steps[i];
+        const position = this.steps.slice(0, i).filter((s) => s.error === step.error).length;
+        return step.error ? `E${position + 1}` : (position + 2) * 10;
+      },
       offeringRow(step) {
         return this.options.offerings.find((o) => String(o[0]) === step.service_offering);
       },
@@ -394,6 +506,7 @@
           .map((s) => ({ key: s.key, label: s.name || "{% translate 'Unnamed step' %}" }));
       },
       sync() {
+        document.getElementById("id_flow_layout").value = JSON.stringify(this.layout);
         document.getElementById("id_definition").value = JSON.stringify(this.steps);
         document.getElementById("id_form_definition").value = JSON.stringify(this.fields);
       },
@@ -406,10 +519,11 @@
         required: Boolean(f.required),
         help_text: str(f.help_text),
         options: str(f.options),
+        document_type: str(f.document_type),
       })),
       formErrors: read("editor-form-errors"),
       addField() {
-        this.fields.push({ uid: newKey(), key: "", label: "", field_type: "TEXT", required: false, help_text: "", options: "" });
+        this.fields.push({ uid: newKey(), key: "", label: "", field_type: "TEXT", required: false, help_text: "", options: "", document_type: "" });
       },
       moveField(i, delta) {
         const j = i + delta;
@@ -420,7 +534,294 @@
       },
       changed() {
         this.sync();
-        if (window.htmx) htmx.trigger("#offering-preview", "refresh-preview");
+        if (this.ready) this.dirty = true;
+        if (EDITOR_MODE === "flow") this.refreshNodes();
+        else if (window.htmx) htmx.trigger("#offering-preview", "refresh-preview");
+      },
+      switchEditor(url) {
+        const other = EDITOR_MODE === "flow" ? "form" : "flow";
+        if (!this.dirty) { window.location.assign(url); return; }
+        AppDialog.choose({
+          title: T.switchTitle,
+          message: T.switchMessage,
+          choices: [
+            { value: "save", label: T.switchSave, description: T.switchSaveHelp },
+            { value: "discard", label: T.switchDiscard, description: T.switchDiscardHelp },
+          ],
+        }).then((choice) => {
+          if (!choice) return;
+          if (choice.value === "discard") { window.location.assign(url); return; }
+          const form = document.getElementById("offering-form");
+          document.getElementById("id_editor").value = other; // the server redirects to that editor
+          this.sync();
+          form.requestSubmit(form.querySelector('button[name="action"][value="save"]'));
+        });
+      },
+
+      // ------------------------------------------------------------ flowchart
+      // The canvas is the source of the plan's edges: after any change the steps'
+      // ``next``/``on_error`` are read back from it (readEdges), the main flow is
+      // what Start reaches through «next», and everything else is an error step.
+      selectedKey: "",
+      startTarget: "",
+      flowUnavailable: false,
+      zoomPercent: 100,
+      stepByKey(key) {
+        return this.steps.find((s) => s.key === key);
+      },
+      selectedSteps() {
+        return this.steps.filter((s) => s.key === this.selectedKey);
+      },
+      stepLabel(key) {
+        if (key === "end") return T.end;
+        const step = this.stepByKey(key);
+        return step ? (step.name || T.unnamed) : "—";
+      },
+      flowErrors(step) {
+        return this.keyErrors[step.key] || null;
+      },
+      defaultNext(i) {
+        // Mirrors builder.default_next: the following main step, else the end.
+        if (this.steps[i].error) return "end";
+        const following = this.steps.slice(i + 1).find((s) => !s.error);
+        return following ? following.key : "end";
+      },
+      kindOf(step) {
+        if (step.function) {
+          const f = this.fn(step);
+          return ["FUNCTION", f ? f[1] : step.function];
+        }
+        if (this.external(step)) return ["EXTERNAL", T.external];
+        if (step.message.trim()) return ["NOTIFY", T.notify];
+        if (step.on_error) return ["APPROVAL", T.approval];
+        return ["TASK", T.task];
+      },
+      nodeHtml(step) {
+        const [kind, label] = this.kindOf(step);
+        const meta = [];
+        const row = this.offeringRow(step);
+        if (row) meta.push(row[1]);
+        const role = this.rolesFor(step).find((r) => String(r[0]) === step.role);
+        if (role) meta.push(role[1]);
+        if (!row && step.sla) meta.push(`${T.sla} ${step.sla}`);
+        return `<div class="flow-node"><span class="flow-node-kind kind-${kind}">${esc(label)}</span>`
+          + `<div class="flow-node-title${step.name ? "" : " is-empty"}">${esc(step.name || T.unnamed)}</div>`
+          + (meta.length ? `<div class="flow-node-meta">${esc(meta.join(" · "))}</div>` : "")
+          + "</div>";
+      },
+      initFlow(el) {
+        if (!window.Drawflow) { this.flowUnavailable = true; return; }
+        flow = new Drawflow(el);
+        flow.reroute = false;
+        flow.curvature = 0.45;
+        flow.zoom_min = 0.3;
+        flow.zoom_max = 1.6;
+        flow.start();
+        // Drawflow deletes the selected node on Delete and from its context menu:
+        // never Início/Fim, never while typing in the side panel, and ask first.
+        const removeNode = flow.removeNodeId.bind(flow);
+        flow.removeNodeId = (domId) => {
+          const key = nodeKeys[domId.slice(5)];
+          if (!key || key === "start" || key === "end") return;
+          const active = document.activeElement;
+          if (active && active.matches("input, textarea, select, [contenteditable]") && !el.contains(active)) return;
+          const step = this.stepByKey(key);
+          AppDialog.danger(T.removeMessage.replace("{name}", step ? (step.name || T.unnamed) : ""), {
+            title: T.removeTitle, okLabel: T.removeOk,
+          }).then((ok) => { if (ok) removeNode(domId); });
+        };
+        flow.on("nodeRemoved", (id) => {
+          const key = nodeKeys[id];
+          delete nodeKeys[id];
+          delete nodeIds[key];
+          const i = this.steps.findIndex((s) => s.key === key);
+          if (i >= 0) this.steps.splice(i, 1);
+          if (this.selectedKey === key) this.selectedKey = "";
+          this.readEdges();
+        });
+        flow.on("connectionCreated", (c) => this.onConnect(c));
+        flow.on("connectionRemoved", () => this.readEdges());
+        flow.on("nodeMoved", (id) => this.readPosition(id));
+        flow.on("zoom", (zoom) => { this.zoomPercent = Math.round(zoom * 100); });
+        flow.on("nodeSelected", (id) => { this.selectedKey = nodeKeys[id] || ""; this.refreshNodes(); });
+        flow.on("nodeUnselected", () => { this.selectedKey = ""; this.refreshNodes(); });
+        // Plans from the form editor use "" for «the following step»: make it explicit.
+        this.steps.forEach((s, i) => { if (!s.next) s.next = this.defaultNext(i); });
+        const first = this.steps.find((s) => !s.error);
+        this.startTarget = first ? first.key : "";
+        this.drawFlow();
+      },
+      autoLayout() {
+        // Columns by distance from Início (next and on-error edges), main flow on top.
+        const depth = { start: 0 };
+        const queue = ["start"];
+        const out = (key) => key === "start"
+          ? [this.startTarget].filter(Boolean)
+          : (this.stepByKey(key) ? [this.stepByKey(key).next, this.stepByKey(key).on_error].filter((k) => k && k !== "end") : []);
+        while (queue.length) {
+          const key = queue.shift();
+          out(key).forEach((k) => { if (!(k in depth)) { depth[k] = depth[key] + 1; queue.push(k); } });
+        }
+        let max = Math.max(0, ...Object.values(depth));
+        this.steps.forEach((s) => { if (!(s.key in depth)) depth[s.key] = ++max; });
+        const rows = {};
+        const place = (d) => { rows[d] = (rows[d] || 0) + 1; return { x: 20 + d * 250, y: 70 + (rows[d] - 1) * 130 }; };
+        const positions = {};
+        [...this.steps.filter((s) => !s.error), ...this.steps.filter((s) => s.error)]
+          .forEach((s) => { positions[s.key] = place(depth[s.key]); });
+        positions.start = { x: 60, y: 85 };
+        positions.end = { x: 20 + (max + 1) * 250, y: 85 };
+        return positions;
+      },
+      drawFlow() {
+        building = true;
+        flow.clear();
+        Object.keys(nodeIds).forEach((k) => delete nodeIds[k]);
+        Object.keys(nodeKeys).forEach((k) => delete nodeKeys[k]);
+        const auto = this.autoLayout();
+        const at = (key, saved) => (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) ? saved : auto[key]);
+        const add = (key, inputs, outputs, pos, cls, html) => {
+          const id = flow.addNode(key, inputs, outputs, pos.x, pos.y, cls, {}, html);
+          nodeIds[key] = id;
+          nodeKeys[id] = key;
+        };
+        add("start", 0, 1, at("start", this.layout.start), "flow-start", `<div class="flow-terminal">${esc(T.start)}</div>`);
+        add("end", 1, 0, at("end", this.layout.end), "flow-end", `<div class="flow-terminal">${esc(T.end)}</div>`);
+        this.steps.forEach((s) => add(s.key, 1, 2, at(s.key, s.position), "flow-step", this.nodeHtml(s)));
+        const link = (from, out, to) => {
+          if (to && nodeIds[from] !== undefined && nodeIds[to] !== undefined && from !== to) {
+            flow.addConnection(nodeIds[from], nodeIds[to], out, "input_1");
+          }
+        };
+        link("start", "output_1", this.startTarget);
+        this.steps.forEach((s) => {
+          link(s.key, "output_1", s.next);
+          link(s.key, "output_2", s.on_error);
+        });
+        building = false;
+        this.readEdges();
+        this.fitFlow();
+      },
+      fitFlow() {
+        // Zoom out (never in) so the whole plan fits the visible canvas.
+        const box = flow.precanvas.parentElement.getBoundingClientRect();
+        const nodes = Object.values(flow.drawflow.drawflow.Home.data);
+        if (!nodes.length || !box.width) return;
+        const right = Math.max(...nodes.map((n) => n.pos_x + 220));
+        const bottom = Math.max(...nodes.map((n) => n.pos_y + 110));
+        const zoom = Math.min(1, box.width / (right + 40), box.height / (bottom + 40));
+        if (zoom >= 1) return;
+        // Below 60% the steps become unreadable: the rest is reached by panning.
+        flow.zoom = Math.max(0.6, Math.round(zoom * 20) / 20);
+        flow.zoom_refresh();
+        // Drawflow scales around the canvas centre: shift so the top-left stays in view.
+        flow.canvas_x = 20 - (box.width / 2) * (1 - flow.zoom);
+        flow.canvas_y = 20 - (box.height / 2) * (1 - flow.zoom);
+        flow.precanvas.style.transform = `translate(${flow.canvas_x}px, ${flow.canvas_y}px) scale(${flow.zoom})`;
+        this.zoomPercent = Math.round(flow.zoom * 100);
+      },
+      onConnect(c) {
+        if (building) return;
+        if (String(c.output_id) === String(c.input_id)) {
+          flow.removeSingleConnection(c.output_id, c.input_id, c.output_class, c.input_class);
+          return;
+        }
+        // One connection per output: the new one replaces the old.
+        const node = flow.getNodeFromId(c.output_id);
+        building = true;
+        node.outputs[c.output_class].connections
+          .filter((x) => String(x.node) !== String(c.input_id))
+          .forEach((x) => flow.removeSingleConnection(c.output_id, x.node, c.output_class, x.output));
+        building = false;
+        this.readEdges();
+      },
+      readEdges() {
+        if (building || !flow) return;
+        const target = (key, out) => {
+          const node = nodeIds[key] !== undefined ? flow.getNodeFromId(nodeIds[key]) : null;
+          const c = node && node.outputs[out] ? node.outputs[out].connections[0] : null;
+          return c ? nodeKeys[c.node] || "" : "";
+        };
+        this.startTarget = target("start", "output_1");
+        this.steps.forEach((s) => {
+          s.next = target(s.key, "output_1") || "end"; // not connected: the plan ends there
+          s.on_error = target(s.key, "output_2");
+        });
+        // Main flow = Start's «next» chain, in order; the rest are error steps.
+        const seen = new Set();
+        const main = [];
+        for (let key = this.startTarget; key && key !== "end" && !seen.has(key);) {
+          const step = this.stepByKey(key);
+          if (!step) break;
+          seen.add(key);
+          main.push(step);
+          key = step.next;
+        }
+        const rest = this.steps.filter((s) => !seen.has(s.key));
+        main.forEach((s) => { s.error = false; });
+        rest.forEach((s) => { s.error = true; });
+        const order = [...main, ...rest];
+        if (order.some((s, j) => s !== this.steps[j])) this.steps.splice(0, this.steps.length, ...order);
+        this.refreshNodes();
+        this.sync();
+      },
+      readPosition(id) {
+        const node = flow.getNodeFromId(id);
+        const key = nodeKeys[id];
+        const pos = { x: Math.round(node.pos_x), y: Math.round(node.pos_y) };
+        if (key === "start" || key === "end") this.layout[key] = pos;
+        else if (this.stepByKey(key)) this.stepByKey(key).position = pos;
+        this.sync();
+      },
+      refreshNodes() {
+        if (!flow) return;
+        Object.entries(nodeIds).forEach(([key, id]) => {
+          const el = document.getElementById(`node-${id}`);
+          if (!el) return;
+          el.classList.toggle("flow-active", key === this.selectedKey);
+          const step = this.stepByKey(key);
+          if (!step) return;
+          el.classList.toggle("flow-outside", step.error);
+          el.classList.toggle("flow-invalid", Boolean(this.keyErrors[key]));
+          const content = el.querySelector(".drawflow_content_node");
+          const html = this.nodeHtml(step);
+          if (content && content.innerHTML !== html) content.innerHTML = html;
+        });
+      },
+      addFlowStep() {
+        if (!flow) return;
+        const step = normalize({ step_type: "TASK", next: "end" });
+        // Drop it in the middle of what is visible.
+        const box = flow.precanvas.parentElement.getBoundingClientRect();
+        step.position = {
+          x: Math.round((box.width / 2 - flow.canvas_x) / flow.zoom - 110),
+          y: Math.round((box.height / 2 - flow.canvas_y) / flow.zoom - 40),
+        };
+        this.initLoc(step);
+        this.steps.push(step);
+        const id = flow.addNode(step.key, 1, 2, step.position.x, step.position.y, "flow-step", {}, this.nodeHtml(step));
+        nodeIds[step.key] = id;
+        nodeKeys[id] = step.key;
+        this.selectedKey = step.key;
+        this.readEdges();
+      },
+      removeFlowStep(step) {
+        if (flow && nodeIds[step.key] !== undefined) flow.removeNodeId(`node-${nodeIds[step.key]}`);
+      },
+      flowZoom(direction) {
+        if (!flow) return;
+        if (direction > 0) flow.zoom_in();
+        else if (direction < 0) flow.zoom_out();
+        else flow.zoom_reset();
+      },
+      arrangeFlow() {
+        AppDialog.warning(T.arrangeMessage, { title: T.arrangeTitle, okLabel: T.arrangeOk }).then((ok) => {
+          if (!ok) return;
+          this.steps.forEach((s) => { s.position = {}; });
+          this.layout = {};
+          this.drawFlow();
+          this.changed();
+        });
       },
     };
   }

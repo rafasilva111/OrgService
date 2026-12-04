@@ -1,0 +1,94 @@
+{% load i18n %}{% comment %}
+District → Municipality → Parish cascade that narrows a form's Service list (not posted:
+the location is the service's organization). Put it inside an element with
+x-data="requestLocation()" that also holds the select[name=service]; pass
+location_options ({"organizations", "serviceChains"}, from offerings.forms.location_options).
+Used by the request form and the team form.
+{% endcomment %}
+{{ location_options|json_script:"request-location-options" }}
+<div class="grid gap-4 sm:grid-cols-3">
+  <label class="block text-sm font-medium text-zinc-700">{% translate 'District' %}
+    <select x-model="district" @change="pick('district')" class="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm">
+      <option value="">{% translate 'All' %}</option>
+      <template x-for="o in orgsOfType('DISTRICT')" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === district"></option></template>
+    </select>
+  </label>
+  <label class="block text-sm font-medium text-zinc-700">{% translate 'Municipality' context 'location' %}
+    <select x-model="municipality" @change="pick('municipality')" :disabled="!district" class="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm disabled:bg-zinc-50 disabled:text-zinc-400">
+      <option value="">{% translate 'All' %}</option>
+      <template x-for="o in orgsOfType('MUNICIPALITY', district)" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === municipality"></option></template>
+    </select>
+  </label>
+  <label class="block text-sm font-medium text-zinc-700">{% translate 'Parish' %}
+    <select x-model="parish" @change="pick('parish')" :disabled="!municipality" class="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm disabled:bg-zinc-50 disabled:text-zinc-400">
+      <option value="">{% translate 'All' %}</option>
+      <template x-for="o in orgsOfType('PARISH', municipality)" :key="o.id"><option :value="String(o.id)" x-text="o.name" :selected="String(o.id) === parish"></option></template>
+    </select>
+  </label>
+</div>
+<script>
+  // Defined once per page (the partial may be included by several forms).
+  window.requestLocation = window.requestLocation || function requestLocation() {
+    const options = JSON.parse(document.getElementById("request-location-options").textContent);
+    return {
+      district: "",
+      municipality: "",
+      parish: "",
+      noServices: false,
+      init() {
+        // Pre-fill from the selected service (header pick, ?service= or a re-display).
+        const chain = options.serviceChains[this.serviceSelect().value] || [];
+        chain.forEach((id) => {
+          const o = this.org(id);
+          if (o && o.type === "DISTRICT") this.district = String(id);
+          if (o && o.type === "MUNICIPALITY") this.municipality = String(id);
+          if (o && o.type === "PARISH") this.parish = String(id);
+        });
+        this.autoPick();
+        this.$nextTick(() => this.filterServices());
+      },
+      serviceSelect() {
+        return this.$root.querySelector("select[name='service']");
+      },
+      org(id) {
+        return options.organizations.find((o) => String(o.id) === String(id));
+      },
+      orgsOfType(type, parentId) {
+        if (type !== "DISTRICT" && !parentId) return [];
+        return options.organizations.filter(
+          (o) => o.type === type && (!parentId || o.ancestors.includes(Number(parentId))),
+        );
+      },
+      autoPick() {
+        // A level with a single option is chosen automatically (e.g. one district).
+        if (!this.district) {
+          const districts = this.orgsOfType("DISTRICT");
+          if (districts.length === 1) this.district = String(districts[0].id);
+        }
+        if (this.district && !this.municipality) {
+          const municipalities = this.orgsOfType("MUNICIPALITY", this.district);
+          if (municipalities.length === 1) this.municipality = String(municipalities[0].id);
+        }
+      },
+      pick(level) {
+        if (level === "district") { this.municipality = ""; this.parish = ""; this.autoPick(); }
+        if (level === "municipality") this.parish = "";
+        this.filterServices();
+      },
+      filterServices() {
+        const selected = this.parish || this.municipality || this.district;
+        const select = this.serviceSelect();
+        for (const option of select.options) {
+          if (!option.value) continue;
+          const chain = options.serviceChains[option.value] || [];
+          option.hidden = option.disabled = !!selected && !chain.includes(Number(selected));
+        }
+        this.noServices = [...select.options].every((o) => !o.value || o.hidden);
+        if (select.selectedOptions[0] && select.selectedOptions[0].hidden) {
+          select.value = "";
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      },
+    };
+  };
+</script>

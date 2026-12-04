@@ -29,13 +29,14 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     # Secrets live in Settings → Environments → <branch> (`main` and `dev`):
-    #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH, DEPLOY_PORT (optional)
+    #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PORT (optional)
+    # The checkout path on the server is not secret; it is fixed below.
     environment: ${{ github.ref_name }}
     steps:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.0
         env:
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PATH: /app
           DEPLOY_SHA: ${{ github.sha }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
         with:
@@ -50,12 +51,12 @@ jobs:
             cd "$DEPLOY_PATH"
             git fetch --prune origin "$DEPLOY_BRANCH"
             git checkout -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
-            docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
-            # Wait for gunicorn to answer (migrations run in the entrypoint first).
+            docker compose -f docker-compose.yml up -d --build --remove-orphans
+            # Wait for daphne to answer (migrations run in the entrypoint first).
             # Any status < 500 counts as healthy (redirects to login/HTTPS are fine);
             # the Host header is the first DJANGO_ALLOWED_HOSTS entry.
             for i in $(seq 1 30); do
-              if docker compose -f docker-compose.prod.yml exec -T web python -c "
+              if docker compose -f docker-compose.yml exec -T web python -c "
             import os, http.client
             host = os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0].strip().lstrip('.')
             c = http.client.HTTPConnection('127.0.0.1', 8000, timeout=5)
@@ -69,5 +70,5 @@ jobs:
               sleep 5
             done
             echo "web did not become healthy" >&2
-            docker compose -f docker-compose.prod.yml logs --tail=100 web
+            docker compose -f docker-compose.yml logs --tail=100 web
             exit 1

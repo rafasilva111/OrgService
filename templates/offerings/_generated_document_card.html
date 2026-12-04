@@ -1,0 +1,38 @@
+{% load i18n ui %}{# The Word file a step wrote, as a file card: preview (dialog) and download. Expects result. #}
+  <div class="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50/60 p-2.5">
+    <span aria-hidden="true" class="relative flex h-10 w-8 shrink-0 items-end justify-center rounded-sm border border-blue-200 bg-white pb-1 shadow-sm">
+      <span class="absolute right-0 top-0 h-2.5 w-2.5 rounded-bl-sm border-b border-l border-blue-200 bg-blue-50"></span>
+      <span class="rounded-[2px] bg-blue-600 px-1 text-[8px] font-bold leading-3 text-white">DOCX</span>
+    </span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate font-medium text-zinc-800" title="{{ result.document_name }}">{{ result.document_name }}</span>
+      <span class="block text-[11px] text-zinc-500">{% translate 'Word document' %}{% if result.missing %} · <span class="text-amber-700">{% translate 'Values not found are highlighted «…» in the document.' %}</span>{% endif %}</span>
+    </span>
+    <span class="flex shrink-0 items-center gap-3">
+      {# Preview: the document as a page in a dialog (loaded only when opened). #}
+      <button type="button" data-preview-open="preview-{{ result.generated_document }}"
+              onclick="var d=document.getElementById(this.dataset.previewOpen); var f=d.querySelector('iframe'); if(!f.src){f.src=f.dataset.src;} d.showModal();"
+              class="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-semibold text-zinc-700 shadow-sm hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd"/></svg>
+        {% translate 'Preview' context 'button' %}
+      </button>
+      <dialog id="preview-{{ result.generated_document }}" aria-label="{{ result.document_name }}"
+              onclick="if (event.target === this) this.close();"
+              class="h-[90vh] w-[min(56rem,95vw)] max-w-none rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/40">
+        <div class="flex h-full flex-col">
+          <div class="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-2">
+            <p class="min-w-0 truncate text-sm font-semibold text-zinc-800">{{ result.document_name }}</p>
+            <div class="flex shrink-0 items-center gap-2">
+              <a href="{% url 'requests:generated' result.generated_document %}" download class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">{% translate 'Download' %}</a>
+              <button type="button" onclick="this.closest('dialog').close()" class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50" aria-label="{% translate 'Close' %}">✕</button>
+            </div>
+          </div>
+          <iframe data-src="{% url 'requests:generated_preview' result.generated_document %}" title="{{ result.document_name }}" class="w-full flex-1 bg-zinc-100"></iframe>
+        </div>
+      </dialog>
+      <a href="{% url 'requests:generated' result.generated_document %}" download class="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z"/><path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z"/></svg>
+        {% translate 'Download' %}
+      </a>
+    </span>
+  </div>

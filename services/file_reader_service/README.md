@@ -1,0 +1,118 @@
+# file-reader-service
+
+Read many file formats through one call, and get the same kind of result back:
+
+```python
+from file_reader_service import FileReader
+
+result = FileReader.read("document.pdf")
+result.content      # all the text
+result.pages        # [Page(number, text, metadata)] — PDF pages, PPTX slides
+result.tables       # [Table(rows, header, name, page)] — CSV, XLSX, DOCX, PDF, HTML
+result.images       # [ImageInfo(width, height, mode, format, …)]
+result.attachments  # email attachments / archive members
+result.ocr          # [OcrText(text, confidence, language, page)] when ocr=True
+result.data         # parsed value for JSON / YAML (XML: the lxml root element)
+result.metadata     # format-specific: author, page_count, encoding, sheets…
+result.warnings     # things worth knowing (truncation, extension/content mismatch…)
+```
+
+No Django dependency. Inside NotService it is a uv workspace member
+(`services/file_reader_service/`), installed with the project; standalone:
+`pip install -e "services/file_reader_service[all]"`.
+
+## Formats
+
+| Category | Formats | Library / program |
+|---|---|---|
+| Text | TXT, MD, LOG | standard library |
+| Structured | JSON, XML, YAML, CSV/TSV | json, lxml, PyYAML, csv |
+| PDF | PDF (text, tables, embedded images; OCR for scans) | PyMuPDF |
+| Word | DOCX · DOC | python-docx · LibreOffice (`soffice`) converts DOC |
+| Spreadsheets | XLSX · XLS | openpyxl (streaming) · xlrd |
+| Presentations | PPTX (slides, notes, tables) | python-pptx |
+| Images | PNG, JPEG, GIF, TIFF, BMP, WEBP | Pillow |
+| OCR | images, scanned PDF pages | RapidOCR (`rapidocr_onnxruntime`, models included, CPU) |
+| Web | HTML, HTM | BeautifulSoup |
+| Email | EML · MSG | email · extract-msg |
+| Archives | ZIP · 7Z · RAR | zipfile · py7zr · rarfile (+ `unrar`/`unar` to extract) |
+
+Reading an image and running OCR are separate: `FileReader.read("cc.jpg")`
+returns the image's metadata; `FileReader.read("cc.jpg", ocr=True)` also runs
+RapidOCR. It needs no system program, but it tends to drop accented letters and
+spaces ("CARTÃO DE CIDADÃO" → "CARTODECIDADO"): match words loosely.
+
+Missing optional pieces raise `MissingDependency` naming what to install:
+the extras are `pdf`, `office`, `data`, `html`, `images`, `ocr`, `email`,
+`archives`, `encoding` and `all`. External programs: `soffice` for DOC,
+`unrar`/`unar`/`bsdtar` for RAR members. On slim Linux images OpenCV (used by
+RapidOCR) also needs `libgl1` and `libglib2.0-0`.
+
+## Options
+
+```python
+FileReader.read(path, ocr=False, recurse=False, strict=False, limits=Limits(...))
+FileReader.read_bytes(data, "upload.pdf")   # in-memory content (name gives the extension only)
+FileReader.supported_formats()
+```
+
+- `recurse=True` reads archive members and email attachments too
+  (`attachments[i].result`), down to `limits.max_depth`.
+- `strict=True` raises `DetectionMismatch` when the extension and the content
+  disagree; otherwise the content wins and a warning is added.
+
+## How the format is detected
+
+`FileDetector` looks at the content first: magic bytes (PDF, PNG, JPEG, GIF,
+TIFF, BMP, WEBP, 7z, RAR), then inside containers (a ZIP with `word/`, `xl/` or
+`ppt/` is DOCX/XLSX/PPTX; an OLE2 file with `WordDocument`, `Workbook` or
+`__substg1.0_` streams is DOC/XLS/MSG), then the extension, then a text sniff
+(JSON, XML, HTML, email headers, YAML). A `.pdf` that is really a PNG is read as
+a PNG.
+
+## Safety limits (`Limits`)
+
+| Limit | Default | Protects against |
+|---|---|---|
+| `max_file_bytes` | 100 MB | huge uploads |
+| `max_text_chars` | 5,000,000 | memory; structured files over it are refused, not cut |
+| `max_pages` / `max_rows` / `max_sheets` | 2000 / 100,000 / 100 | huge documents |
+| `max_members`, `max_total_uncompressed`, `max_compression_ratio` | 10,000 / 1 GB / 100:1 | zip bombs |
+| `max_member_bytes`, `max_depth` | 50 MB / 3 | nested archives and attachments |
+| `max_image_pixels` | Pillow's default | image decompression bombs |
+
+Also: archive members with `..`, absolute or drive paths raise `SecurityError`;
+XML is parsed without entity expansion, DTD loading or network access (no XXE /
+billion laughs); YAML uses `safe_load`; LibreOffice runs headless with a
+throw-away profile and a timeout.
+
+Errors all derive from `FileReaderError`: `FileNotReadable`, `UnsupportedFormat`,
+`DetectionMismatch`, `FileTooLarge`, `CorruptedFile`, `EncryptedFile`,
+`SecurityError`, `MissingDependency`.
+
+## Adding a reader
+
+```python
+from file_reader_service import BaseReader, register_reader
+
+@register_reader
+class OdtReader(BaseReader):
+    formats = ("odt",)
+
+    def read(self, path, context):
+        result = self.new_result(path, context)
+        ...
+        return result
+```
+
+Registering a format that already has a reader replaces it. Detection must know
+the format too (`utils/mime.py`: `FORMATS` and, for binary formats, `SIGNATURES`).
+
+## Tests
+
+```bash
+cd services/file_reader_service && uv run pytest
+```
+
+Sample files are generated by the tests themselves. Tests needing LibreOffice
+are skipped when it is missing.

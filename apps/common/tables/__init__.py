@@ -1,4 +1,4 @@
-"""apex-style table building blocks (reimplemented inside the platform).
+"""Table building blocks.
 
 Provides the dataclass-driven table layer used by every list view:
 

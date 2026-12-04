@@ -161,7 +161,7 @@ class RoleCreateView(CatalogCreateView):
 class RoleActivateView(LifecycleActionView):
     model = Role
     perm_code = "role.manage"
-    scope_action = ""
+    scoped = False
     verb = "activate"
     success_message = _("Role activated.")
     redirect_url_name = "access:roles"
@@ -170,7 +170,7 @@ class RoleActivateView(LifecycleActionView):
 class RoleDeactivateView(LifecycleActionView):
     model = Role
     perm_code = "role.manage"
-    scope_action = ""
+    scoped = False
     verb = "deactivate"
     success_message = _("Role deactivated.")
     redirect_url_name = "access:roles"
@@ -179,7 +179,7 @@ class RoleDeactivateView(LifecycleActionView):
 class RoleDeleteView(LifecycleActionView):
     model = Role
     perm_code = "role.delete"
-    scope_action = ""
+    scoped = False
     verb = "delete"
     success_message = _("Role deleted.")
     redirect_url_name = "access:roles"

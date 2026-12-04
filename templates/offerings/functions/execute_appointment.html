@@ -1,0 +1,5 @@
+{% extends "offerings/functions/_card.html" %}{# «Executar agendamento»: the appointments handed over by the scheduling step (with their menu: start, stop…). Button: ExecuteAppointment.primary_action. #}
+{% block body %}
+{% if task.appointments.exists %}<div class="mt-2">{% include "requests/_appointments.html" with appointments=task.appointments.all %}</div>{% endif %}
+{{ block.super }}
+{% endblock %}

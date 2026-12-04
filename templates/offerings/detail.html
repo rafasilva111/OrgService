@@ -22,16 +22,17 @@
     </div>
     <div class="flex flex-wrap items-center gap-2">
       {% if can_manage %}
+        {{ editor_dialog|json_script:"editor-dialog" }}
         {% if offering.is_editable %}
-        <a href="{% url 'offerings:edit' offering.pk %}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">{% translate 'Edit' %}</a>
+        <a href="{% url 'offerings:edit' offering.pk %}" data-choice-dialog="editor-dialog" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">{% translate 'Edit' %}</a>
         <form method="post" action="{% url 'offerings:publish' offering.pk %}">{% csrf_token %}
           <button type="submit" class="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50">{% translate 'Publish' %}</button>
         </form>
-        <form method="post" action="{% url 'offerings:delete' offering.pk %}" onsubmit="return confirm('{% translate "Delete this draft?" %}')">{% csrf_token %}
+        <form method="post" action="{% url 'offerings:delete' offering.pk %}" data-confirm="{{ _('Delete this draft?') }}" data-confirm-variant="danger">{% csrf_token %}
           <button type="submit" class="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50">{% translate 'Delete' %}</button>
         </form>
         {% else %}
-        <form method="post" action="{% url 'offerings:new_version' offering.pk %}">{% csrf_token %}
+        <form method="post" action="{% url 'offerings:new_version' offering.pk %}" data-choice-dialog="editor-dialog" data-choice-input="editor">{% csrf_token %}
           <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">{% translate 'Edit' %}</button>
         </form>
         {% endif %}
@@ -85,7 +86,7 @@
       <div class="rounded-xl border border-zinc-200 bg-white shadow-sm">
         <div class="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
           <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Recent executions' %}</h2>
-          <a href="{% url 'offerings:executions' %}?service={{ offering.service.pk }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">{% translate 'View all' %}</a>
+          <a href="{% url 'offerings:tasks' %}?scope=service&amp;service={{ offering.service.pk }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">{% translate 'View all' %}</a>
         </div>
         <ul class="divide-y divide-zinc-100">
           {% for e in executions %}

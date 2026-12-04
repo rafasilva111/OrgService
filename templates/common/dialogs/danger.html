@@ -1,0 +1,2 @@
+{% load i18n %}{% translate 'Are you sure?' as default_title %}{% translate 'Delete' as default_ok %}
+{% include "common/dialogs/_dialog.html" with variant="danger" title=default_title ok_label=default_ok icon_class="bg-red-100 text-red-700" ok_class="bg-red-600 hover:bg-red-700 focus-visible:outline-red-600" icon='<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>' %}

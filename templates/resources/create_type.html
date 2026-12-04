@@ -1,0 +1,28 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% translate 'New resource' %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'New resource' %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">{% translate 'New resource' %}</h1>
+    <p class="mt-1 text-sm text-zinc-500">{% translate 'Choose the type of resource: each type has its own form.' %}</p>
+  </div>
+  <ul class="grid gap-3 sm:grid-cols-2">
+    {% for label, icon_name, description, url in type_cards %}
+    <li>
+      <a href="{{ url }}" class="flex h-full items-start gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+        <span class="rounded-lg bg-indigo-50 p-2 text-indigo-600">{% icon icon_name class_name="size-5" %}</span>
+        <span class="min-w-0">
+          <span class="block text-sm font-semibold text-zinc-900">{{ label }}</span>
+          <span class="mt-0.5 block text-sm text-zinc-500">{{ description }}</span>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  <a href="{% url 'resources:index' %}" class="inline-block rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">{% translate 'Cancel' %}</a>
+</div>
+{% endblock content %}

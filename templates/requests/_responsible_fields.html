@@ -1,0 +1,9 @@
+{# Who carries the appointment out, read-only: District, Municipality, Parish, Service and offering of the «Executar agendamento» step (responsible_fields from the schedule view). #}
+<div class="grid gap-3 sm:grid-cols-3" data-responsible>
+  {% for label, value in responsible_fields %}
+  <label class="block{% if forloop.counter > 3 %} sm:col-span-3{% endif %}">
+    <span class="mb-1 block text-xs font-medium text-zinc-600">{{ label }}</span>
+    <input type="text" value="{{ value|default:'—' }}" readonly tabindex="-1" class="block w-full cursor-default rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
+  </label>
+  {% endfor %}
+</div>

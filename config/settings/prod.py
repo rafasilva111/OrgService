@@ -43,7 +43,7 @@ ALLOWED_HOSTS = get_list("DJANGO_ALLOWED_HOSTS", required=True)
 # gunicorn serves the app directly (no nginx in docker-compose.prod.yml), so
 # WhiteNoise serves the collected files from STATIC_ROOT. It goes right after
 # SecurityMiddleware. Filenames are cache-busted ("styles.abc123.css") and
-# pre-compressed; `collectstatic` runs at image build time (Dockerfile).
+# pre-compressed; `collectstatic` runs at container startup (docker-entrypoint.sh).
 MIDDLEWARE = [
     MIDDLEWARE[0],  # noqa: F405 — django.middleware.security.SecurityMiddleware
     "whitenoise.middleware.WhiteNoiseMiddleware",

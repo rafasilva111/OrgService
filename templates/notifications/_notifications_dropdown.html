@@ -1,0 +1,40 @@
+{% load i18n ui %}{# Header bell panel (notifications:dropdown); actions post with HTMX and get this panel back. #}
+<div class="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
+  <div class="flex items-center gap-2">
+    <h2 class="text-sm font-semibold text-zinc-900">{% translate 'Notifications' %}</h2>
+    {% if unread_count %}<span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">{% blocktranslate count counter=unread_count %}{{ counter }} unread{% plural %}{{ counter }} unread{% endblocktranslate %}</span>{% endif %}
+  </div>
+  {% if unread_count %}
+  <button type="button" hx-post="{% url 'notifications:read_all' %}" hx-target="#notif-panel"
+          class="text-xs font-medium text-indigo-600 hover:text-indigo-800">{% translate 'Mark all as read' %}</button>
+  {% endif %}
+</div>
+<ul class="max-h-96 divide-y divide-zinc-100 overflow-y-auto">
+  {% for n in notifications %}
+  <li class="group flex gap-3 px-4 py-3 {% if n.read_at %}bg-white{% else %}bg-indigo-50/40{% endif %}">
+    <span class="mt-1.5 size-2 shrink-0 rounded-full {% if n.read_at %}bg-transparent{% else %}bg-indigo-600{% endif %}" aria-hidden="true"></span>
+    <div class="min-w-0 flex-1">
+      {% if n.target_url %}<a href="{% url 'notifications:open' n.pk %}" class="line-clamp-3 whitespace-pre-line text-sm hover:underline {% if n.read_at %}text-zinc-500{% else %}font-medium text-zinc-800{% endif %}">{{ n.text }}</a>
+      {% else %}<p class="line-clamp-3 whitespace-pre-line text-sm {% if n.read_at %}text-zinc-500{% else %}text-zinc-800{% endif %}">{{ n.text }}</p>{% endif %}
+      <p class="mt-1 text-xs text-zinc-400" title="{{ n.created_at|date:'SHORT_DATETIME_FORMAT' }}">{% blocktranslate with since=n.created_at|timesince %}{{ since }} ago{% endblocktranslate %}</p>
+    </div>
+    {% if not n.read_at %}
+    <button type="button" hx-post="{% url 'notifications:read' n.pk %}" hx-target="#notif-panel"
+            class="grid size-7 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-white hover:text-indigo-600"
+            title="{% translate 'Mark as read' %}" aria-label="{% translate 'Mark as read' %}">{% icon "check" class_name="size-4" %}</button>
+    {% else %}
+    <button type="button" hx-post="{% url 'notifications:delete' n.pk %}" hx-target="#notif-panel"
+            class="grid size-7 shrink-0 place-items-center rounded-md text-zinc-300 hover:bg-zinc-100 hover:text-red-600"
+            title="{% translate 'Delete notification' %}" aria-label="{% translate 'Delete notification' %}">{% icon "trash" class_name="size-4" %}</button>
+    {% endif %}
+  </li>
+  {% empty %}
+  <li class="flex flex-col items-center gap-2 px-4 py-10 text-center">
+    <span class="grid size-10 place-items-center rounded-full bg-zinc-100 text-zinc-400">{% icon "bell" class_name="size-5" %}</span>
+    <p class="text-sm font-medium text-zinc-700">{% translate "You're all caught up." %}</p>
+    <p class="text-xs text-zinc-500">{% translate 'New notifications will appear here.' %}</p>
+  </li>
+  {% endfor %}
+</ul>
+<a href="{% url 'notifications:list' %}" class="block border-t border-zinc-100 px-4 py-2.5 text-center text-sm font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900">{% translate 'View all notifications' %}</a>
+{% include "notifications/_notification_badge.html" with oob=True %}

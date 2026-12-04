@@ -27,7 +27,13 @@ from apps.services.models import (
     ServiceTypeCode,
 )
 
-CLOSED_STATUSES = (RequestStatus.RESOLVED, RequestStatus.CLOSED, RequestStatus.CANCELLED)
+# Not open: finished, or scheduled ahead for a recurring offering (not started yet).
+CLOSED_STATUSES = (
+    RequestStatus.SCHEDULED,
+    RequestStatus.DONE,
+    RequestStatus.CLOSED,
+    RequestStatus.CANCELLED,
+)
 
 _DEPARTMENT_CHILDREN = ["it", "supplies", "finance", "hr"]
 
@@ -82,7 +88,9 @@ class ServiceCreateForm(forms.ModelForm):
         if getattr(self._user, "is_superuser", False):
             orgs = Organization.objects.all()
         else:
-            orgs = Organization.objects.visible_to(self._user, "organization.view")
+            # Only organizations where the user may create services — a view
+            # grant elsewhere must not become a place to create in.
+            orgs = Organization.objects.visible_to(self._user, "service.create")
         self.fields["organization"].queryset = orgs
 
     def _scope_service_choices(self, organization):
@@ -266,7 +274,7 @@ class ServiceDetailView(BreadcrumbsMixin, ScopedDetailView):
 class ServiceActivateView(LifecycleActionView):
     model = Service
     perm_code = "service.manage"
-    scope_action = "service.view"
+    scoped = True
     verb = "activate"
     success_message = _("Service activated.")
     redirect_url_name = "services:index"
@@ -275,7 +283,7 @@ class ServiceActivateView(LifecycleActionView):
 class ServiceDeactivateView(LifecycleActionView):
     model = Service
     perm_code = "service.manage"
-    scope_action = "service.view"
+    scoped = True
     verb = "deactivate"
     success_message = _("Service deactivated.")
     redirect_url_name = "services:index"
@@ -284,7 +292,7 @@ class ServiceDeactivateView(LifecycleActionView):
 class ServiceDeleteView(LifecycleActionView):
     model = Service
     perm_code = "service.delete"
-    scope_action = "service.view"
+    scoped = True
     verb = "delete"
     success_message = _("Service deleted.")
     redirect_url_name = "services:index"

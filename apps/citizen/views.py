@@ -22,6 +22,7 @@ from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import FormView, TemplateView, View
 
+from apps.offerings.functions.fill_form import completed_forms as completed_step_forms
 from apps.offerings.models import (
     ExecutionNote,
     FormFieldType,
@@ -33,6 +34,8 @@ from apps.offerings.request_form import answer_rows, answers_form_for
 from apps.organizations.models import Organization
 from apps.people.models import Person, user_display_name
 from apps.requests.models import Request, RequestAttachment, RequestStatus
+from apps.requests.pending_uploads import PendingUploads
+from apps.requests.reading import add_version
 
 from . import selectors
 from .forms import (
@@ -250,7 +253,9 @@ class CitizenRequestCreateView(CitizenMixin, FormView):
 
     def post(self, request, *args, **kwargs):
         form = self.get_form()
-        self.answers_form = answers_form_for(self.offering, request.POST, request.FILES)
+        self.answers_form = answers_form_for(
+            self.offering, request.POST, request.FILES, pending=PendingUploads(request.session)
+        )
         answers_ok = self.answers_form.is_valid()
         if form.is_valid() and answers_ok:
             return self.form_valid(form)
@@ -273,6 +278,12 @@ class CitizenRequestCreateView(CitizenMixin, FormView):
             return self.form_invalid(form)
         messages.success(self.request, _("Your request was submitted."))
         return redirect("citizen:request_detail", pk=request_obj.pk)
+
+    def form_invalid(self, form):
+        # A browser never re-fills a file input: keep the valid files sent now.
+        if getattr(self, "answers_form", None) is not None:
+            self.answers_form.keep_uploads()
+        return super().form_invalid(form)
 
 
 @transaction.atomic
@@ -307,10 +318,26 @@ def create_citizen_request(person, offering, *, title, description, answers_form
             content_type=(getattr(upload, "content_type", "") or "")[:128],
         )
         attachment.file.save(upload.name, upload, save=True)
+        # A version to read and validate (checked in the background).
+        add_version(attachment, person=person)
         request_obj.form_data[key] = {"attachment": attachment.pk, "name": attachment.original_name}
     if uploads:
         request_obj.save(update_fields=["form_data", "updated_at"])
+    answers_form.discard_used_after_commit()
     return request_obj
+
+
+class CitizenNotificationListView(CitizenMixin, TemplateView):
+    template_name = "citizen/notifications.html"
+
+    def get_context_data(self, **kwargs):
+        from apps.notifications.models import Notification
+
+        ctx = super().get_context_data(**kwargs)
+        ctx["notifications"] = Notification.objects.filter(
+            recipient__user=self.request.user
+        ).select_related("task")[:50]
+        return ctx
 
 
 class CitizenRequestListView(CitizenMixin, TemplateView):
@@ -338,6 +365,7 @@ def request_execution(request_obj):
             subject_type=ContentType.objects.get_for_model(Request), subject_id=request_obj.pk
         )
         .select_related("current_step")
+        .order_by("-created_at", "-pk")  # the latest (earlier versions are cancelled)
         .first()
     )
 
@@ -403,6 +431,8 @@ class CitizenRequestDetailView(CitizenMixin, TemplateView):
                 "req": req,
                 "execution": execution,
                 "answers": answer_rows(req),
+                # Steps' forms whose results are public (context variables).
+                "step_forms": completed_step_forms(req, self.request.user),
                 "timeline": citizen_timeline(req, execution, self.request.user),
                 "is_open": req.status not in selectors.CLOSED_STATUSES,
                 "comment_form": kwargs.get("comment_form") or CitizenCommentForm(),
@@ -420,7 +450,7 @@ class CitizenRequestDetailView(CitizenMixin, TemplateView):
             return self.render_to_response(self.get_context_data(comment_form=form), status=400)
         execution = request_execution(self.object)
         if execution is not None:
-            from apps.offerings.views import add_execution_note
+            from apps.offerings.execution import add_execution_note
 
             add_execution_note(
                 execution,
@@ -446,7 +476,9 @@ class CitizenAttachmentView(CitizenMixin, View):
             request_id=pk,
             request__in=selectors.citizen_requests(request.user),
         ).first()
-        if attachment is None or not attachment.file:
+        from apps.offerings.functions.fill_form import file_visible
+
+        if attachment is None or not attachment.file or not file_visible(request.user, attachment):
             raise Http404
         try:
             handle = attachment.file.open("rb")

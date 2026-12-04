@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "file-writer-service"
+version = "0.1.0"
+description = "Writes documents (Word) from Jinja templates and a context: missing values are highlighted for a person to complete. No Django."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "docxtpl==0.20.2",
+]
+
+[dependency-groups]
+dev = ["pytest==9.1.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:django"
+
+[tool.setuptools.package-data]
+file_writer_service = ["document_templates/*.docx"]

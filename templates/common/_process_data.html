@@ -1,0 +1,4 @@
+{# Scheduled dates have their own container on incidents, problems and changes too. #}
+{% if subject_appointments %}
+{% include "common/_scheduled_dates.html" %}
+{% endif %}

@@ -1,0 +1,30 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+{% block title %}{% translate 'Notifications' %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block content %}
+<div class="max-w-3xl space-y-4">
+  <h1 class="text-xl font-semibold text-zinc-900">{% translate 'Notifications' %}</h1>
+  <ul data-live-notifications class="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+    {% for notification in notifications %}
+    <li class="flex items-start gap-3 px-4 py-4">
+      <div class="min-w-0 flex-1 space-y-2">
+        {% if notification.target_url %}<a href="{% url 'notifications:open' notification.pk %}" class="whitespace-pre-wrap text-sm font-medium text-zinc-800 hover:text-indigo-700 hover:underline">{{ notification.text }}</a>
+        {% else %}<p class="whitespace-pre-wrap text-sm text-zinc-800">{{ notification.text }}</p>{% endif %}
+        <p class="text-xs text-zinc-500">{{ notification.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+      </div>
+      {% if not notification.read_at %}
+      <form method="post" action="{% url 'notifications:read' notification.pk %}">{% csrf_token %}
+        <button class="text-sm font-medium text-indigo-600 hover:text-indigo-800">{% translate 'Mark as read' %}</button>
+      </form>
+      {% else %}
+      <form method="post" action="{% url 'notifications:delete' notification.pk %}">{% csrf_token %}
+        <button class="grid size-8 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-red-600" title="{% translate 'Delete notification' %}" aria-label="{% translate 'Delete notification' %}">{% icon "trash" class_name="size-4" %}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% empty %}
+    <li class="px-4 py-8 text-center text-sm text-zinc-500">{% translate 'No notifications yet.' %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock content %}

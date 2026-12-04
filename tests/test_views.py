@@ -60,7 +60,6 @@ def staff_user(make_user):
         "problems:index",
         "changes:index",
         "offerings:index",
-        "offerings:executions",
         "resources:index",
         "resources:assignments",
         "people:directory",
@@ -164,7 +163,6 @@ VIEWS_WITH_TEMPLATES = [
     "problems:index",
     "changes:index",
     "offerings:index",
-    "offerings:executions",
     "resources:index",
     "resources:assignments",
     "people:directory",
@@ -428,3 +426,36 @@ def test_dashboard_query_count_stable(client, make_user, make_member, org_tree, 
         response = client.get(reverse("dashboard"))
     assert response.status_code == 200
     assert len(ctx.captured_queries) <= 55, f"query count grew: {len(ctx.captured_queries)}"
+
+
+def test_incident_problem_and_change_show_their_appointments(client, staff_user, org_tree, make_service):
+    """One Appointment model for every record: shown in its own scheduled-dates card."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.changes.models import Change, ChangeStatus, RiskLevel
+    from apps.incidents.models import Impact, Incident, IncidentStatus, Urgency
+    from apps.problems.models import Problem, ProblemStatus
+    from apps.requests.models import Appointment, Priority
+
+    client.force_login(staff_user)
+    service = make_service(org_tree["parish_a"], name="SvcDates")
+    incident = Incident.objects.create(
+        service=service, title="Inc", status=IncidentStatus.OPEN, impact=Impact.MEDIUM,
+        urgency=Urgency.MEDIUM, priority=Priority.HIGH,
+    )
+    problem = Problem.objects.create(service=service, title="Prob", status=ProblemStatus.OPEN)
+    change = Change.objects.create(
+        service=service, title="Change", status=ChangeStatus.PROPOSED, risk=RiskLevel.MEDIUM
+    )
+    when = timezone.now() + timedelta(days=2)
+    for subject, name in ((incident, "incidents"), (problem, "problems"), (change, "changes")):
+        url = reverse(f"{name}:detail", args=[subject.pk])
+        assert "data-scheduled-dates" not in client.get(url).content.decode()
+        Appointment.objects.create(subject=subject, title=f"Visita {name}", starts_at=when,
+                                   kind=Appointment.Kind.PAUSE)
+        body = client.get(url).content.decode()
+        assert "data-scheduled-dates" in body and f"Visita {name}" in body
+        assert "Dates recorded while the process is running." in body
+        assert [a.title for a in Appointment.of(subject)] == [f"Visita {name}"]

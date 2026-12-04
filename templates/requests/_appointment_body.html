@@ -1,0 +1,7 @@
+{% load i18n %}{# What an appointment holds: description, cancellation reason, participants, times, who created and approved it. Pass a. #}
+{% if a.description and not editing %}<p class="mb-2 whitespace-pre-line text-zinc-700">{{ a.description }}</p>{% endif %}
+{% if a.cancellation_text %}<div class="mb-2 rounded-md bg-zinc-50 px-3 py-2"><p class="font-medium text-zinc-800">{% translate 'Cancellation reason' %}</p><p class="mt-1 whitespace-pre-line text-zinc-800">{{ a.cancellation_text }}</p></div>{% endif %}
+{% include "requests/_appointment_participants.html" %}
+{% if a.started_at or a.finished_at %}<p class="mt-1 text-[11px] text-zinc-500">{% if a.started_at %}{% translate 'Started' %} {{ a.started_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}{% if a.started_at and a.finished_at %} · {% endif %}{% if a.finished_at %}{% translate 'Finished' %} {{ a.finished_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</p>{% endif %}
+{% if a.created_by %}<p class="mt-1 text-[11px] text-zinc-400">{% translate 'Created by' %} {{ a.created_by }} · {{ a.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>{% endif %}
+{% if a.approved_by %}<p class="mt-1 text-[11px] text-zinc-400">{% translate 'Approved by' %} {{ a.approved_by }}{% if a.approved_at %} · {{ a.approved_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</p>{% endif %}

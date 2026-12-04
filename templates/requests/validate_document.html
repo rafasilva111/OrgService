@@ -1,0 +1,138 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+{% comment %}«Completar» of a «Preencher documento» task (the shared validation page, this function's template):
+   write the values the document is missing (or correct the others), save to write it again, then complete.{% endcomment %}
+
+{% block title %}{% translate 'Complete' context 'button' %} · {{ req.title }} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Complete' context 'button' %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-lg font-semibold text-zinc-900">{% translate 'Complete' context 'button' %} · #{{ req.pk }} {{ req.title }}</h1>
+      <p class="mt-1 text-sm text-zinc-500">{{ req.service.name }}{% if req.offering %} · {{ req.offering.name }}{% endif %}</p>
+      <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <span class="font-medium text-zinc-800">{{ task.step.name }}</span>
+        {% if awaiting %}<span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-300">{% translate 'Awaiting validation' %}</span>
+        {% else %}<span class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ task.status|pill_class }}">{{ task.get_status_display }}</span>{% if task.assigned_to %} <span class="text-xs text-zinc-500">· {{ task.assigned_to }}{% if task.completed_at %} · {{ task.completed_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>{% endif %}{% endif %}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'requests:detail' req.pk %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">&larr; {% translate 'Back to request' %}</a>
+      {% if awaiting and can_confirm %}
+      <form method="post" data-confirm="{{ _('The document is final from now on and the request moves on to the next step.') }}">
+        {% csrf_token %}<input type="hidden" name="action" value="complete">
+        <button type="submit" {% if not can_complete %}disabled title="{{ missing|join:' ' }}"{% endif %}
+                class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">✓ {% translate 'Complete' context 'button' %}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if awaiting and can_confirm and not can_complete %}<p class="-mt-3 text-xs text-zinc-500">{% translate 'Write every missing value and save to complete the document.' %}</p>{% endif %}
+  {% if awaiting and not can_confirm %}<p class="-mt-3 text-xs text-zinc-500">{% translate 'Only the step’s group can complete this document.' %}</p>{% endif %}
+
+  {% if document %}
+  {# Left: the document as a page, refreshed live while the values on the right change. Right: the values. #}
+  <div class="grid items-start gap-6 lg:grid-cols-2">
+    <section class="min-w-0 space-y-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm lg:sticky lg:top-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <h2 class="min-w-0 truncate text-sm font-semibold text-zinc-800" title="{{ document.name }}">{{ document.name }}</h2>
+        <div class="flex items-center gap-3">
+          <span data-preview-status class="hidden text-zinc-500" role="status" aria-live="polite"></span>
+          <a href="{% url 'requests:generated' document.pk %}" download class="font-medium text-indigo-600 hover:text-indigo-800">⬇ {% translate 'Download' %}</a>
+        </div>
+      </div>
+      <iframe data-preview src="{% url 'requests:generated_preview' document.pk %}" title="{{ document.name }}"
+              class="h-[75vh] w-full rounded-lg border border-zinc-200 bg-zinc-100"></iframe>
+      {% if awaiting and can_confirm %}<p class="text-[11px] text-zinc-500">{% translate 'The preview follows what you write; save to keep the values in the Word file.' %}</p>{% endif %}
+    </section>
+
+    {# Editable while the task waits (a form that saves), read-only once completed. #}
+    {% if awaiting and can_confirm %}<form method="post" data-document-form class="min-w-0 rounded-xl border border-zinc-200 bg-white shadow-sm">
+      {% csrf_token %}<input type="hidden" name="action" value="save">{% else %}<div class="min-w-0 rounded-xl border border-zinc-200 bg-white shadow-sm">{% endif %}
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3">
+        <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Values of the document' %}
+          <span class="ml-1 rounded-full {% if document.missing %}bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300{% else %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200{% endif %} px-2 py-0.5 text-xs font-medium">{% if document.missing %}{% blocktranslate count n=document.missing|length %}{{ n }} to complete{% plural %}{{ n }} to complete{% endblocktranslate %}{% else %}✓ {% translate 'Complete' context 'document' %}{% endif %}</span>
+        </h2>
+        {% if awaiting and can_confirm %}<button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">{% translate 'Save' %}</button>{% endif %}
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full table-fixed text-sm">
+          <colgroup><col class="w-2/5"><col class="w-3/5"></colgroup>
+          <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+            <tr><th scope="col" class="px-4 py-2 font-medium">{% translate 'Field' %}</th><th scope="col" class="px-4 py-2 font-medium">{% translate 'Value' %}</th></tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-100">
+            {% for row in rows %}
+            <tr class="align-top {% if row.state == 'missing' %}bg-amber-50/40{% endif %}">
+              <td class="break-words px-4 py-2 font-medium text-zinc-700">
+                <label for="v-{{ forloop.counter }}">{{ row.label }}</label>
+                {% if user.is_staff %}<div class="font-mono text-[11px] font-normal text-zinc-400">{{ row.path }}</div>{% endif %}
+                {% if row.state == "missing" %}<div class="text-[11px] font-normal text-amber-700">{% translate 'To complete' %}</div>{% endif %}
+              </td>
+              <td class="px-4 py-2">
+                {% if awaiting and can_confirm %}
+                <input type="hidden" name="path" value="{{ row.input_path }}">
+                <input id="v-{{ forloop.counter }}" type="text" name="value" value="{{ row.current }}" maxlength="500"
+                       {% if row.state == "missing" %}placeholder="…"{% endif %}
+                       class="block w-full rounded-lg border {% if row.state == 'missing' %}border-amber-300{% else %}border-zinc-300{% endif %} bg-white px-3 py-1.5 text-sm text-zinc-900 shadow-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20">
+                {% else %}<span class="{% if row.state == 'missing' %}text-amber-700{% else %}text-zinc-800{% endif %}">{{ row.current|default:"…" }}</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% if awaiting and can_confirm %}</form>{% else %}</div>{% endif %}
+  </div>
+  {% if awaiting and can_confirm %}
+  <script>
+  // Live preview: a moment after the person stops typing, the server fills the
+  // document with the values on the page (nothing saved) and the page on the left
+  // is redrawn in place, keeping where it was scrolled to.
+  (() => {
+    const form = document.querySelector("[data-document-form]");
+    const frame = document.querySelector("[data-preview]");
+    const status = document.querySelector("[data-preview-status]");
+    if (!form || !frame) return;
+    let timer = null, controller = null;
+    const show = (text, error) => {
+      status.textContent = text;
+      status.classList.toggle("hidden", !text);
+      status.classList.toggle("text-red-700", !!error);
+      status.classList.toggle("text-zinc-500", !error);
+    };
+    async function refresh() {
+      if (controller) controller.abort();
+      controller = new AbortController();
+      const data = new FormData(form);
+      data.set("action", "preview");
+      show("{{ _('Updating preview…')|escapejs }}");
+      try {
+        const response = await fetch(location.pathname, {
+          method: "POST", body: data, credentials: "same-origin", signal: controller.signal,
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        const json = await response.json();
+        if (!response.ok || !json.ok) throw new Error();
+        const sheet = frame.contentDocument && frame.contentDocument.querySelector(".sheet");
+        if (sheet) sheet.innerHTML = json.html;
+        show("");
+      } catch (exc) {
+        if (exc.name !== "AbortError") show("{{ _('Could not update the preview.')|escapejs }}", true);
+      }
+    }
+    form.addEventListener("input", (event) => {
+      if (event.target.name !== "value") return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 400);
+    });
+  })();
+  </script>
+  {% endif %}
+  {% else %}
+  <p class="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/60 px-4 py-8 text-center text-sm text-zinc-500">{% translate 'No document was written by this step.' %}</p>
+  {% endif %}
+</div>
+{% endblock content %}

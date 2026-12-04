@@ -2,6 +2,7 @@
 new versions, branches (on error) and permissions."""
 
 import json
+from datetime import UTC
 
 import pytest
 from django.urls import reverse
@@ -557,76 +558,197 @@ def test_occurrences_between_agrees_with_existing_recurrence(fields, start, end)
     assert occurrences_between(offering, start, end) == expected
 
 
-def test_calendar_events_follow_selected_service_and_schedule(ctx):
+def _recurring_request(service, name, day, *, sla=None, status=None, **fields):
+    """A recurring offering and the request of one of its dates (as created
+    ahead by ``apps.offerings.scheduling``)."""
+    from apps.offerings.models import ScheduledOccurrence
+    from apps.requests.models import Request, RequestStatus
+
+    offering = ServiceOffering.objects.create(
+        name=name,
+        service=service,
+        status=OfferingStatus.ACTIVE,
+        on_schedule=True,
+        recurrence_start=day,
+        recurrence_frequency="DAILY",
+        sla_minutes=sla,
+        **fields,
+    )
+    request = Request.objects.create(
+        service=service, offering=offering, title=name, status=status or RequestStatus.SCHEDULED
+    )
+    ScheduledOccurrence.objects.create(
+        offering=offering, scheduled_date=day, covered_through=day, request=request
+    )
+    return request
+
+
+def _select_service(ctx, service):
+    session = ctx["client"].session
+    session["service_context"] = {"pk": service.pk, "role": ctx["role"].code}
+    session.save()
+
+
+def _grant_request_view(ctx, make_role, make_membership, org_tree):
+    from apps.people.models import Person
+
+    person = Person.objects.get(user_id=ctx["client"].session["_auth_user_id"])
+    make_membership(person, org_tree["parish_a"], make_role(permissions=["request.view"]))
+
+
+def test_calendar_shows_recurring_requests_not_schedule_dates(
+    ctx, make_role, make_membership, org_tree
+):
+    """Only requests: a recurring offering's dates show once their request exists
+    (created ahead, status SCHEDULED, or already running)."""
     from datetime import date
 
-    def create(name, service, **fields):
-        return ServiceOffering.objects.create(
-            name=name,
-            service=service,
-            status=fields.pop("status", OfferingStatus.ACTIVE),
-            on_schedule=fields.pop("on_schedule", True),
-            recurrence_start=date(2000, 1, 1),
-            recurrence_frequency="DAILY",
-            **fields,
-        )
+    from apps.common.templatetags.ui import pill_class
+    from apps.requests.models import RequestStatus
 
-    daily = create("Daily cleaning", ctx["cemetery"], sla_minutes=90)
-    create("Zero SLA", ctx["cemetery"], sla_minutes=0, recurrence_end=date(2026, 12, 1))
-    create("No SLA", ctx["cemetery"], sla_minutes=None, recurrence_end=date(2026, 12, 1))
-    create("Draft", ctx["cemetery"], status=OfferingStatus.DRAFT)
-    create("On request", ctx["cemetery"], on_schedule=False)
-    create("Other service", ctx["cleaning"].service)
-    create("Outside", ctx["outside"])
+    _grant_request_view(ctx, make_role, make_membership, org_tree)
+    planned = _recurring_request(ctx["cemetery"], "Daily cleaning", date(2026, 12, 2), sla=90)
+    _recurring_request(
+        ctx["cemetery"], "Running", date(2026, 12, 1), status=RequestStatus.IN_PROGRESS
+    )
+    _recurring_request(ctx["cleaning"].service, "Other service", date(2026, 12, 2))
+    _recurring_request(ctx["outside"], "Outside", date(2026, 12, 2))
+    ServiceOffering.objects.create(  # a schedule without requests: not shown
+        name="No request yet", service=ctx["cemetery"], status=OfferingStatus.ACTIVE,
+        on_schedule=True, recurrence_start=date(2000, 1, 1), recurrence_frequency="DAILY",
+    )
     url = reverse("offerings:calendar_events")
     params = {"start": "2026-12-01T00:00:00+00:00", "end": "2026-12-04T00:00:00+00:00"}
-    assert ctx["client"].get(url, params).json() == []
-    session = ctx["client"].session
-    session["service_context"] = {"pk": ctx["cemetery"].pk, "role": ctx["role"].code}
-    session.save()
+    assert ctx["client"].get(url, params).json() == []  # no service selected
+    _select_service(ctx, ctx["cemetery"])
     events = ctx["client"].get(url, {**params, "service": ctx["outside"].pk}).json()
-    assert [(e["title"], e["start"]) for e in events] == [
-        ("Daily cleaning", "2026-12-01"),
-        ("Daily cleaning", "2026-12-02"),
-        ("Daily cleaning", "2026-12-03"),
-        ("No SLA", "2026-12-01"),
-        ("Zero SLA", "2026-12-01"),
+    assert [(e["title"], e["start"], e["end"]) for e in events] == [
+        ("Running", "2026-12-01", "2026-12-02"),
+        ("Daily cleaning", "2026-12-02", "2026-12-03"),
     ]
-    assert events[0]["url"] == reverse("offerings:detail", args=[daily.pk])
-    assert events[0]["end"] == "2026-12-02"
-    assert events[0]["extendedProps"]["sla"] == "1h 30min"
-    assert events[3]["end"] == "2026-12-02"
-    assert events[3]["extendedProps"]["sla"] == "—"
-    assert events[4]["end"] == "2026-12-02"
-    assert events[4]["extendedProps"]["sla"] == "0min"
-    session = ctx["client"].session
-    session["service_context"] = {"pk": ctx["outside"].pk, "role": ctx["role"].code}
-    session.save()
+    assert events[1]["url"] == reverse("requests:detail", args=[planned.pk])
+    assert events[1]["extendedProps"]["sla"] == "1h 30min"
+    assert events[1]["extendedProps"]["kind"] == "recurring"
+    assert events[1]["extendedProps"]["pill"] == pill_class("RECURRING")
+    assert events[0]["extendedProps"]["sla"] == "—"
+    assert ctx["client"].get(url, {**params, "scope": "mine"}).json() == []
+    _select_service(ctx, ctx["outside"])
     assert ctx["client"].get(url, params).json() == []
 
 
-def test_calendar_event_sla_duration_and_range_overlap(ctx):
-    from datetime import date
+def test_calendar_appointments_are_scoped_and_filtered(ctx, make_role, make_membership, org_tree):
+    from datetime import date, datetime
 
-    def create(name, start, sla):
-        return ServiceOffering.objects.create(
-            name=name,
-            service=ctx["cemetery"],
-            status=OfferingStatus.ACTIVE,
-            on_schedule=True,
-            recurrence_start=start,
-            recurrence_end=start,
-            recurrence_frequency="DAILY",
-            sla_minutes=sla,
+    from apps.people.models import Person
+    from apps.requests.models import Appointment, AppointmentParticipant, Request
+
+    client = ctx["client"]
+    person = Person.objects.get(user_id=client.session["_auth_user_id"])
+    make_membership(person, org_tree["parish_a"], make_role(permissions=["request.view"]))
+    subject = Request.objects.create(service=ctx["cemetery"], title="Visible request")
+    other_service = Request.objects.create(service=ctx["cleaning"].service, title="Other service")
+    outside = Request.objects.create(service=ctx["outside"], title="Private request")
+    start = datetime(2026, 12, 1, 10, tzinfo=UTC)
+
+    def appointment(subject, title, starts_at=start, ends_at=None, **kwargs):
+        return Appointment.objects.create(
+            subject=subject, title=title, starts_at=starts_at, ends_at=ends_at, **kwargs
         )
 
-    create("Four days", date(2026, 11, 29), 4 * 24 * 60)
-    create("Just outside", date(2026, 11, 27), 4 * 24 * 60)
-    create("Partial day", date(2026, 12, 3), 24 * 60 + 1)
-    create("At exclusive end", date(2026, 12, 4), 4 * 24 * 60)
-    session = ctx["client"].session
+    mine = appointment(subject, "Mine")
+    AppointmentParticipant.objects.create(appointment=mine, person=person)
+    appointment(subject, "Team", starts_at=datetime(2026, 11, 30, 12, tzinfo=UTC),
+                ends_at=datetime(2026, 12, 2, 12, tzinfo=UTC))
+    appointment(subject, "Created", created_by=person)
+    appointment(subject, "At end", starts_at=datetime(2026, 12, 4, tzinfo=UTC))
+    appointment(other_service, "Other service")
+    appointment(outside, "Private")
+    _recurring_request(ctx["cemetery"], "Recurring", date(2026, 12, 1))
+    session = client.session
     session["service_context"] = {"pk": ctx["cemetery"].pk, "role": ctx["role"].code}
     session.save()
+    url = reverse("offerings:calendar_events")
+    params = {"start": "2026-12-01", "end": "2026-12-04"}
+    team = client.get(url, params).json()
+    assert {event["title"] for event in team} == {"Recurring", "Mine", "Team", "Created"}
+    mine_event = next(event for event in team if event["title"] == "Mine")
+    assert mine_event["url"] == reverse("requests:detail", args=[subject.pk])
+    assert mine_event["extendedProps"]["kind"] == "appointment"
+    # Colours are the app's status pills (ui.pill_class), not calendar-only CSS.
+    from apps.common.templatetags.ui import pill_class
+
+    assert mine_event["extendedProps"]["pill"] == pill_class("SCHEDULED")
+    recurring = next(event for event in team if event["title"] == "Recurring")
+    assert recurring["extendedProps"]["pill"] == pill_class("RECURRING")
+    assert {event["title"] for event in client.get(url, {**params, "scope": "mine"}).json()} == {
+        "Mine", "Created"
+    }
+    assert client.get(url, {**params, "scope": "invalid"}).status_code == 400
+    page = client.get(reverse("offerings:calendar")).content.decode()
+    assert 'id="calendar-scope"' in page and 'value="mine"' in page
+    assert reverse("offerings:calendar") in client.get(reverse("offerings:tasks")).content.decode()
+
+
+def test_calendar_shows_only_request_appointments_and_task_assignment(
+    ctx, make_role, make_membership, org_tree
+):
+    from datetime import UTC, datetime
+
+    from apps.changes.models import Change
+    from apps.incidents.models import Incident
+    from apps.offerings.models import OfferingStep, OfferingTask
+    from apps.people.models import Person
+    from apps.problems.models import Problem
+    from apps.requests.models import Appointment, Request
+
+    client = ctx["client"]
+    person = Person.objects.get(user_id=client.session["_auth_user_id"])
+    make_membership(
+        person, org_tree["parish_a"],
+        make_role(permissions=["request.view", "incident.view", "problem.view", "change.view"]),
+    )
+    service = ctx["cemetery"]
+    subjects = (
+        (Request.objects.create(service=service, title="Request"), "requests:detail"),
+        (Incident.objects.create(service=service, title="Incident"), "incidents:detail"),
+        (Problem.objects.create(service=service, title="Problem"), "problems:detail"),
+        (Change.objects.create(service=service, title="Change"), "changes:detail"),
+    )
+    for subject, _route in subjects:
+        Appointment.objects.create(subject=subject, title=subject.title,
+                                   starts_at=datetime(2026, 12, 2, 10, tzinfo=UTC))
+    offering = ServiceOffering.objects.create(service=service, name="Assigned offering")
+    step = OfferingStep.objects.create(offering=offering, code="work", name="Work", order=1)
+    execution = OfferingExecution.objects.create(offering=offering, subject=subjects[0][0])
+    task = OfferingTask.objects.create(execution=execution, step=step, title="Work", assigned_to=person)
+    Appointment.objects.create(subject=subjects[0][0], task=task, title="Assigned",
+                               starts_at=datetime(2026, 12, 2, 11, tzinfo=UTC))
+    session = client.session
+    session["service_context"] = {"pk": service.pk, "role": ctx["role"].code}
+    session.save()
+    url = reverse("offerings:calendar_events")
+    params = {"start": "2026-12-01", "end": "2026-12-04"}
+    events = client.get(url, params).json()
+    # Only requests: incidents, problems and changes keep their dates on their own page.
+    assert {event["title"] for event in events} == {"Request", "Assigned"}
+    request_event = next(event for event in events if event["title"] == "Request")
+    assert request_event["url"] == reverse("requests:detail", args=[subjects[0][0].pk])
+    assert [event["title"] for event in client.get(url, {**params, "scope": "mine"}).json()] == [
+        "Assigned"
+    ]
+
+
+def test_calendar_event_sla_duration_and_range_overlap(
+    ctx, make_role, make_membership, org_tree
+):
+    from datetime import date
+
+    _grant_request_view(ctx, make_role, make_membership, org_tree)
+    _recurring_request(ctx["cemetery"], "Four days", date(2026, 11, 29), sla=4 * 24 * 60)
+    _recurring_request(ctx["cemetery"], "Just outside", date(2026, 11, 27), sla=4 * 24 * 60)
+    _recurring_request(ctx["cemetery"], "Partial day", date(2026, 12, 3), sla=24 * 60 + 1)
+    _recurring_request(ctx["cemetery"], "At exclusive end", date(2026, 12, 4), sla=4 * 24 * 60)
+    _select_service(ctx, ctx["cemetery"])
     response = ctx["client"].get(
         reverse("offerings:calendar_events"), {"start": "2026-12-01", "end": "2026-12-04"}
     )
@@ -637,21 +759,14 @@ def test_calendar_event_sla_duration_and_range_overlap(ctx):
     ]
 
 
-def test_calendar_event_sla_clamps_to_representable_dates(ctx):
+def test_calendar_event_sla_clamps_to_representable_dates(
+    ctx, make_role, make_membership, org_tree
+):
     from datetime import date
 
-    ServiceOffering.objects.create(
-        name="Long SLA",
-        service=ctx["cemetery"],
-        status=OfferingStatus.ACTIVE,
-        on_schedule=True,
-        recurrence_start=date(9998, 12, 1),
-        recurrence_frequency="YEARLY",
-        sla_minutes=2_147_483_647,
-    )
-    session = ctx["client"].session
-    session["service_context"] = {"pk": ctx["cemetery"].pk, "role": ctx["role"].code}
-    session.save()
+    _grant_request_view(ctx, make_role, make_membership, org_tree)
+    _recurring_request(ctx["cemetery"], "Long SLA", date(9998, 12, 1), sla=2_147_483_647)
+    _select_service(ctx, ctx["cemetery"])
     response = ctx["client"].get(
         reverse("offerings:calendar_events"), {"start": "9998-12-01", "end": "9998-12-31"}
     )
@@ -1219,3 +1334,120 @@ def test_step_type_is_inferred_not_typed():
         StepType.APPROVAL,
         StepType.TASK,
     ]
+
+
+# ------------------------------------------------------- flowchart editor
+def _editor_dialog(body):
+    return json.loads(
+        body.split('id="editor-dialog" type="application/json">')[1].split("</script>")[0]
+    )
+
+
+def test_new_offering_asks_form_or_flowchart(ctx):
+    body = ctx["client"].get(reverse("offerings:index")).content.decode()
+    assert 'data-choice-dialog="editor-dialog"' in body
+    dialog = _editor_dialog(body)
+    create = reverse("offerings:create")
+    assert [(c["value"], c["href"]) for c in dialog["choices"]] == [
+        ("form", create),
+        ("flow", f"{create}?editor=flow"),
+    ]
+    assert all(c["icon"].startswith("<") for c in dialog["choices"])  # inline SVG paths
+    assert 'id="app-dialog-choice"' in body  # the shared dialogs are on every page
+
+
+def test_flow_editor_renders_canvas_instead_of_list_and_preview(ctx):
+    body = ctx["client"].get(reverse("offerings:create") + "?editor=flow").content.decode()
+    assert 'id="flow-canvas"' in body and "drawflow.min.js" in body
+    assert 'id="offering-preview"' not in body
+    assert 'name="editor" id="id_editor" value="flow"' in body
+    assert reverse("offerings:create") + '"' in body  # «Switch to form»
+
+    body = ctx["client"].get(reverse("offerings:create")).content.decode()
+    assert 'id="flow-canvas"' not in body and 'id="offering-preview"' in body
+    assert "?editor=flow" in body  # «Switch to flowchart»
+
+
+def test_flow_editor_saves_positions_and_returns_to_flowchart(ctx):
+    plan = _plan(ctx)
+    plan[0]["position"] = {"x": 320.4, "y": 80}
+    plan[1]["position"] = {"x": "bad", "y": 1}
+    layout = json.dumps({"start": {"x": 10, "y": 20}, "end": {"x": 900, "y": 20}, "x": 1})
+    response = _post(ctx, reverse("offerings:create"), plan, editor="flow", flow_layout=layout)
+    offering = ServiceOffering.objects.get(name="Realizar um funeral")
+    assert response.url == reverse("offerings:edit", args=[offering.pk]) + "?editor=flow"
+    positions = {s.code: s.position for s in offering.steps.all()}
+    assert positions == {
+        "start": {"x": 10.0, "y": 20.0},
+        "validate": {"x": 320.4, "y": 80.0},
+        "burial": {},  # invalid → laid out automatically by the editor
+        "notify": {},
+        "end": {"x": 900.0, "y": 20.0},
+    }
+
+    body = ctx["client"].get(response.url).content.decode()
+    definition = json.loads(
+        body.split('id="editor-definition" type="application/json">')[1].split("</script>")[0]
+    )
+    assert definition[0]["position"] == {"x": 320.4, "y": 80.0}
+    layout = json.loads(
+        body.split('id="editor-layout" type="application/json">')[1].split("</script>")[0]
+    )
+    assert layout == {"start": {"x": 10.0, "y": 20.0}, "end": {"x": 900.0, "y": 20.0}}
+
+
+def test_form_editor_keeps_the_flowchart_layout(ctx):
+    plan = _plan(ctx)
+    plan[0]["position"] = {"x": 300, "y": 60}
+    layout = json.dumps({"start": {"x": 5, "y": 5}})
+    _post(ctx, reverse("offerings:create"), plan, editor="flow", flow_layout=layout)
+    offering = ServiceOffering.objects.get(name="Realizar um funeral")
+    # The form editor posts the positions it was given back, and no layout field.
+    plan[0]["name"] = "Validar"
+    _post(ctx, reverse("offerings:edit", args=[offering.pk]), plan)
+    positions = {s.code: s.position for s in offering.steps.all()}
+    assert positions["start"] == {"x": 5.0, "y": 5.0}
+    assert positions["validate"] == {"x": 300.0, "y": 60.0}
+
+
+def test_new_version_copies_positions_and_opens_the_chosen_editor(ctx):
+    plan = _plan(ctx)
+    plan[0]["position"] = {"x": 300, "y": 60}
+    _post(ctx, reverse("offerings:create"), plan, action="publish")
+    v1 = ServiceOffering.objects.get(name="Realizar um funeral")
+    body = ctx["client"].get(reverse("offerings:detail", args=[v1.pk])).content.decode()
+    assert 'data-choice-dialog="editor-dialog" data-choice-input="editor"' in body
+
+    response = ctx["client"].post(
+        reverse("offerings:new_version", args=[v1.pk]), {"editor": "flow"}
+    )
+    v2 = ServiceOffering.objects.get(name="Realizar um funeral", version=2)
+    assert response.url == reverse("offerings:edit", args=[v2.pk]) + "?editor=flow"
+    assert v2.steps.get(code="validate").position == {"x": 300.0, "y": 60.0}
+
+
+def test_draft_detail_confirms_delete_in_a_dialog(ctx):
+    _post(ctx, reverse("offerings:create"), _plan(ctx))
+    offering = ServiceOffering.objects.get(name="Realizar um funeral")
+    body = ctx["client"].get(reverse("offerings:detail", args=[offering.pk])).content.decode()
+    assert 'data-confirm-variant="danger"' in body
+    assert "return confirm(" not in body
+    assert f'href="{reverse("offerings:edit", args=[offering.pk])}" data-choice-dialog' in body
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ({"x": 1, "y": 2.25}, {"x": 1.0, "y": 2.2}),
+        ({"x": "3", "y": "4"}, {"x": 3.0, "y": 4.0}),
+        ({"x": 1}, {}),
+        ({"x": "nan", "y": 1}, {}),
+        ({"x": 1e9, "y": 1}, {}),
+        ([1, 2], {}),
+        (None, {}),
+    ],
+)
+def test_parse_position(raw, expected):
+    from apps.offerings.builder import parse_position
+
+    assert parse_position(raw) == expected

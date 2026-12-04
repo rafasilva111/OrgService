@@ -4,9 +4,9 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.changes.models import Change, ChangeStatus, RiskLevel
 from apps.common.breadcrumbs import BreadcrumbsMixin
-from apps.common.mixins import PermissionRequiredMixin, ScopedDetailView, service_filter_choices
+from apps.common.mixins import PermissionRequiredMixin, ScopedDetailView
 from apps.common.tables.config import Column, Filter, FilterKind, TableConfig
-from apps.common.tables.filters import organization_column
+from apps.common.tables.filters import organization_column, service_column
 from apps.common.tables.views import TableView
 
 
@@ -22,18 +22,7 @@ class ChangeListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView):
                 key="organization.name",
                 lookups=("service__organization__path", "organization__path"),
             ),
-            Column(
-                "service.name",
-                _("Service"),
-                sortable=True,
-                searchable=True,
-                filter=Filter(
-                    FilterKind.CHOICE,
-                    param="service",
-                    lookup="service_id",
-                    choices_callable=service_filter_choices,
-                ),
-            ),
+            service_column(),
             Column(
                 "status",
                 _("Status"),
@@ -90,6 +79,9 @@ class ChangeDetailView(BreadcrumbsMixin, ScopedDetailView):
         return super().get_queryset().select_related("service", "organization")
 
     def get_context_data(self, **kwargs):
+        from apps.requests.models import Appointment
+
         ctx = super().get_context_data(**kwargs)
+        ctx["subject_appointments"] = list(Appointment.of(self.object))
         ctx["approvals"] = self.object.approvals.select_related("approver", "role")
         return ctx

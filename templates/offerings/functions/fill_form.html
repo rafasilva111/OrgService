@@ -1,0 +1,5 @@
+{% extends "offerings/functions/_card.html" %}{% load ui %}{# «Preencher formulário»: the answers, one row per question. #}
+{% block body %}
+{% with rows=task|step_form_rows %}{% if rows %}{% include "requests/_step_form_values.html" with rows=rows compact=True %}{% endif %}{% endwith %}
+{{ block.super }}
+{% endblock %}

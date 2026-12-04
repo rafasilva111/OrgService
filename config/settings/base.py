@@ -15,10 +15,58 @@ environment variables always take precedence over ``.env`` entries.
 
 from pathlib import Path
 
-from .env import get_str
+from .env import get_bool, get_str
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 CELERY_BROKER_URL = get_str("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+# Long jobs (OCR): acknowledged only once finished, so a worker that dies
+# mid-task does not lose it; each process takes one task at a time.
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 3600}
+# Queuing must not hold up a web request: with Redis unreachable, give up after
+# ~1 s (the engine records it on the task) instead of retrying for long.
+CELERY_TASK_PUBLISH_RETRY_POLICY = {
+    "max_retries": 2,
+    "interval_start": 0,
+    "interval_step": 0.5,
+    "interval_max": 0.5,
+}
+CELERY_TASK_SOFT_TIME_LIMIT = 10 * 60
+CELERY_TASK_TIME_LIMIT = 11 * 60
+# --- Live refresh (Django Channels over WebSockets) ---------------------------
+# Daphne serves HTTP and WebSockets. The channel layer carries «execution
+# changed» events from web processes and Celery workers to the browsers
+# watching; same Redis as Celery, database 1.
+ASGI_APPLICATION = "config.asgi.application"
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [
+                {
+                    "address": get_str("CHANNEL_LAYER_URL", "redis://localhost:6379/1"),
+                    # The read timeout must be longer than channels_redis's
+                    # blocking pop (5 s), or idle sockets time out.
+                    "socket_timeout": 15,
+                    "socket_connect_timeout": 5,
+                },
+            ],
+        },
+    },
+}
+
+# Document extraction for step functions: ocr_service in-process (RapidOCR +
+# label rules, no AI). EXTRACTOR_ENABLED=0 leaves scans unread and blocks the
+# «Extrair dados dos documentos» step until it is restarted.
+EXTRACTOR_ENABLED = get_bool("EXTRACTOR_ENABLED", True)
+# Run tasks inside the web process instead (no Redis/worker needed).
+CELERY_TASK_ALWAYS_EAGER = get_bool("CELERY_TASK_ALWAYS_EAGER", False)
 CELERY_BEAT_SCHEDULE = {
     "process-recurring-offerings": {
         "task": "apps.offerings.tasks.process_recurring_offerings",
@@ -29,6 +77,8 @@ CELERY_BEAT_SCHEDULE = {
 # --- Application definition -------------------------------------------------
 
 INSTALLED_APPS = [
+    # Daphne first: ``runserver`` then serves HTTP and WebSockets (config/asgi.py).
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -38,6 +88,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Third party
     "django_extensions",
+    "channels",
     # Domain apps
     "apps.access",
     "apps.audit",
@@ -56,6 +107,8 @@ INSTALLED_APPS = [
     "apps.resources",
     "apps.services",
     "apps.offerings",
+    "apps.notifications",
+    "apps.documents",
 ]
 
 MIDDLEWARE = [
@@ -65,6 +118,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.common.permission_cache.PermissionCacheMiddleware",
     "apps.audit.middleware.AuditRequestMiddleware",
     "apps.profiles.middleware.UserLanguageMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

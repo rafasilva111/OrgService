@@ -24,7 +24,13 @@ from apps.organizations.models import (
 from apps.requests.models import Request, RequestStatus
 from apps.services.models import ServiceActor
 
-CLOSED_STATUSES = (RequestStatus.RESOLVED, RequestStatus.CLOSED, RequestStatus.CANCELLED)
+# Not open: finished, or scheduled ahead for a recurring offering (not started yet).
+CLOSED_STATUSES = (
+    RequestStatus.SCHEDULED,
+    RequestStatus.DONE,
+    RequestStatus.CLOSED,
+    RequestStatus.CANCELLED,
+)
 
 
 def parent_subtree_path(view, pk: str) -> str | None:
@@ -230,7 +236,7 @@ class MembershipListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView):
 
 
 class OrganizationCreateForm(forms.ModelForm):
-    """New organization; parents are scoped to organizations the user may see."""
+    """New organization; parents are limited to where the user may create one."""
 
     class Meta:
         model = Organization
@@ -241,7 +247,7 @@ class OrganizationCreateForm(forms.ModelForm):
         if getattr(user, "is_superuser", False):
             choices = Organization.objects.all()
         else:
-            choices = Organization.objects.visible_to(user, "organization.view")
+            choices = Organization.objects.visible_to(user, "organization.create")
         self.fields["parent"].queryset = choices
         self.fields["parent"].label = _("Parent organization")
         self.fields["parent"].help_text = _("Leave empty for a root organization.")
@@ -263,7 +269,7 @@ class OrganizationCreateView(CatalogCreateView):
 class OrganizationActivateView(LifecycleActionView):
     model = Organization
     perm_code = "organization.manage"
-    scope_action = "organization.view"
+    scoped = True
     verb = "activate"
     success_message = _("Organization activated.")
     redirect_url_name = "organizations:index"
@@ -272,7 +278,7 @@ class OrganizationActivateView(LifecycleActionView):
 class OrganizationDeactivateView(LifecycleActionView):
     model = Organization
     perm_code = "organization.manage"
-    scope_action = "organization.view"
+    scoped = True
     verb = "deactivate"
     success_message = _("Organization deactivated.")
     redirect_url_name = "organizations:index"
@@ -281,7 +287,7 @@ class OrganizationDeactivateView(LifecycleActionView):
 class OrganizationDeleteView(LifecycleActionView):
     model = Organization
     perm_code = "organization.delete"
-    scope_action = "organization.view"
+    scoped = True
     verb = "delete"
     success_message = _("Organization deleted.")
     redirect_url_name = "organizations:index"

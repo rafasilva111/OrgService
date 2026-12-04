@@ -1,0 +1,46 @@
+{% comment %}
+Keep the place after a button: a form posted on a page that comes back to the same page
+(«Terminar», «Assumir», «Guardar»…) scrolls back to where it was, not to the top. When the
+form is inside a [data-scroll-anchor] (a step card), that element comes back to the same
+spot on the screen even if what's above it changed; otherwise the same scroll position.
+Submits that don't load a page (htmx, a dialog still asking) and other pages are left alone.
+{% endcomment %}
+<script>
+(function () {
+  var KEY = "keep-scroll";
+  // Bubble phase on window, registered last: a submit someone stopped (htmx, AppDialog) isn't kept.
+  window.addEventListener("submit", function (e) {
+    if (e.defaultPrevented) return;
+    var form = e.target;
+    var anchor = form.closest && form.closest("[data-scroll-anchor]");
+    var state = { path: location.pathname, y: window.scrollY, at: Date.now() };
+    if (anchor) {
+      state.anchor = anchor.getAttribute("data-scroll-anchor");
+      state.top = anchor.getBoundingClientRect().top;
+    }
+    try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (err) { /* private mode */ }
+  });
+
+  window.addEventListener("load", function () {
+    var raw;
+    try { raw = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch (err) { return; }
+    if (!raw) return;
+    var state;
+    try { state = JSON.parse(raw); } catch (err) { return; }
+    if (!state || state.path !== location.pathname || Date.now() - state.at > 30000 || location.hash) return;
+    var find = function () { return state.anchor && document.querySelector('[data-scroll-anchor="' + CSS.escape(state.anchor) + '"]'); };
+    var place = function () {
+      var el = find();
+      var y = el ? window.scrollY + el.getBoundingClientRect().top - state.top : state.y;
+      window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
+    };
+    // The page may still settle (Alpine, messages, live panels): place it again a few
+    // times, unless the person scrolls first.
+    var stop = false;
+    var mine = function () { stop = true; };
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) { window.addEventListener(t, mine, { once: true, passive: true }); });
+    requestAnimationFrame(place);
+    [60, 150, 300, 500, 800].forEach(function (ms) { setTimeout(function () { if (!stop) place(); }, ms); });
+  });
+})();
+</script>

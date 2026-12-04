@@ -1,4 +1,4 @@
-"""Breadcrumb support for class-based views (apex-inspired)."""
+"""Breadcrumb support for class-based views."""
 
 from typing import Any
 

@@ -1,4 +1,4 @@
-"""Dashboard views (apex-inspired "live pictures" over the domain data).
+"""Dashboard views ("live pictures" over the domain data).
 
 Three surfaces:
   * Executive overview   — platform-wide numbers scoped to the user;
@@ -9,7 +9,6 @@ Every count is computed from an authz-scoped queryset (``visible_to``), so the
 page always shows exactly what the user is allowed to see.
 """
 
-import json
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -35,8 +34,10 @@ from apps.requests.models import Request, RequestStatus
 from apps.resources.models import Resource
 from apps.services.models import ServiceStatus
 
+# Not open: finished, or scheduled ahead for a recurring offering (not started yet).
 CLOSED_STATUSES = (
-    RequestStatus.RESOLVED,
+    RequestStatus.SCHEDULED,
+    RequestStatus.DONE,
     RequestStatus.CLOSED,
     RequestStatus.CANCELLED,
 )
@@ -181,33 +182,48 @@ class SetOrganizationContextView(LoginRequiredMixin, View):
 
 
 # ---------------------------------------------------------------------------
-# Chart builders (plain dicts → json.dumps → ApexCharts config)
+# Chart builders (plain dicts → |json_script in the template → Chart.js config)
 # ---------------------------------------------------------------------------
 
 
 def _donut(values, labels):
     return {
-        "chart": {"type": "donut", "height": 280},
-        "series": values,
-        "labels": labels,
-        "colors": CHART_COLORS,
-        "legend": {"position": "bottom"},
-        "plotOptions": {"pie": {"donut": {"size": "70%"}}},
-        "dataLabels": {"enabled": True},
+        "type": "doughnut",
+        "data": {
+            "labels": labels,
+            "datasets": [{"data": values, "backgroundColor": CHART_COLORS, "borderWidth": 0}],
+        },
+        "options": {
+            "maintainAspectRatio": False,
+            "cutout": "70%",
+            "plugins": {"legend": {"position": "bottom"}},
+        },
     }
 
 
 def _bar(categories, series, name):
     return {
-        "chart": {"type": "bar", "height": 280, "toolbar": {"show": False}},
-        "series": [{"name": str(name), "data": series}],
-        "xaxis": {
-            "categories": categories,
-            "labels": {"rotate": -45, "rotateAlways": True, "hideOverlappingLabels": True},
+        "type": "bar",
+        "data": {
+            "labels": categories,
+            "datasets": [
+                {
+                    "label": str(name),
+                    "data": series,
+                    "backgroundColor": CHART_COLORS[0],
+                    "borderRadius": 4,
+                    "barPercentage": 0.55,
+                }
+            ],
         },
-        "colors": CHART_COLORS[:1],
-        "plotOptions": {"bar": {"borderRadius": 4, "columnWidth": "55%"}},
-        "dataLabels": {"enabled": False},
+        "options": {
+            "maintainAspectRatio": False,
+            "plugins": {"legend": {"display": False}},
+            "scales": {
+                "x": {"grid": {"display": False}, "ticks": {"maxRotation": 45, "minRotation": 45}},
+                "y": {"beginAtZero": True, "ticks": {"precision": 0}},
+            },
+        },
     }
 
 
@@ -249,37 +265,6 @@ def _visible_people(user):
 # ---------------------------------------------------------------------------
 # Executive overview
 # ---------------------------------------------------------------------------
-
-
-class ProtectedOverview(BreadcrumbsMixin, PermissionRequiredMixin, TemplateView):
-    template_name = "dashboard/protected_overview.html"
-    platform_codes = ("dashboard.aggregate",)
-    breadcrumb_title = _("Protected overview")
-
-    def get_context_data(self, **kwargs):
-        from apps.requests.views import visible_requests
-
-        ctx = super().get_context_data(**kwargs)
-        user = self.request.user
-        domains = (
-            (_("Requests"), Request, "request.view"),
-            (_("Incidents"), Incident, "incident.view"),
-            (_("Problems"), Problem, "problem.view"),
-            (_("Changes"), Change, "change.view"),
-        )
-        reports = []
-        for label, model, permission in domains:
-            records = model.objects.visible_to(user, "dashboard.aggregate")
-            visible = (
-                visible_requests(user)
-                if model is Request
-                else model.objects.visible_to(user, permission)
-            )
-            total = records.count()
-            disclosable = total >= 5 and not records.filter(pk__in=visible).exists()
-            reports.append({"label": label, "value": total if disclosable else None})
-        ctx["reports"] = reports
-        return ctx
 
 
 class ExecutiveDashboard(BreadcrumbsMixin, PermissionRequiredMixin, TemplateView):
@@ -345,7 +330,7 @@ class ExecutiveDashboard(BreadcrumbsMixin, PermissionRequiredMixin, TemplateView
         changes = Change.objects.visible_to(user, "change.view")
         offerings = ServiceOffering.objects.visible_to(user, "offering.view")
         resources = Resource.objects.visible_to(user, "resource.view")
-        from apps.offerings.views import execution_visible_services
+        from apps.offerings.selectors import execution_visible_services
 
         executions = OfferingExecution.objects.filter(
             offering__service__in=execution_visible_services(user)
@@ -413,8 +398,8 @@ class ExecutiveDashboard(BreadcrumbsMixin, PermissionRequiredMixin, TemplateView
             },
         ]
 
-        ctx["requests_chart"] = json.dumps(_requests_by_status_chart(requests, RequestStatus))
-        ctx["trend_chart"] = json.dumps(_requests_trend_chart(requests))
+        ctx["requests_chart"] = _requests_by_status_chart(requests, RequestStatus)
+        ctx["trend_chart"] = _requests_trend_chart(requests)
         ctx["service_health"] = list(
             services.exclude(status=ServiceStatus.RETIRED)
             .values("status")
@@ -479,7 +464,7 @@ class OrganizationDashboard(BreadcrumbsMixin, PermissionRequiredMixin, TemplateV
         changes = Change.objects.visible_to(user, "change.view").filter(
             Q(service__organization_id__in=desc_ids) | Q(organization_id__in=desc_ids)
         )
-        from apps.offerings.views import execution_visible_services
+        from apps.offerings.selectors import execution_visible_services
 
         executions = OfferingExecution.objects.filter(
             offering__service_id__in=service_ids,
@@ -542,11 +527,11 @@ class OrganizationDashboard(BreadcrumbsMixin, PermissionRequiredMixin, TemplateV
                 "label": _("Executions"),
                 "value": executions.count(),
                 "icon": "executions",
-                "url": _list_url("offerings:executions", organization=org.pk),
+                "url": _list_url("offerings:tasks", scope="organization", organization=org.pk),
             },
         ]
-        ctx["requests_chart"] = json.dumps(_requests_by_status_chart(requests, RequestStatus))
-        ctx["trend_chart"] = json.dumps(_requests_trend_chart(requests))
+        ctx["requests_chart"] = _requests_by_status_chart(requests, RequestStatus)
+        ctx["trend_chart"] = _requests_trend_chart(requests)
         ctx["org_services"] = services.select_related("organization").order_by("name")[:10]
         ctx["open_requests"] = (
             requests.exclude(status__in=CLOSED_STATUSES)
@@ -622,11 +607,11 @@ class ServiceDashboard(BreadcrumbsMixin, PermissionRequiredMixin, TemplateView):
                 "label": _("Incident Executions"),
                 "value": len(tasks),
                 "icon": "executions",
-                "url": _list_url("offerings:executions", service=service.pk, status="RUNNING"),
+                "url": _list_url("offerings:tasks", scope="service", service=service.pk),
             },
         ]
-        ctx["requests_chart"] = json.dumps(_requests_by_status_chart(requests, RequestStatus))
-        ctx["trend_chart"] = json.dumps(_requests_trend_chart(requests))
+        ctx["requests_chart"] = _requests_by_status_chart(requests, RequestStatus)
+        ctx["trend_chart"] = _requests_trend_chart(requests)
         ctx["open_requests"] = (
             requests.exclude(status__in=CLOSED_STATUSES)
             .select_related("offering__offering_type")

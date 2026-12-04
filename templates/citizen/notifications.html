@@ -1,0 +1,42 @@
+{% extends "citizen/base.html" %}
+{% load i18n ui %}
+{% block title %}{% translate 'Notifications' %}{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">{% translate 'Notifications' %}</h1>
+    <p class="mt-1 text-sm text-slate-500">{% translate 'News about your requests.' %}</p>
+  </div>
+  {% if notifications %}
+  <form method="post" action="{% url 'notifications:read_all' %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{% url 'citizen:notifications' %}">
+    <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{% translate 'Mark all as read' %}</button>
+  </form>
+  {% endif %}
+</div>
+<ul data-live-notifications class="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
+  {% for n in notifications %}
+  <li class="flex items-start gap-3 px-5 py-4 {% if not n.read_at %}bg-teal-50/40{% endif %}">
+    <span class="mt-1.5 size-2 shrink-0 rounded-full {% if n.read_at %}bg-transparent{% else %}bg-teal-600{% endif %}" aria-hidden="true"></span>
+    <div class="min-w-0 flex-1">
+      {% if n.url %}<a href="{% url 'notifications:open' n.pk %}?back=citizen" class="whitespace-pre-line text-sm font-medium text-slate-800 hover:text-teal-700 hover:underline">{{ n.text }}</a>
+      {% else %}<p class="whitespace-pre-line text-sm text-slate-800">{{ n.text }}</p>{% endif %}
+      <p class="mt-1 text-xs text-slate-500" title="{{ n.created_at|date:'SHORT_DATETIME_FORMAT' }}">{% blocktranslate with since=n.created_at|timesince %}{{ since }} ago{% endblocktranslate %}</p>
+    </div>
+    {% if not n.read_at %}
+    <form method="post" action="{% url 'notifications:read' n.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'citizen:notifications' %}">
+      <button class="text-xs font-medium text-teal-700 hover:text-teal-900">{% translate 'Mark as read' %}</button>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'notifications:delete' n.pk %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'citizen:notifications' %}">
+      <button class="grid size-8 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-red-600" title="{% translate 'Delete notification' %}" aria-label="{% translate 'Delete notification' %}">{% icon "trash" class_name="size-4" %}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% empty %}
+  <li class="px-5 py-8 text-center text-sm text-slate-500">{% translate 'No notifications yet.' %}</li>
+  {% endfor %}
+</ul>
+{% endblock %}

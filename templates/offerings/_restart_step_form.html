@@ -1,0 +1,7 @@
+{% load i18n ui %}{# «Restart step» (with confirmation). In a row of buttons it goes right (ml-auto); pass extra_class to place it. #}
+<form method="post" action="{% url 'offerings:task_action' task.pk %}" class="{{ extra_class|default:'ml-auto' }}"
+      data-confirm="{{ _('The open task, this step’s previous tasks and every step after it are deleted, and the step runs again from the start.') }}"
+      data-confirm-title="{{ _('Restart this step?') }}" data-confirm-ok="{{ _('Restart step') }}">
+  {% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
+  <button name="action" value="restart" class="{% task_button 'amber' %}">↻ {% translate 'Restart step' %}</button>
+</form>

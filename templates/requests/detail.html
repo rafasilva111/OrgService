@@ -7,33 +7,59 @@
 {% block content %}
 <div class="space-y-6{% if not execution %} xl:w-[calc((100%-1.5rem)/2)]{% endif %}">
   <div class="flex flex-wrap items-end justify-between gap-3">
-    <div class="space-y-3">
+    <div class="space-y-3" data-live="summary">
       <div class="flex flex-wrap items-center gap-2">
         <h1 class="text-lg font-semibold text-zinc-900">{{ req.title }}</h1>
-        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset {{ req.status|pill_class }}">{{ req.get_status_display }}</span>
+        {# «A aguardar» says why: the current task's pause reason (approval, scheduled date…). #}
+        <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset {{ req.status|pill_class }}">{{ req.get_status_display }}{% if req.status == "WAITING" and current_task.current_pause %} · {{ current_task.current_pause.detail_label }}{% endif %}</span>
         <span class="rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset {{ req.priority|pill_class }}">{{ req.get_priority_display }}</span>
       </div>
       <dl class="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
         <div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Service' %}</dt><dd class="font-medium text-zinc-800">{{ req.service.name }}</dd></div>
         <div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Service Offering' %}</dt><dd class="font-medium text-zinc-800">{% if req.offering %}<a href="{% url 'offerings:detail' req.offering.pk %}" class="text-indigo-600 hover:text-indigo-800">{{ req.offering.name }}</a>{% else %}—{% endif %}</dd></div>
-        {% if execution %}<div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Execution' %}</dt><dd><a href="{% url 'offerings:execution_detail' execution.pk %}" class="font-medium text-indigo-600 hover:text-indigo-800">#{{ execution.pk }} · {{ execution.get_status_display }}</a></dd></div>{% endif %}
+        {# The execution is shown on this page (its URL redirects here): no link. #}
+        {% if execution %}<div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Execution' %}</dt><dd class="font-medium text-zinc-800">#{{ execution.pk }} · {{ execution.get_status_display }}</dd></div>{% endif %}
         <div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Type' %}</dt><dd class="font-medium text-zinc-800">{{ req.offering.offering_type.name|default:"—" }}</dd></div>
         <div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Requester' %}</dt><dd class="font-medium text-zinc-800">{% if req.requester and req.requester.deleted_at == None and req.requester.person_type != "SYSTEM" %}<a href="{% url 'people:detail' req.requester.pk %}" class="font-medium text-indigo-600 hover:text-indigo-800">{{ req.requester }}</a>{% else %}{{ req.requester|default:"—" }}{% endif %}</dd></div>
         <div class="flex gap-2"><dt class="w-24 shrink-0 text-zinc-500">{% translate 'Current step' %}</dt><dd class="font-medium text-zinc-800">{{ execution.current_step.name|default:"—" }}{% if current_task %} <span class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ current_task.status|pill_class }}">{{ current_task.get_status_display }}</span><div class="mt-1 text-xs font-normal text-zinc-500">{% translate 'Assigned to' %}: {% if current_task.assigned_to %}{{ current_task.assigned_to }}{% else %}{% translate 'Unassigned' %}{% endif %}</div>{% endif %}</dd></div>
         <div class="flex gap-2"><dt class="w-24 text-zinc-500">{% translate 'Created' %}</dt><dd class="text-zinc-700">{{ req.created_at|date:"M j, Y H:i" }}</dd></div>
         {% if final_deadline %}<div class="flex gap-2"><dt class="w-24 shrink-0 text-zinc-500">{% translate 'Final deadline' %}</dt><dd class="text-zinc-700">{{ final_deadline|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
+        {% if execution.completed_at %}<div class="flex gap-2"><dt class="w-24 shrink-0 text-zinc-500">{% translate 'Completed' %}</dt><dd class="text-zinc-700">{{ execution.completed_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>{% endif %}
       </dl>
     </div>
     <div class="flex items-center gap-2">
       <a href="{% url 'requests:index' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">&larr; {% translate 'Requests' %}</a>
+      {% if can_edit %}<a href="{% url 'requests:edit' req.pk %}" class="rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-50">✎ {% translate 'Edit' %}</a>{% endif %}
     </div>
   </div>
 
   <div class="{% if execution %}grid items-start gap-6 xl:grid-cols-2{% endif %}">
   <div class="min-w-0 space-y-6">
   {% include "requests/_answers.html" %}
+  {% if step_forms %}
+  <section class="rounded-xl border border-zinc-200 bg-white shadow-sm" data-step-forms>
+    <div class="border-b border-zinc-100 px-5 py-3">
+      <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Process data' %}</h2>
+      <p class="mt-0.5 text-xs text-zinc-500">{% translate 'Filled in on the steps while the request runs.' %}</p>
+    </div>
+    <div class="divide-y divide-zinc-100">
+      {% for f in step_forms %}
+      <div class="space-y-2 px-5 py-3">
+        <p class="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          <span class="text-sm font-medium text-zinc-800">{{ f.step.name }}</span>
+          <span class="rounded-full px-2 py-0.5 ring-1 ring-inset {% if f.public %}bg-indigo-50 text-indigo-700 ring-indigo-200{% else %}bg-zinc-100 text-zinc-600 ring-zinc-200{% endif %}">{% if f.public %}{% translate 'Public' %}{% else %}{% translate 'Internal' %}{% endif %}</span>
+          {% if f.decision == "approved" %}<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-1 ring-inset ring-emerald-200">✓ {% translate 'Approved' %}</span>{% elif f.decision == "rejected" %}<span class="rounded-full bg-red-50 px-2 py-0.5 text-red-700 ring-1 ring-inset ring-red-200">✕ {% translate 'Rejected' %}</span>{% endif %}
+          {% if f.by %}<span>{{ f.by }}{% if f.at %} · {{ f.at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}</span>{% endif %}
+        </p>
+        {% include "requests/_step_form_values.html" with rows=f.rows %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  {% if subject_appointments %}{% include "common/_scheduled_dates.html" %}{% endif %}
 
-  {% if execution %}{% include "offerings/_execution_log.html" %}{% endif %}
+  {% if execution %}<div data-live="log">{% include "offerings/_execution_log.html" %}</div>{% endif %}
   {% if not execution %}
   <div class="rounded-xl border border-zinc-200 bg-white shadow-sm">
     <h2 class="border-b border-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-800">{% translate 'Timeline' %}</h2>
@@ -50,7 +76,8 @@
   </div>
   {% endif %}
   </div>
-  {% if execution %}<aside class="min-w-0">{% include "offerings/_execution_steps.html" %}</aside>{% endif %}
+  {% if execution %}<aside class="min-w-0" data-live="steps">{% include "offerings/_execution_steps.html" %}</aside>{% endif %}
   </div>
 </div>
+{% if execution %}{% include "offerings/_live_updates.html" %}{% endif %}
 {% endblock content %}

@@ -23,7 +23,7 @@ def offering_totals(executions, start, end):
     current_blocked = OfferingTask.objects.filter(
         execution_id=OuterRef("pk"),
         step_id=OuterRef("current_step_id"),
-        status=TaskStatus.BLOCKED,
+        status=TaskStatus.FAILED,
     )
     started = Q(started_at__gte=start, started_at__lte=end)
     completed = Q(status=ExecutionStatus.COMPLETED, completed_at__gte=start, completed_at__lte=end)

@@ -1,0 +1,22 @@
+{% extends "offerings/functions/_card.html" %}{% load i18n ui %}{% comment %}
+A paused task: the same card as a step function's (offerings/functions/_card.html).
+Context: task, pause (its current pause activity). «Editar pausa» opens the pause form.
+{% endcomment %}
+{% block attrs %}data-pause-info{% endblock %}
+{% block summary %}{% translate 'Paused' %} · {{ pause.created_at|date:"SHORT_DATETIME_FORMAT" }}{% endblock %}
+{% block primary %}{% if task.can_pause_resume %}
+<button type="button" @click="pausing = !pausing" :aria-expanded="pausing.toString()" aria-controls="pause-form-{{ task.pk }}"
+        class="{% status_box_button 'amber' %}">{% translate 'Edit pause' %}</button>
+{% endif %}{% endblock %}
+{% block body %}
+<ul class="mt-2 space-y-2">
+  <li class="rounded-md border border-zinc-200 bg-white">
+    <div class="flex items-center gap-3 rounded-md px-3 py-2">
+      <span class="min-w-0 flex-1">
+        <span class="block truncate font-medium text-zinc-800">{{ pause.detail_label }}</span>
+        {% if pause.actor %}<span class="block truncate text-[11px] text-zinc-400">{{ pause.actor }}</span>{% endif %}
+      </span>
+    </div>
+  </li>
+</ul>
+{% endblock %}

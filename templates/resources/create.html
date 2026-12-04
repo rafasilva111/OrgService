@@ -1,0 +1,40 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% translate 'New resource' %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'New resource' %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold text-zinc-900">{% translate 'New resource' %} — {{ resource_type.label }}</h1>
+      <p class="mt-1 text-sm text-zinc-500">{% translate 'Fill in the owner and the details of this type.' %}</p>
+    </div>
+    <a href="{{ change_type_url }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">{% translate 'Change type' %}</a>
+  </div>
+
+  <form method="post" class="space-y-6 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div role="alert" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ form.non_field_errors }}</div>
+    {% endif %}
+    {% for title, fields in form.fieldsets %}
+    <fieldset class="space-y-4">
+      <legend class="mb-1 text-sm font-semibold text-zinc-800">{{ title }}</legend>
+      <div class="grid gap-4 sm:grid-cols-2">
+        {% for field in fields %}
+        <div class="{% if field.name == 'description' %}sm:col-span-2{% endif %}">{% form_field field %}</div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="flex items-center gap-3">
+      <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700">
+        {% icon "plus" class_name="size-4" %} {{ submit_label }}
+      </button>
+      <a href="{{ back_url }}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">{% translate 'Cancel' %}</a>
+    </div>
+  </form>
+</div>
+{% endblock content %}

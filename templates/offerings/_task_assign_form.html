@@ -1,0 +1,9 @@
+{% load i18n ui %}{# «Assign» / «Reassign» a task to an eligible person, in a task card's row of buttons. #}
+<form method="post" action="{% url 'offerings:task_action' task.pk %}" class="inline-flex flex-wrap items-center gap-2">{% csrf_token %}{% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
+  <input type="hidden" name="action" value="assign">
+  <select name="assignee" required class="{% task_select %}" aria-label="{% translate 'Select an eligible person' %}">
+    <option value="">{% translate 'Select an eligible person' %}</option>
+    {% for person in task.eligible %}<option value="{{ person.pk }}">{{ person.full_name }}</option>{% endfor %}
+  </select>
+  <button class="{% task_button 'neutral' %}">{% if task.assigned_to_id %}{% translate 'Reassign' %}{% else %}{% translate 'Assign' %}{% endif %}</button>
+</form>

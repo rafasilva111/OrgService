@@ -1,0 +1,29 @@
+{% load i18n ui %}{% comment %}
+A card on a task (status box): the base every step function's card extends, and the
+paused task's. Context: tone (amber | red | green), icon, primary (CardAction or None),
+result. Blocks:
+  attrs    data attributes of the box
+  summary  the first line's text
+  primary  the solid button on the right of the first line
+  body     what goes under it (rows, lists…)
+Built from the shared components: status_box, status_box_title, status_box_button.
+{% endcomment %}
+<div class="{% status_box tone %}" {% block attrs %}data-function-result="{{ result.function }}"{% endblock %}>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <p class="{% status_box_title tone %}"><span aria-hidden="true">{{ icon }}</span> {% block summary %}{% if primary.summary %}{{ primary.summary }}{% else %}{{ result|fn_message:"summary" }}{% endif %}{% endblock %}</p>
+    {% block primary %}{% if primary %}
+    <a href="{{ primary.url }}" class="{% status_box_button primary.tone %}">{{ primary.label }}{% if primary.count %} <span class="rounded-full bg-white/20 px-1.5 py-0.5 text-[11px]">{{ primary.count }}</span>{% endif %}</a>
+    {% endif %}{% endblock %}
+  </div>
+  {% block body %}
+  {# Generic parts of a result, for any function: a generated document, files read. #}
+  {% if result.generated_document %}
+  <ul class="mt-2 space-y-2"><li class="rounded-md border border-zinc-200 bg-white">{% include "offerings/_generated_document.html" %}</li></ul>
+  {% endif %}
+  {% if result.documents %}
+  <ul class="mt-2 space-y-2">
+    {% for doc in result.documents %}<li class="rounded-md border border-zinc-200 bg-white">{% include "offerings/_document_report.html" with doc=doc|current_reading %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% endblock %}
+</div>

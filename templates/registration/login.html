@@ -1,9 +1,10 @@
-{% load i18n ui %}
+{% load i18n static ui %}
 <!doctype html>
 <html lang="{{ LANGUAGE_CODE }}" class="h-full">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "partials/favicon.html" %}
   <title>{% translate 'Sign in' %} — {% translate 'OrgService Platform' %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -18,9 +19,7 @@
   <div class="flex min-h-full flex-col justify-center px-4 py-12 sm:px-6 lg:px-8">
     <div class="mx-auto w-full max-w-sm">
       <div class="mb-8 flex flex-col items-center gap-3">
-        <div class="grid size-12 place-items-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30">
-          {% icon "dashboard" class_name="size-6" %}
-        </div>
+        <img src="{% static 'brand/favicon.svg' %}" alt="" class="size-12 rounded-xl shadow-lg shadow-[#7a1f3d]/30">
         <h1 class="text-xl font-semibold text-zinc-900">{% translate 'OrgService Platform' %}</h1>
         <p class="text-sm text-zinc-500">{% translate 'Sign in to continue' %}</p>
       </div>
@@ -33,8 +32,8 @@
 
       <form method="post" class="grid gap-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
         {% csrf_token %}
-        {% apex_field form.username autocomplete="username" %}
-        {% apex_field form.password autocomplete="current-password" %}
+        {% form_field form.username autocomplete="username" %}
+        {% form_field form.password autocomplete="current-password" %}
         <button type="submit"
                 class="mt-1 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700">
 {% translate 'Sign in' %}

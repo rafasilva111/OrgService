@@ -1,0 +1,17 @@
+{% load i18n ui %}{# A list of appointments (each: date, title, place, participants) with the actions of the menu each user may take (apps.requests.appointments). Pass appointments=…. #}
+<ul class="space-y-2">
+  {% for a in appointments %}
+  <li class="rounded-md border border-zinc-200 bg-white {% if a.status == 'CANCELLED' %}opacity-60{% endif %}">
+    <details class="group">
+      <summary class="flex cursor-pointer list-none items-center gap-3 rounded-md px-3 py-2 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+        {% include "requests/_appointment_row.html" %}
+      </summary>
+      <div class="border-t border-zinc-100 px-3 pb-2 pt-2 text-xs">
+        {% include "requests/_appointment_body.html" %}
+      </div>
+    </details>
+    {# The menu (Aprovar, Editar, Iniciar, Terminar…) stays visible, outside the part that opens. #}
+    {% appointment_actions a request.user as actions %}{% if actions %}<div class="px-3 pb-3">{% include "requests/_appointment_actions.html" %}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>

@@ -1,6 +1,6 @@
 """ListView base that turns a declarative ``TableConfig`` into a full table.
 
-Responsibilities handled here (all keyword flavoured like apex):
+Responsibilities handled here (all driven by query-string keywords):
   * global search (``?q=``) across ``searchable`` columns;
   * per-column filters (text / choice / daterange / subtree) via ``?key=value``;
   * sorting via ``?sort=key`` or ``?sort=-key``;
@@ -14,7 +14,7 @@ return ``Model.objects.visible_to(user, action)`` (see apps.common.authorization
 
 from urllib.parse import urlencode
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db.models import F, Q
 from django.utils.dateparse import parse_date
 from django.views.generic import ListView
@@ -58,7 +58,8 @@ class TableView(ListView):
     # -- config -----------------------------------------------------------
 
     def get_table_config(self) -> TableConfig:
-        assert self.table_config is not None, "TableView requires table_config"
+        if self.table_config is None:
+            raise ImproperlyConfigured(f"{type(self).__name__} requires table_config")
         return self.table_config
 
     def get_base_queryset(self):

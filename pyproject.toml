@@ -19,6 +19,15 @@ dependencies = [
     "python-dotenv==1.2.4",
     "whitenoise==6.9.0",
     "celery[redis]>=5.5,<6",
+    # Step functions: read request files (PDF, images, OCR) and fill Word
+    # documents. The three libraries live in services/ (uv workspace members).
+    "file-reader-service[pdf,images,ocr]",
+    "ocr-service",
+    "file-writer-service",
+    # Live refresh of execution pages over WebSockets.
+    "channels==4.3.2",
+    "channels-redis==4.3.0",
+    "daphne==4.2.3",
 ]
 
 [dependency-groups]
@@ -40,6 +49,25 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "UP"]
 ignore = ["E501"]  # line length handled by formatter
 
+[tool.ruff.lint.per-file-ignores]
+# Reuses another module's pytest fixture by importing it.
+"tests/test_request_edit.py" = ["F811"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config", "file_reader_service", "file_writer_service", "ocr_service"]
+
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
+
+[tool.uv.workspace]
+members = [
+    "services/file_reader_service",
+    "services/ocr_service",
+    "services/file_writer_service",
+]
+
+[tool.uv.sources]
+file-reader-service = { workspace = true, editable = true }
+ocr-service = { workspace = true, editable = true }
+file-writer-service = { workspace = true, editable = true }

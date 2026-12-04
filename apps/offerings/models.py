@@ -41,7 +41,11 @@ RECURRENCE_FIELDS = (
     "recurrence_month",
     "recurrence_start",
     "recurrence_end",
+    "recurrence_lead_days",
 )
+
+#: Default of ``ServiceOffering.recurrence_lead_days``: a month ahead.
+DEFAULT_LEAD_DAYS = 30
 
 
 class ServiceOfferingType(TimeStampedModel):
@@ -103,6 +107,11 @@ class ServiceOffering(TimeStampedModel):
     recurrence_month = models.PositiveSmallIntegerField(_("month"), null=True, blank=True)
     recurrence_start = models.DateField(_("starts on"), null=True, blank=True)
     recurrence_end = models.DateField(_("ends on"), null=True, blank=True)
+    # How many days before each date its request is created (status SCHEDULED,
+    # shown on the calendar); 0 = on the day. The run itself starts on the date.
+    recurrence_lead_days = models.PositiveSmallIntegerField(
+        _("create the request in advance (days)"), default=DEFAULT_LEAD_DAYS
+    )
     offering_type = models.ForeignKey(
         ServiceOfferingType,
         on_delete=models.PROTECT,
@@ -255,6 +264,8 @@ class StepType(models.TextChoices):
     GATEWAY = "GATEWAY", _("Gateway")
     APPROVAL = "APPROVAL", _("Approval")
     NOTIFY = "NOTIFY", _("Notification")
+    # Runs a registered step function (apps.offerings.functions) by itself.
+    FUNCTION = "FUNCTION", _("Automatic function")
     END = "END", _("End")
 
 
@@ -293,8 +304,19 @@ class OfferingStep(TimeStampedModel):
     # Notification steps: text sent to the requester (declarative until an
     # execution engine exists).
     message = models.TextField(_("message"), blank=True, default="")
+    # FUNCTION steps: code of the function in ``apps.offerings.functions``.
+    function = models.CharField(_("function"), max_length=64, blank=True, default="")
+    # FUNCTION steps: the answers to the function's form in the builder, e.g.
+    # {"template": "auto_inumacao"} for «Preencher documento».
+    function_config = models.JSONField(_("function settings"), default=dict, blank=True)
+    # Outside the main sequence, reached only through an «On error» branch; when
+    # done it goes to the end unless told otherwise.
+    is_error_step = models.BooleanField(_("error step"), default=False)
     required_inputs = models.JSONField(_("required inputs"), default=list, blank=True)
     outputs = models.JSONField(_("outputs"), default=list, blank=True)
+    # Where the flowchart editor draws the step: {"x": float, "y": float}, or
+    # {} when it was never placed (the editor lays it out automatically).
+    position = models.JSONField(_("position"), default=dict, blank=True)
 
     class Meta:
         verbose_name = _("offering step")
@@ -376,6 +398,15 @@ class OfferingFormField(TimeStampedModel):
     help_text = models.CharField(_("help text"), max_length=255, blank=True, default="")
     # CHOICE / MULTICHOICE: the options offered.
     options = models.JSONField(_("options"), default=list, blank=True)
+    # FILE: what the uploaded file is, so it can be checked and read.
+    document_type = models.ForeignKey(
+        "documents.DocumentType",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="form_fields",
+        verbose_name=_("document type"),
+    )
     order = models.PositiveIntegerField(_("order"), default=0)
 
     class Meta:
@@ -508,6 +539,15 @@ class ScheduledOccurrence(TimeStampedModel):
         blank=True,
         related_name="scheduled_occurrence",
     )
+    # The occurrence's request, created ``recurrence_lead_days`` before the
+    # date (status SCHEDULED) and started on it.
+    request = models.OneToOneField(
+        "requests.Request",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_occurrence",
+    )
 
     class Meta:
         constraints = [
@@ -521,9 +561,9 @@ class TaskStatus(models.TextChoices):
     PENDING = "PENDING", _("Pending")
     ASSIGNED = "ASSIGNED", _("Assigned")
     IN_PROGRESS = "IN_PROGRESS", _("In Progress")
-    PAUSED = "PAUSED", _("Paused")
+    WAITING = "WAITING", _("Waiting")  # paused, with a reason (``current_pause``)
     DONE = "DONE", _("Done")
-    BLOCKED = "BLOCKED", _("Blocked")
+    FAILED = "FAILED", _("Failed")  # waiting for a manager to retry or branch
     CANCELLED = "CANCELLED", _("Cancelled")
 
 
@@ -531,7 +571,13 @@ class PauseReason(models.TextChoices):
     VENDOR = "VENDOR", _("Waiting for vendor")
     REQUESTER = "REQUESTER", _("Waiting for requester")
     APPROVAL = "APPROVAL", _("Waiting for approval")
+    SCHEDULED = "SCHEDULED", _("Waiting for a scheduled date")
     COMMENT = "COMMENT", _("Mentioned in the comments")
+
+
+PAUSABLE_REASONS = tuple(
+    choice for choice in PauseReason.choices if choice[0] != PauseReason.COMMENT
+)
 
 
 class OfferingTask(TimeStampedModel):
@@ -564,8 +610,39 @@ class OfferingTask(TimeStampedModel):
             models.Index(fields=["execution", "status"]),
         ]
 
+    def save(self, *args, **kwargs):
+        """A change of status moves the request too (it follows the current task)."""
+        from django.db import transaction
+
+        from apps.offerings.request_link import sync_request_status
+
+        fields = kwargs.get("update_fields")
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if fields is None or "status" in set(fields):
+                sync_request_status(self.execution)
+
     def __str__(self):
         return f"#{self.pk} {self.title}"
+
+    @property
+    def current_pause(self):
+        """The activity of this task's pause while it is paused (reason, scheduled date), or None."""
+        if self.status != TaskStatus.WAITING:
+            return None
+        return self.activities.filter(action="paused").order_by("-created_at", "-pk").first()
+
+    @property
+    def pause_appointment(self):
+        """The date this paused task waits for (pause «Waiting for a scheduled date»), or None."""
+        pause = self.current_pause
+        if pause is None or pause.detail != PauseReason.SCHEDULED:
+            return None
+        return (
+            self.appointments.filter(kind="PAUSE", created_at__gte=pause.created_at)
+            .order_by("-created_at", "-pk")
+            .first()
+        )
 
 
 class ExecutionNote(TimeStampedModel):
@@ -602,7 +679,12 @@ class TaskActivity(TimeStampedModel):
         "people.Person", on_delete=models.SET_NULL, null=True, related_name="task_activities"
     )
     action = models.CharField(_("action"), max_length=32)
-    detail = models.CharField(_("detail"), max_length=255, blank=True)
+    detail = models.TextField(_("detail"), blank=True)
+    # Only pause-related activities have one; the others (and rows written by a worker
+    # still running the previous release) leave it empty.
+    pause_reason = models.CharField(
+        _("pause reason"), max_length=16, choices=PauseReason.choices, blank=True, null=True
+    )
 
     class Meta:
         ordering = ["created_at", "pk"]
@@ -621,6 +703,17 @@ class TaskActivity(TimeStampedModel):
             "notified": _("Notification sent"),
             "resumed": _("Resumed"),
             "paused": _("Paused"),
+            "pause_edited": _("Pause edited"),
+            "function_started": _("Function started"),
+            "function_succeeded": _("Function succeeded"),
+            "function_failed": _("Function failed"),
+            "awaiting_validation": _("Waiting for a person"),
+            "validated": _("Validated and completed"),
+            "rejected": _("Rejected"),
+            "form_saved": _("Form saved"),
+            "queue_failed": _("Could not queue the function"),
+            "offering_changed": _("Cancelled: request moved to another offering"),
+            "appointments_received": _("Appointments received from the scheduling step"),
         }
         return labels.get(self.action, self.action)
 
@@ -628,17 +721,16 @@ class TaskActivity(TimeStampedModel):
     def detail_label(self):
         if self.action == "paused":
             return dict(PauseReason.choices).get(self.detail, self.detail)
+        if self.action == "pause_edited":
+            return dict(PauseReason.choices).get(self.pause_reason, self.pause_reason)
+        if self.action == "function_started":
+            from apps.offerings.functions import function_label
+
+            return function_label(self.detail)
+        if self.action == "completed" and self.detail in TransitionOutcome.values:
+            # The outcome taken: a choice only on a decision step; elsewhere «SUCCESS» is
+            # just «went on», so nothing is shown.
+            if self.task.step.step_type != StepType.GATEWAY:
+                return ""
+            return TransitionOutcome(self.detail).label
         return self.detail
-
-
-class Notification(TimeStampedModel):
-    recipient = models.ForeignKey(
-        "people.Person", on_delete=models.CASCADE, related_name="notifications"
-    )
-    task = models.ForeignKey(OfferingTask, on_delete=models.CASCADE, related_name="notifications")
-    message = models.TextField(_("message"))
-    read_at = models.DateTimeField(_("read at"), null=True, blank=True)
-
-    class Meta:
-        ordering = ["-created_at", "-pk"]
-        indexes = [models.Index(fields=["recipient", "read_at"])]

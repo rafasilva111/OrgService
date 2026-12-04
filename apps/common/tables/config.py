@@ -1,4 +1,4 @@
-"""Declarative table configuration (apex-inspired).
+"""Declarative table configuration.
 
 Pure data, no rendering logic — ``TableView`` (views.py) interprets these
 dataclasses; the templates under ``templates/core/tables/`` render them.

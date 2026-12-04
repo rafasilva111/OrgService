@@ -1,0 +1,128 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{{ document_type.label }} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Document type' %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="text-xl font-semibold text-zinc-900">{{ document_type.label }}</h1>
+        {% if document_type.machine_readable %}
+        <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">{% translate 'Read automatically' %}</span>
+        {% else %}
+        <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-600 ring-1 ring-inset ring-zinc-500/20">{% translate 'Checked by hand' %}</span>
+        {% endif %}
+      </div>
+      <p class="mt-1 text-sm text-zinc-500"><code>{{ document_type.code }}</code>{% if document_type.description %} · {{ document_type.description }}{% endif %}</p>
+      {% if document_type.keywords %}<p class="mt-1 text-xs text-zinc-500">{% translate 'Recognised by' %}: {% for k in document_type.keywords %}<span class="mr-1 rounded bg-zinc-100 px-1.5 py-0.5">{{ k }}</span>{% endfor %}</p>{% endif %}
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'documents:index' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">&larr; {% translate 'Document types' %}</a>
+      {% if can_manage %}<a href="{% url 'documents:edit' document_type.pk %}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">{% translate 'Edit' %}</a>{% endif %}
+    </div>
+  </div>
+
+  <section class="rounded-xl border border-zinc-200 bg-white shadow-sm">
+    <div class="border-b border-zinc-100 px-4 py-3">
+      <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Fields and reading template' %}</h2>
+      {% if document_type.has_coded_rules %}
+      <p class="mt-1 rounded-md bg-indigo-50 px-2 py-1 text-xs text-indigo-800">{% translate 'The extraction service has rules of its own for this type: they are used instead of the template below.' %}</p>
+      {% else %}
+      <p class="mt-0.5 text-xs text-zinc-500">{% translate 'Where each value is printed. A person always validates what was read.' %}</p>
+      {% endif %}
+    </div>
+    {% if fields %}
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
+          <tr>
+            <th class="px-4 py-2 font-medium">{% translate 'Field' %}</th>
+            <th class="px-4 py-2 font-medium">{% translate 'Printed labels' %}</th>
+            <th class="px-4 py-2 font-medium">{% translate 'Value position' %}</th>
+            <th class="px-4 py-2 font-medium">{% translate 'Format' %}</th>
+            <th class="px-4 py-2 font-medium">{% translate 'Validator' %}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100">
+          {% for f in fields %}
+          <tr class="align-top">
+            <td class="px-4 py-2.5"><span class="font-medium text-zinc-900">{{ f.label }}</span><div><code class="text-xs text-zinc-500">{{ f.code }}</code></div></td>
+            <td class="px-4 py-2.5 text-zinc-700">{% for l in f.labels %}<span class="mb-1 mr-1 inline-block rounded bg-zinc-100 px-1.5 py-0.5 text-xs">{{ l }}</span>{% empty %}<span class="text-xs text-zinc-400">{{ f.label }} ({% translate 'field name' %})</span>{% endfor %}</td>
+            <td class="px-4 py-2.5 text-zinc-600">{{ f.get_position_display }}{% if f.anchor %}<div class="text-xs text-zinc-500">«{{ f.anchor }}»</div>{% endif %}{% if f.occurrence > 1 %}<div class="text-xs text-zinc-500">{% blocktranslate with n=f.occurrence %}occurrence {{ n }} of the label{% endblocktranslate %}</div>{% endif %}{% if f.multiline %}<div class="text-xs text-zinc-500">{% translate 'continues on the next lines' %}</div>{% endif %}</td>
+            <td class="px-4 py-2.5 text-zinc-600">{{ f.get_value_format_display }}</td>
+            <td class="px-4 py-2.5 text-zinc-600">{% if f.validator %}{{ f.get_validator_display }}{% else %}<span class="text-zinc-400">—</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="px-4 py-6 text-center text-sm text-zinc-500">{% translate 'No fields are read from this document type: it is checked by hand.' %}</p>
+    {% endif %}
+  </section>
+
+  {# Try the template on a sample: read now, nothing saved. #}
+  <section class="rounded-xl border border-zinc-200 bg-white shadow-sm" id="try">
+    <div class="border-b border-zinc-100 px-4 py-3">
+      <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Try it on a document' %}</h2>
+      <p class="mt-0.5 text-xs text-zinc-500">{% translate 'Upload a sample to see what is read from it. Nothing is saved.' %}</p>
+    </div>
+    <form method="post" enctype="multipart/form-data" action="#try" class="space-y-3 px-4 py-3">{% csrf_token %}
+      {% include "partials/file_dropzone.html" with b=sample_form.sample spec=None %}
+      <div class="flex justify-center">
+        <button class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">{% icon "search" "size-4" %} {% translate 'Read' %}</button>
+      </div>
+    </form>
+    {% if sample %}
+    <div class="space-y-3 border-t border-zinc-100 px-4 py-3 text-sm" data-sample-result>
+      <p class="font-medium text-zinc-800">{{ sample.name }}</p>
+      {% if sample.error %}<p class="text-red-700">✕ {{ sample.error }}</p>{% endif %}
+      {% if sample.checked %}<p class="{% if sample.recognised %}text-emerald-700{% else %}text-amber-700{% endif %}">{% if sample.recognised %}✓ {% blocktranslate with found=sample.recognised %}Recognised as this type (found “{{ found }}”).{% endblocktranslate %}{% else %}⚠ {% translate 'None of the recognition phrases was found.' %}{% endif %}</p>{% endif %}
+      {% if sample.fields %}
+      <table class="min-w-full text-sm">
+        <thead class="text-left text-xs uppercase tracking-wide text-zinc-500"><tr><th class="py-1 pr-4 font-medium">{% translate 'Field' %}</th><th class="py-1 pr-4 font-medium">{% translate 'Value read' %}</th><th class="py-1 font-medium">{% translate 'Confidence' %}</th></tr></thead>
+        <tbody class="divide-y divide-zinc-100">
+          {% for f in sample.fields %}
+          <tr><td class="py-1.5 pr-4 font-medium text-zinc-700">{{ f.label }}</td><td class="py-1.5 pr-4 {% if f.value %}text-zinc-900{% else %}text-amber-700{% endif %}">{{ f.value|default:_("not found") }}</td><td class="py-1.5 text-zinc-500">{% if f.confidence is not None and f.value %}{% widthratio f.confidence 1 100 %}%{% else %}—{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if sample.text %}<details class="text-xs"><summary class="cursor-pointer font-medium text-zinc-600">{% translate 'Text read' %}</summary><pre class="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 text-zinc-700">{{ sample.text }}</pre></details>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded-xl border border-zinc-200 bg-white shadow-sm">
+      <h2 class="border-b border-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-800">{% translate 'Requested by' %}</h2>
+      <ul class="divide-y divide-zinc-100">
+        {% for q in questions %}
+        <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+          <a href="{% url 'offerings:detail' q.offering.pk %}" class="font-medium text-indigo-600 hover:text-indigo-800">{{ q.offering.name }} v{{ q.offering.version }}</a>
+          <span class="shrink-0 text-xs text-zinc-500">{{ q.label }} · {{ q.offering.service.name }}</span>
+        </li>
+        {% empty %}
+        <li class="px-4 py-6 text-center text-sm text-zinc-500">{% translate 'No request form asks for this document yet.' %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section class="rounded-xl border border-zinc-200 bg-white shadow-sm">
+      <h2 class="border-b border-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-800">{% translate 'Latest files read' %}</h2>
+      <ul class="divide-y divide-zinc-100">
+        {% for r in latest %}
+        <li class="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+          <a href="{% url 'requests:detail' r.version.attachment.request_id %}" class="min-w-0 truncate font-medium text-indigo-600 hover:text-indigo-800">#{{ r.version.attachment.request_id }} · {{ r.version.original_name }}</a>
+          {% include "requests/_file_stage.html" with stage=r.version.stage attachment="" %}
+        </li>
+        {% empty %}
+        <li class="px-4 py-6 text-center text-sm text-zinc-500">{% translate 'No file of this type was read yet.' %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock content %}

@@ -318,3 +318,16 @@ def test_signup_and_profile_store_parish(client, org_tree):
     person.refresh_from_db()
     assert person.home_organization == org_tree["parish_b"]
     assert not person.memberships.exists()
+
+
+def test_a_failed_submission_keeps_the_photo(client, citizen, catalogue, settings, tmp_path):
+    import re
+
+    settings.MEDIA_ROOT = tmp_path
+    photo = SimpleUploadedFile("lamp.jpg", b"\xff\xd8\xff", content_type="image/jpeg")
+    body = _submit(client, catalogue["lamp"], title="", q_photo=photo).content.decode()
+    token = re.search(r'name="q_photo__pending" value="([^"]+)"', body).group(1)
+    assert "lamp.jpg" in body
+    response = _submit(client, catalogue["lamp"], q_photo__pending=token)
+    assert response.status_code == 302
+    assert RequestAttachment.objects.get().original_name == "lamp.jpg"

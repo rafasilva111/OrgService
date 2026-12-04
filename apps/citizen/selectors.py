@@ -12,7 +12,7 @@ from apps.requests.models import Request, RequestStatus
 from apps.services.models import Service, ServiceStatus
 
 CLOSED_STATUSES = (
-    RequestStatus.RESOLVED,
+    RequestStatus.DONE,
     RequestStatus.CLOSED,
     RequestStatus.CANCELLED,
     RequestStatus.FAILED,

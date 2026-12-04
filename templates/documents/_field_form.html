@@ -1,0 +1,26 @@
+{% load i18n ui %}{# One field of a document type and its reading template (expects f, a form of DocumentFieldFormSet). #}
+<fieldset class="space-y-3 rounded-xl border {% if f.errors %}border-red-300 bg-red-50/40{% else %}border-zinc-200 bg-white{% endif %} p-4 shadow-sm" x-data="{ position: '{{ f.position.value|default:'after' }}' }">
+  {{ f.id }}
+  <div class="grid gap-3 sm:grid-cols-[2fr_1.5fr_6rem]">
+    {% form_field f.label %}
+    {% form_field f.code %}
+    {% form_field f.order %}
+  </div>
+  <div class="grid gap-3 sm:grid-cols-2">
+    {% form_field f.labels %}
+    <div class="space-y-3">
+      <div x-on:change="position = $event.target.value">{% form_field f.position %}</div>
+      <div x-show="position === 'after_text'">{% form_field f.anchor %}</div>
+    </div>
+  </div>
+  <div class="grid gap-3 sm:grid-cols-3">
+    {% form_field f.value_format %}
+    {% form_field f.occurrence %}
+    <div class="self-start pt-6">{% form_field f.multiline %}</div>
+  </div>
+  <div class="grid gap-3 sm:grid-cols-2">
+    {% form_field f.validator %}
+    {% form_field f.description %}
+  </div>
+  {% if f.instance.pk %}<label class="inline-flex items-center gap-2 text-xs text-red-700">{{ f.DELETE }} {% translate 'Remove this field' %}</label>{% endif %}
+</fieldset>

@@ -29,6 +29,8 @@ Helper functions exposed for use by views/APIs:
 
 from django.db.models import Q
 
+from apps.common.permission_cache import request_memo as _request_memo
+
 
 def default_permission_code(model, verb="view"):
     """Derive the conventional permission code from the model.
@@ -52,17 +54,14 @@ def _descendant_org_pks(org):
     return Organization.objects.filter(Q(pk=org.pk) | Q(path__descendants=org.path)).values("pk")
 
 
-def _permission_codes_for_role(role):
-    """Codes granted by a role as a lazy query (no Python filtering of rows)."""
-    from apps.access.models import Permission
-
-    return Permission.objects.filter(
-        rolepermissions__role=role, rolepermissions__active=True
-    ).values_list("code", flat=True)
-
-
 def _service_access_ids(membership):
     """Service ids explicitly allowed for a membership (empty => unrestricted)."""
+    return _request_memo(
+        ("service_access", membership.pk), lambda: _load_service_access_ids(membership)
+    )
+
+
+def _load_service_access_ids(membership):
     from apps.access.models import ServiceAccess
 
     return list(
@@ -95,37 +94,65 @@ def _org_ids_for_services(service_ids):
 
 def _role_permissions_for_membership(membership, action=None):
     """Active role permissions for a membership, optionally filtered by code."""
+    # One load per role per request (all its permissions), filtered here: a page
+    # asks about many codes, and keying the memo by code reloaded the role each time.
+    role_permissions = _request_memo(
+        ("role_permissions", membership.role_id),
+        lambda: _load_role_permissions(membership.role_id),
+    )
+    if action is None:
+        return role_permissions
+    return [rp for rp in role_permissions if rp.permission.code == action]
+
+
+def _load_role_permissions(role_id):
     from apps.access.models import RolePermission
 
-    qs = RolePermission.objects.filter(role=membership.role, active=True)
-    if action is not None:
-        qs = qs.filter(permission__code=action)
-    return list(qs.select_related("permission").prefetch_related("grant_scopes"))
+    return list(
+        RolePermission.objects.filter(role_id=role_id, active=True)
+        .select_related("permission")
+        .prefetch_related("grant_scopes")
+    )
+
+
+def _active_memberships(user):
+    """The user's live memberships (with organization and role), once per request."""
+    return _request_memo(("memberships", user.pk), lambda: _load_active_memberships(user))
+
+
+def _load_active_memberships(user):
+    from apps.organizations.models import OrganizationMembership
+
+    return list(
+        OrganizationMembership.objects.filter(
+            person__user=user,
+            person__active=True,
+            person__deleted_at__isnull=True,
+            person__user__is_active=True,
+            active=True,
+            role__active=True,
+            role__deleted_at__isnull=True,
+            organization__active=True,
+            organization__deleted_at__isnull=True,
+        ).select_related("organization", "role")
+    )
 
 
 def has_platform_scope(user, action):
     """Whether an unrestricted root membership grants platform-wide access."""
     from apps.access.models import GrantScopeType
-    from apps.organizations.models import Organization, OrganizationMembership
+    from apps.organizations.models import Organization
 
     if not getattr(user, "is_authenticated", False) or not user.is_active:
         return False
     if user.is_superuser:
         return True
-    roots = Organization.objects.filter(parent__isnull=True)
-    if roots.count() != 1:
+    root_count = _request_memo(
+        ("root_org_count",), lambda: Organization.objects.filter(parent__isnull=True).count()
+    )
+    if root_count != 1:
         return False
-    memberships = OrganizationMembership.objects.filter(
-        person__user=user,
-        person__active=True,
-        person__deleted_at__isnull=True,
-        active=True,
-        role__active=True,
-        role__deleted_at__isnull=True,
-        organization__in=roots,
-        organization__active=True,
-        organization__deleted_at__isnull=True,
-    ).select_related("organization", "role")
+    memberships = [m for m in _active_memberships(user) if m.organization.parent_id is None]
     for membership in memberships:
         if _service_access_ids(membership):
             continue
@@ -139,17 +166,6 @@ def has_platform_scope(user, action):
             ):
                 return True
     return False
-
-
-def _inherit_scope_q(membership, service_field, org_field):
-    """Current (pre-GrantScope) behavior for a membership."""
-    if service_field:
-        allowed = _service_access_ids(membership)
-        if allowed:
-            return Q(**{f"{service_field}__in": allowed})
-    if org_field:
-        return Q(**{f"{org_field}__in": _descendant_org_pks(membership.organization)})
-    return None
 
 
 def _intersect_service_access(query, lookup, allowed):
@@ -411,25 +427,22 @@ def authorization_scope_q(model, user, action=None):
     helpers that need the union of all memberships.
 
     Returns ``None`` when the user cannot see anything.
+
+    Memoized per request: a page builds the same scope many times. ``Q`` objects
+    are never mutated in place (``|``/``&`` build new ones), so sharing is safe.
     """
+    return _request_memo(
+        ("scope_q", model._meta.label, user.pk, action),
+        lambda: _build_scope_q(model, user, action),
+    )
+
+
+def _build_scope_q(model, user, action):
     org_field = getattr(model, "_AUTH_ORG_FIELD", "organization")
     service_field = getattr(model, "_AUTH_SERVICE_FIELD", None)
 
-    from apps.organizations.models import OrganizationMembership
-
-    memberships = OrganizationMembership.objects.filter(
-        person__user=user,
-        person__active=True,
-        person__deleted_at__isnull=True,
-        person__user__is_active=True,
-        active=True,
-        role__active=True,
-        role__deleted_at__isnull=True,
-        organization__active=True,
-        organization__deleted_at__isnull=True,
-    ).select_related("organization", "role")
-
     scopes = []
+    memberships = _active_memberships(user)
     for membership in memberships:
         role_permissions = _role_permissions_for_membership(membership, action)
         if not role_permissions:
@@ -480,38 +493,6 @@ class AuthorizationQuerySetMixin:
         action = action or default_permission_code(self.model, verb)
         scope = authorization_scope_q(self.model, user, action)
         return self.filter(scope) if scope is not None else self.none()
-
-
-class AuthorizationManagerMixin:
-    def __init__(self, *args, **kwargs):
-        model = kwargs.pop("_model", None)
-        super().__init__(*args, **kwargs)
-        if model is not None:
-            self.model = model
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        qs.visible_to = AuthorizationQuerySetMixin.visible_to.__get__(qs, type(qs))
-        return qs
-
-
-def AuthorizationManager(model=None, qs_class=None):
-    """Factory returning a manager whose queryset exposes ``visible_to``."""
-    from django.db import models
-
-    base_qs = qs_class or models.QuerySet
-
-    class _AuthQuerySet(base_qs):
-        def visible_to(self, user, action="view"):
-            return AuthorizationQuerySetMixin.visible_to(self, user, action)
-
-    class _AuthManager(models.Manager.from_queryset(_AuthQuerySet)):
-        pass
-
-    manager = _AuthManager()
-    if model is not None:
-        manager.model = model
-    return manager
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,45 @@
+    13      7    179     18 0.87 | 1'Connervat6ria do Reginto Predial
+   364      6    456     19 0.85 | Preguesia Barcarena
+    13     17     57     26 0.94 | de Oeiras
+   392     21    456     32 0.98 | 3084/20011111
+   185     56    277     71 0.93 | registo predial
+   233     70    277     84 0.96 | online
+   182     88    310    102 0.98 | Certidao Permanente
+   162    105    332    116 0.78 | C6digode a04880DP-1928-41910-111002-003500
+   144    129    319    139 0.90 | DESCRICORS-AVRRBAMENTOS-ANOTACOES
+    11    145     42    154 0.97 | URBANO
+    10    155    107    166 0.82 | DRNCMINACAO:Lote 42
+    11    166    155    177 0.84 | SITUADO EM:PSbrica da P6lvora
+    67    176     95    187 0.85 | RuaF
+    10    192     64    205 0.87 | ARRA TOTAL:
+    91    193    122    204 0.76 | CH805
+    11    203     74    214 0.86 | ARBA CCBBRTA:
+    90    203    137    215 0.93 | 126,68M2
+    10    213    137    226 0.79 | ARBA D8SCOB8RTA:381,32 N2
+    11    233     85    243 0.53 | 8995..0211V
+    11    245    139    255 0.85 | COMPOSICAO ECONPRONTACOSS:
+    10    256    448    268 0.91 | Moradia unifamiliar de cave para garagem,rfs-do-chio e 1'andar para habitagao e logradouro.
+    10    267    326    277 0.86 | Norte:Rua F:Sul:Lote 42:Nascente:Via pedonal 2:Poente:Rua F.
+    10    277    177    288 0.90 | Desanexado do n'1887 de Barcarens.
+    11    318    239    329 0.91 | AP,19 de 2001/11/23-Autorizacao de Loteamento
+    13    334    207    344 0.92 | ALVARADELOTEAMENTON12/2001 DE 1/08.
+   208    333    446    344 0.74 | CoNDICORS FIxADAS:Auterizada a conatituiclo de 96
+    12    344    437    356 0.83 | 1otes de terreno,mumeradoa de1a 96,c/area,finalidade,4rea de inplantacao,Area de
+    12    355    328    367 0.86 | conatrucao,nmero de pisos,nimero de togon constantes da planta..
+   163    380    296    390 0.86 | O（A) Ajudante.por delegacko
+   132    390    337    401 0.92 | Maria Exemplo dos Santos
+    13    409    227    421 0.91 | 1Connervatoria do Regiato Predial de Oeiras
+    13    420    241    431 0.89 | AP.5176de2018/11/3019:56:45UTC-Aquinico
+    13    430    242    442 0.88 | Regiatadono Sistema em:2018/11/30 19:58:45 UTC
+    13    446     82    458 0.81 | CAUSA:Conpra
+    13    460    110    470 0.87 | SUJRITO(S)ATIVO(S):
+    14    470     75    485 0.89 | .Ana Exemplo
+    15    484     70    495 0.97 | NIF 1234567
+    15    495    116    505 0.96 | Nacionalidade PORTUGUESA
+    13    506    233    520 0.87 | Morada: Rua do Exemplo,1-2308,Lisboa
+    15    518    196    529 0.92 | Localidade:Portugal
+    15    546     99    558 0.87 | EXEMPLO.LDA
+    15    557     74    568 0.89 | NIPC 7654321
+    12    592    160    603 0.85 | Nlo exietem regietoa pendentes,
+   189    583    276    594 0.94 | REGISTOS PENDENTRS
+    63    615    408    627 0.90 | Certidao permanente diaponibilizada em 19-09-2019 e v&lida at631-03-2021

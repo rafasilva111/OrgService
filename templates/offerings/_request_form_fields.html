@@ -4,7 +4,7 @@
   <fieldset class="grid gap-2 rounded-lg border border-zinc-200 p-3">
     <legend class="px-1 text-sm font-medium text-zinc-700">{{ spec.label }}{% if spec.required %} <span class="text-red-500">*</span>{% endif %}</legend>
     {% if spec.help_text %}<p class="text-xs text-zinc-500">{{ spec.help_text }}</p>{% endif %}
-    <div class="grid gap-3 sm:grid-cols-[2fr_1fr_1.5fr]">{% for b in bound %}{% apex_field b %}{% endfor %}</div>
+    <div class="grid gap-3 sm:grid-cols-[2fr_1fr_1.5fr]">{% for b in bound %}{% form_field b %}{% endfor %}</div>
   </fieldset>
   {% elif kind == "choices" %}
   {% with b=bound.0 %}
@@ -17,7 +17,9 @@
     {% if b.help_text %}<p class="text-xs text-zinc-500">{{ b.help_text }}</p>{% endif %}
   </div>
   {% endwith %}
+  {% elif kind == "file" %}
+  {% include "partials/file_dropzone.html" with b=bound.0 %}
   {% else %}
-  {% apex_field bound.0 %}
+  {% form_field bound.0 %}
   {% endif %}
 {% endfor %}

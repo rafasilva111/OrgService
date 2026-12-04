@@ -1,35 +1,133 @@
 {% extends "layouts/dashboard.html" %}
-{% load i18n %}
+{% load i18n ui %}
 
-{% block title %}{% translate 'Scheduled service offerings' %} — {% translate 'OrgService Platform' %}{% endblock %}
-{% block header_title %}{% translate 'Scheduled service offerings' %}{% endblock %}
+{% block title %}{% translate 'Appointments' %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Appointments' %}{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <h1 class="text-xl font-semibold text-zinc-900">{% translate 'Scheduled service offerings' %}</h1>
-    <a href="{% url 'offerings:index' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">← {% translate 'Service Offerings' %}</a>
+    <div>
+      <h1 class="text-xl font-semibold text-zinc-900">{% translate 'Appointments' %}</h1>
+      {% if calendar_service %}<p class="mt-1 text-sm text-zinc-500">{% blocktranslate with service=calendar_service.name %}Planned occurrences for {{ service }}. Actual execution can be delayed by an earlier run.{% endblocktranslate %}</p>{% endif %}
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'offerings:tasks' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">← {% translate 'Service tasks' %}</a>
+      <a href="{% url 'offerings:index' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">{% translate 'Service Offerings' %}</a>
+    </div>
   </div>
-  <section class="rounded-xl border border-zinc-200 bg-white p-4 sm:p-6">
-    {% if calendar_service %}
-    <p class="text-sm text-zinc-500">{% blocktranslate with service=calendar_service.name %}Planned occurrences for {{ service }}. Actual execution can be delayed by an earlier run.{% endblocktranslate %}</p>
-    <div id="offering-calendar-error" class="mt-4 text-sm text-red-700" role="alert" hidden>{% translate 'The calendar could not be loaded. Please try again.' %}</div>
-    <noscript><p class="mt-4 text-sm text-red-700">{% translate 'Enable JavaScript to view the calendar.' %}</p></noscript>
-    <div class="mt-4 overflow-x-auto"><div id="offering-calendar" class="min-w-[640px]"></div></div>
-    {% else %}
-    <p class="text-sm text-zinc-500">{% translate 'Select a service in the header to view its calendar.' %}</p>
-    {% endif %}
-  </section>
+
+  {% if calendar_service %}
+  <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <section class="rounded-xl border border-zinc-200 bg-white shadow-sm">
+      {# Filter (same tabs as «Service tasks») and legend (status colours). #}
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3">
+        {# Same tabs as «Service tasks» (ui.tab_class); the script swaps data-on / data-off. #}
+        <div class="flex flex-wrap items-center gap-2" id="calendar-scope" role="group" aria-label="{% translate 'Show' %}" data-value="team"
+             data-on="{% tab_class True 'sm' %}" data-off="{% tab_class False 'sm' %}">
+          <button type="button" value="team" aria-pressed="true" class="{% tab_class True 'sm' %}">{% translate 'Team' %}</button>
+          <button type="button" value="mine" aria-pressed="false" class="{% tab_class False 'sm' %}">{% translate 'Mine' %}</button>
+          <span class="text-xs text-zinc-500">{% translate 'Recurring requests appear under Team; they are not assigned to a person.' %}</span>
+        </div>
+        {# The app's status pills (ui.pill_class), the same colours as the events. #}
+        <ul class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium" aria-label="{% translate 'Legend' %}">
+          <li class="rounded-full px-2 py-0.5 ring-1 ring-inset {{ 'SCHEDULED'|pill_class }}">{% translate 'Scheduled' %}</li>
+          <li class="rounded-full px-2 py-0.5 ring-1 ring-inset {{ 'IN_PROGRESS'|pill_class }}">{% translate 'In progress' %}</li>
+          <li class="rounded-full px-2 py-0.5 ring-1 ring-inset {{ 'DONE'|pill_class }}">{% translate 'Done' %}</li>
+          <li class="rounded-full px-2 py-0.5 ring-1 ring-inset {{ 'WAITING'|pill_class }}">{% translate 'Paused' %}</li>
+          <li class="rounded-full px-2 py-0.5 ring-1 ring-inset {{ 'CANCELLED'|pill_class }}">{% translate 'Cancelled' %}</li>
+          <li class="rounded-full px-2 py-0.5 ring-1 ring-inset {{ 'RECURRING'|pill_class }}">{% translate 'Recurring requests' %}</li>
+        </ul>
+      </div>
+      <div class="p-4 sm:p-5">
+        <div id="offering-calendar-error" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" hidden>{% translate 'The calendar could not be loaded. Please try again.' %}</div>
+        <noscript><p class="text-sm text-red-700">{% translate 'Enable JavaScript to view the calendar.' %}</p></noscript>
+        <div class="overflow-x-auto"><div id="offering-calendar" class="min-w-[640px]"></div></div>
+      </div>
+    </section>
+
+    {# Next appointments of the period shown (date badge as in requests/_appointments.html). #}
+    <aside class="rounded-xl border border-zinc-200 bg-white shadow-sm xl:sticky xl:top-6">
+      <div class="border-b border-zinc-100 px-5 py-3">
+        <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Upcoming' %}</h2>
+        <p class="mt-0.5 text-xs text-zinc-500">{% translate 'From today, in the period shown.' %}</p>
+      </div>
+      <ul id="calendar-upcoming" class="space-y-2 p-3 text-xs"></ul>
+      <p id="calendar-upcoming-empty" class="px-5 pb-5 text-sm text-zinc-500" hidden>{% translate 'No upcoming appointments in this period.' %}</p>
+      <template id="calendar-upcoming-item">
+        <li><a class="flex items-center gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+          <span aria-hidden="true" class="flex w-11 shrink-0 flex-col items-center overflow-hidden rounded-md border border-indigo-200 bg-white text-center shadow-sm">
+            <span data-role="month" class="w-full bg-indigo-600 text-[9px] font-semibold uppercase leading-4 text-white"></span>
+            <span data-role="day" class="text-sm font-semibold leading-5 text-zinc-800"></span>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span data-role="title" class="block truncate font-medium text-zinc-800"></span>
+            <span data-role="meta" class="block truncate text-[11px] text-zinc-500"></span>
+          </span>
+          <span data-role="status" class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset"></span>
+        </a></li>
+      </template>
+    </aside>
+  </div>
+  {% else %}
+  <section class="rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-10 text-center text-sm text-zinc-500">{% translate 'Select a service in the header to view its calendar.' %}</section>
+  {% endif %}
 </div>
 {% endblock content %}
 
 {% block extra_js %}
 {% if calendar_service %}
 <style>
-  #offering-calendar .fc-button { background: white; color: #3f3f46; border: 1px solid #d4d4d8; font-size: .875rem; }
-  #offering-calendar .fc-button:hover { background: #f4f4f5; }
-  #offering-calendar .fc-toolbar-title { font-size: 1.125rem; font-weight: 600; }
-  #offering-calendar .fc-event { cursor: pointer; white-space: normal; }
+  /* FullCalendar in the app's palette (zinc borders, indigo accents). */
+  #offering-calendar {
+    --fc-border-color: #e4e4e7;
+    --fc-today-bg-color: rgb(238 242 255 / .6);
+    --fc-neutral-bg-color: #fafafa;
+    --fc-page-bg-color: #fff;
+    --fc-now-indicator-color: #4f46e5;
+    --fc-event-border-color: transparent;
+    font-size: .8125rem;
+  }
+  #offering-calendar .fc-toolbar.fc-header-toolbar { margin-bottom: 1rem; gap: .75rem; flex-wrap: wrap; }
+  #offering-calendar .fc-toolbar-title { font-size: 1.0625rem; font-weight: 600; color: #18181b; text-transform: capitalize; }
+  #offering-calendar .fc-button { background: #fff; color: #52525b; border: 1px solid #d4d4d8; border-radius: .5rem; padding: .375rem .75rem;
+    font-size: .875rem; font-weight: 500; box-shadow: none; text-transform: capitalize; }
+  #offering-calendar .fc-button:hover { background: #fafafa; color: #3f3f46; }
+  #offering-calendar .fc-button:focus { box-shadow: 0 0 0 2px rgb(79 70 229 / .25); }
+  #offering-calendar .fc-button:disabled { opacity: .5; }
+  #offering-calendar .fc-button-group > .fc-button:not(:first-child) { margin-left: -1px; }
+  #offering-calendar .fc-button-group > .fc-button { border-radius: 0; }
+  #offering-calendar .fc-button-group > .fc-button:first-child { border-radius: .5rem 0 0 .5rem; }
+  #offering-calendar .fc-button-group > .fc-button:last-child { border-radius: 0 .5rem .5rem 0; }
+  /* Selected view: like the active tab of «Service tasks». */
+  #offering-calendar .fc-button.fc-button-active, #offering-calendar .fc-button.fc-button-active:hover {
+    background: #eef2ff; color: #4338ca; border-color: #4f46e5; position: relative; z-index: 1; }
+  #offering-calendar .fc-theme-standard .fc-scrollgrid { border-radius: .75rem; overflow: hidden; }
+  #offering-calendar .fc-col-header-cell { background: #fafafa; }
+  #offering-calendar .fc-col-header-cell-cushion { padding: .5rem; font-size: .6875rem; font-weight: 600; letter-spacing: .05em;
+    text-transform: uppercase; color: #71717a; }
+  #offering-calendar .fc-daygrid-day-number { padding: .375rem .5rem; font-size: .75rem; font-weight: 500; color: #52525b; }
+  #offering-calendar .fc-day-other .fc-daygrid-day-number { color: #a1a1aa; }
+  #offering-calendar .fc-day-today .fc-daygrid-day-number { margin: .25rem; padding: 0; display: grid; place-items: center;
+    width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #4f46e5; color: #fff; }
+  #offering-calendar .fc-daygrid-day-frame { min-height: 6.5rem; }
+  #offering-calendar .fc-daygrid-more-link { margin: 0 .25rem; font-size: .6875rem; font-weight: 500; color: #4f46e5; }
+  #offering-calendar .fc-timegrid-slot { height: 2.25rem; }
+  #offering-calendar .fc-timegrid-slot-label-cushion, #offering-calendar .fc-timegrid-axis-cushion { font-size: .6875rem; color: #a1a1aa; }
+  #offering-calendar a { color: inherit; text-decoration: none; }
+
+  /* Events: a chip in the app's status pill colours (extendedProps.pill, from ui.pill_class). */
+  #offering-calendar .fc-event { cursor: pointer; border: 0; border-radius: .375rem; margin: 1px 4px; box-shadow: none; background: none; }
+  #offering-calendar .ev-chip { display: flex; align-items: baseline; gap: .375rem; min-width: 0; width: 100%; height: 100%;
+    padding: .125rem .5rem; border-radius: .375rem; font-size: .75rem; line-height: 1.25rem; overflow: hidden; }
+  #offering-calendar .fc-v-event .ev-chip { flex-direction: column; align-items: flex-start; gap: 0; padding: .25rem .5rem; }
+  #offering-calendar .ev-time { flex-shrink: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #offering-calendar .ev-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  #offering-calendar .fc-v-event .ev-title { white-space: normal; }
+  #offering-calendar .ev-sub { font-size: .6875rem; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #offering-calendar .ev-cancelled .ev-title { text-decoration: line-through; }
+  #offering-calendar .fc-event:hover .ev-chip { filter: brightness(.97); }
+  #offering-calendar .fc-event:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales-all.global.min.js"></script>
@@ -37,25 +135,123 @@
   (() => {
     const root = document.getElementById("offering-calendar");
     const error = document.getElementById("offering-calendar-error");
+    const scope = document.getElementById("calendar-scope");
+    const upcoming = document.getElementById("calendar-upcoming");
+    const upcomingEmpty = document.getElementById("calendar-upcoming-empty");
+    const upcomingItem = document.getElementById("calendar-upcoming-item");
+    const locale = "{{ LANGUAGE_CODE|escapejs }}";
+    const T = {
+      sla: "{% translate 'SLA' as sla_label %}{{ sla_label|escapejs }}",
+      pause: "{% translate 'Task paused until this date' as pause_label %}{{ pause_label|escapejs }}",
+      recurring: "{% translate 'Recurring requests' as rec_label %}{{ rec_label|escapejs }}",
+    };
     if (typeof FullCalendar === "undefined") {
       error.hidden = false;
       return;
     }
+
+    const isScheduledPause = (p) => p.type === "PAUSE" && p.status_code === "SCHEDULED";
+    function statusLabel(event) {
+      const p = event.extendedProps;
+      if (p.kind === "recurring") return T.recurring;
+      return isScheduledPause(p) ? T.pause : p.status;
+    }
+    const pillClasses = (event) => (event.extendedProps.pill || "").split(" ").filter(Boolean);
+    const timeFormat = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
+    const monthFormat = new Intl.DateTimeFormat(locale, { month: "short" });
+    const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "short" });
+
+    function renderUpcoming() {
+      const now = new Date();
+      const items = calendar.getEvents()
+        .filter((e) => e.extendedProps.kind === "appointment" && e.start >= new Date(now.toDateString())
+                       && e.extendedProps.status_code !== "CANCELLED")
+        .sort((a, b) => a.start - b.start)
+        .slice(0, 8);
+      upcoming.replaceChildren();
+      items.forEach((e) => {
+        const li = upcomingItem.content.firstElementChild.cloneNode(true);
+        const link = li.querySelector("a");
+        const p = e.extendedProps;
+        if (e.url) link.href = e.url;
+        li.querySelector('[data-role="month"]').textContent = monthFormat.format(e.start).replace(".", "");
+        li.querySelector('[data-role="day"]').textContent = e.start.getDate();
+        li.querySelector('[data-role="title"]').textContent = e.title;
+        li.querySelector('[data-role="meta"]').textContent = [
+          weekdayFormat.format(e.start) + " " + timeFormat.format(e.start) + (e.end ? "–" + timeFormat.format(e.end) : ""),
+          p.subject, p.location,
+        ].filter(Boolean).join(" · ");
+        const status = li.querySelector('[data-role="status"]');
+        status.classList.add(...pillClasses(e));
+        status.textContent = statusLabel(e);
+        upcoming.appendChild(li);
+      });
+      upcomingEmpty.hidden = items.length > 0;
+    }
+
     const calendar = new FullCalendar.Calendar(root, {
       initialView: "dayGridMonth",
-      locale: "{{ LANGUAGE_CODE|escapejs }}",
+      locale,
+      firstDay: 1,
       height: "auto",
-      headerToolbar: { left: "prev,next today", center: "title", right: "" },
-      events: "{% url 'offerings:calendar_events' %}",
+      headerToolbar: { left: "prev,next today", center: "title", right: "dayGridMonth,timeGridWeek,timeGridDay" },
+      dayMaxEvents: 3,
+      nowIndicator: true,
+      nextDayThreshold: "09:00:00",  // an evening appointment ending after midnight stays on its day
+      slotMinTime: "07:00:00",
+      slotMaxTime: "21:00:00",
+      scrollTime: "08:00:00",
+      expandRows: true,
+      eventTimeFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
+      slotLabelFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
+      eventDisplay: "block",
+      events: { url: "{% url 'offerings:calendar_events' %}", extraParams: () => ({ scope: scope.dataset.value }) },
       eventSourceSuccess: () => { error.hidden = true; },
       eventSourceFailure: () => { error.hidden = false; },
+      eventsSet: renderUpcoming,
+      eventClassNames: (info) => (info.event.extendedProps.status_code === "CANCELLED" ? ["ev-cancelled"] : []),
       eventContent: (info) => {
-        const label = document.createElement("span");
-        label.textContent = info.event.title + " · {% translate 'SLA' as sla_label %}{{ sla_label|escapejs }} " + info.event.extendedProps.sla;
-        return { domNodes: [label] };
+        const p = info.event.extendedProps;
+        const chip = document.createElement("div");
+        chip.className = "ev-chip ring-1 ring-inset";
+        chip.classList.add(...pillClasses(info.event));
+        if (info.timeText && !info.event.allDay) {
+          const time = document.createElement("span");
+          time.className = "ev-time";
+          time.textContent = info.timeText;
+          chip.appendChild(time);
+        }
+        const title = document.createElement("span");
+        title.className = "ev-title";
+        title.textContent = info.event.title;
+        chip.appendChild(title);
+        const sub = p.kind === "recurring" ? T.sla + " " + p.sla : p.subject;
+        if (sub && info.view.type !== "dayGridMonth") {
+          const line = document.createElement("span");
+          line.className = "ev-sub";
+          line.textContent = sub;
+          chip.appendChild(line);
+        }
+        return { domNodes: [chip] };
+      },
+      eventDidMount: (info) => {
+        const p = info.event.extendedProps;
+        info.el.title = [info.event.title, statusLabel(info.event),
+                         p.kind === "recurring" ? T.sla + " " + p.sla : p.subject, p.location].filter(Boolean).join(" · ");
       },
     });
     calendar.render();
+
+    scope.querySelectorAll("button").forEach((button) => {
+      button.addEventListener("click", () => {
+        scope.dataset.value = button.value;
+        scope.querySelectorAll("button").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b === button));
+          b.className = b === button ? scope.dataset.on : scope.dataset.off;
+        });
+        calendar.refetchEvents();
+      });
+    });
     root.querySelectorAll(".fc-icon").forEach((icon) => {
       icon.setAttribute("aria-hidden", "true");
       icon.removeAttribute("role");

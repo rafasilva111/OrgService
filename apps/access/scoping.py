@@ -9,6 +9,7 @@ from django.db import transaction
 from apps.access.models import (
     GrantScope,
     GrantScopeType,
+    Permission,
     Role,
     RolePermission,
 )
@@ -47,21 +48,22 @@ def ensure_grant_scope(role_permission, scope_type, *, service=None, organizatio
     return scope
 
 
-def service_role_code(service, key=None):
-    """Stable role code for a service-scoped service-manager role."""
+def service_role_code(service, key=None, *, prefix=SERVICE_MANAGER_CODE):
+    """Stable role code for a service-scoped clone of a base role."""
     if key:
-        return f"{SERVICE_MANAGER_CODE}_{key}"[:64]
-    return f"{SERVICE_MANAGER_CODE}_S{service.pk}"
+        return f"{prefix}_{key}"[:64]
+    return f"{prefix}_S{service.pk}"
 
 
 @transaction.atomic
-def ensure_service_manager_role(base_role, service, *, key=None):
-    """Clone the base service-manager role for one service.
+def ensure_service_scoped_role(base_role, service, *, key=None, extra_permissions=()):
+    """Clone ``base_role`` for one service, plus ``extra_permissions``.
 
-    Every cloned permission gets an explicit ``SPECIFIC_SERVICE`` scope. The
-    base role remains an unscoped template.
+    Every cloned permission gets an explicit ``SPECIFIC_SERVICE`` scope, so the
+    clone only reaches that service. The base role remains unchanged (for
+    ``OPERATOR`` that keeps its org-subtree reach, e.g. viewing requests).
     """
-    code = service_role_code(service, key=key)
+    code = service_role_code(service, key=key, prefix=base_role.code)
     role, _ = Role.objects.update_or_create(
         code=code,
         defaults={
@@ -72,11 +74,13 @@ def ensure_service_manager_role(base_role, service, *, key=None):
         },
     )
 
-    base_permissions = list(
-        base_role.rolepermissions.filter(active=True).select_related("permission")
-    )
-    for base_rp in base_permissions:
-        role_permission = ensure_role_permission(role, base_rp.permission)
+    permissions = [
+        rp.permission
+        for rp in base_role.rolepermissions.filter(active=True).select_related("permission")
+    ]
+    permissions += list(Permission.objects.filter(code__in=extra_permissions))
+    for permission in permissions:
+        role_permission = ensure_role_permission(role, permission)
         ensure_grant_scope(
             role_permission,
             GrantScopeType.SPECIFIC_SERVICE,
@@ -84,6 +88,11 @@ def ensure_service_manager_role(base_role, service, *, key=None):
         )
 
     return role
+
+
+def ensure_service_manager_role(base_role, service, *, key=None):
+    """Clone the base service-manager role for one service."""
+    return ensure_service_scoped_role(base_role, service, key=key)
 
 
 @transaction.atomic

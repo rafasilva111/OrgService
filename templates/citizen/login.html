@@ -9,8 +9,8 @@
 {% endif %}
 <form method="post" class="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
   {% csrf_token %}
-  {% apex_field form.username autocomplete="username" %}
-  {% apex_field form.password autocomplete="current-password" %}
+  {% form_field form.username autocomplete="username" %}
+  {% form_field form.password autocomplete="current-password" %}
   {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   <button type="submit" class="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700">{% translate 'Sign in' %}</button>
 </form>

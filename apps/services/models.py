@@ -292,3 +292,68 @@ class ServiceActor(TimeStampedModel, ActiveModel):
     def __str__(self):
         actor = self.person or self.role
         return f"{self.service} – {actor} ({self.actor_type})"
+
+
+class Team(TimeStampedModel, ActiveModel):
+    """A named group of people of a service (e.g. «Equipa A — limpeza»), picked as a
+    whole when choosing who carries an appointment out («Quem realiza»).
+
+    Only the service FK: its organization is ``team.service.organization``. Members
+    are active people working in the service (``ServiceActor``); managed by holders
+    of ``service.manage`` on the service.
+    """
+
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="teams")
+    name = models.CharField(_("name"), max_length=120)
+    description = models.TextField(_("description"), blank=True, default="")
+    members = models.ManyToManyField(
+        "people.Person", related_name="teams", blank=True, verbose_name=_("members")
+    )
+
+    class Meta:
+        verbose_name = _("team")
+        verbose_name_plural = _("teams")
+        ordering = ("service__name", "name")
+        constraints = [
+            models.UniqueConstraint(fields=["service", "name"], name="u_team_service_name"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.service.name})"
+
+
+def service_people(service):
+    """Who may be in a team of ``service``: active people working in it."""
+    from apps.people.models import Person
+
+    return (
+        Person.objects.filter(
+            active=True,
+            deleted_at__isnull=True,
+            service_actor_links__service=service,
+            service_actor_links__active=True,
+        )
+        .distinct()
+        .order_by("full_name")
+    )
+
+
+def place_fields(service, offering=None) -> list:
+    """Read-only «where» of a service for forms: ``[(label, value)]`` with its
+    District, Municipality, Parish, the Service name and, when given, the offering."""
+    from apps.organizations.models import OrganizationType
+
+    places = {}
+    org = service.organization
+    while org is not None:
+        places.setdefault(org.organization_type, org.name)
+        org = org.parent
+    fields = [
+        (_("District"), places.get(OrganizationType.DISTRICT, "")),
+        (_("Municipality"), places.get(OrganizationType.MUNICIPALITY, "")),
+        (_("Parish"), places.get(OrganizationType.PARISH, "")),
+        (_("Service"), service.name),
+    ]
+    if offering is not None:
+        fields.append((_("Service Offering"), offering.name))
+    return fields

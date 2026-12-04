@@ -1,0 +1,11 @@
+{% load i18n ui %}{# One appointment on a line: date badge, title, when and where, people, status pill. Pass a. #}
+<span aria-hidden="true" class="flex w-11 shrink-0 flex-col items-center overflow-hidden rounded-md border border-indigo-200 bg-white text-center shadow-sm">
+  <span class="w-full bg-indigo-600 text-[9px] font-semibold uppercase leading-4 text-white">{{ a.starts_at|date:"M" }}</span>
+  <span class="text-sm font-semibold leading-5 text-zinc-800">{{ a.starts_at|date:"j" }}</span>
+</span>
+<span class="min-w-0 flex-1">
+  <span class="block truncate font-medium text-zinc-800 {% if a.status == 'CANCELLED' %}line-through{% endif %}">{{ a.title }}</span>
+  <span class="block truncate text-[11px] text-zinc-500">{{ a.starts_at|date:"SHORT_DATETIME_FORMAT" }}{% if a.ends_at %} – {% if a.ends_at|date:"Ymd" == a.starts_at|date:"Ymd" %}{{ a.ends_at|time:"H:i" }}{% else %}{{ a.ends_at|date:"SHORT_DATETIME_FORMAT" }}{% endif %}{% endif %}{% if a.kind == "PAUSE" %} · ⏸ {% translate 'Task paused until this date' %}{% endif %}{% if a.location %} · {{ a.location }}{% endif %}</span>
+</span>
+{% with people=a.participants.all|length %}<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">{% icon "users" class_name="size-3.5" %}{% blocktranslate count counter=people %}{{ counter }} participant{% plural %}{{ counter }} participants{% endblocktranslate %}</span>{% endwith %}
+<span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset {{ a.colour_key|pill_class }}">{{ a.get_status_display }}</span>

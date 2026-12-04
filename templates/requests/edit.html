@@ -1,0 +1,202 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% translate 'Edit' %} · {{ req.title }} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Edit request' %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">{% translate 'Edit request' %} #{{ req.pk }}</h1>
+    <p class="mt-1 text-sm text-zinc-500">{{ req.service.name }}{% if req.offering %} · {{ req.offering.name }} v{{ req.offering.version }}{% endif %}</p>
+  </div>
+
+  {% comment %}Which service, offering and version the request runs; who may, can move it (as in NotService).
+     The version buttons sit below the card, in the same form.{% endcomment %}
+  {% if can_change_offering %}
+  {{ offering_tree|json_script:"offering-tree" }}
+  {{ offering_current|json_script:"offering-current" }}
+  <form method="post" action="{% url 'requests:change_offering' req.pk %}" x-data="offeringPicker()" @confirm-cancelled="cancelled()"
+        data-confirm-variant="warning"
+        data-confirm-title="{% translate 'Change the request’s offering?' %}"
+        data-confirm-ok="{% translate 'Change and start over' %}"
+        data-confirm="{% translate 'The request’s steps will start over in the chosen version: its current tasks are cancelled and its files must be validated again (the history is kept). Answers and files are kept.' %}"
+        class="space-y-3">
+    {% csrf_token %}
+    <section aria-labelledby="offering-picker-title" class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+      <h2 id="offering-picker-title" class="text-sm font-semibold text-zinc-800">{% translate 'Service, offering and version' %}</h2>
+      {# Distrito → Concelho → Freguesia narrow the services listed; the selects wrap when the row is full. #}
+      <div class="mt-3 flex flex-wrap gap-3">
+        <label class="grid min-w-[12rem] max-w-full flex-auto gap-1 text-xs font-medium text-zinc-600">{% translate 'District' context 'place' %}
+          <select x-model.number="district" @change="pickDistrict()" class="w-full min-w-0 truncate rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            <template x-for="p in districts()" :key="p.id"><option :value="p.id" x-text="p.name" :selected="p.id === district"></option></template>
+          </select>
+        </label>
+        <label class="grid min-w-[12rem] max-w-full flex-auto gap-1 text-xs font-medium text-zinc-600">{% translate 'Municipality' context 'place' %}
+          <select x-model.number="municipality" @change="pickMunicipality()" class="w-full min-w-0 truncate rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            <template x-for="p in municipalities()" :key="p.id"><option :value="p.id" x-text="p.name" :selected="p.id === municipality"></option></template>
+          </select>
+        </label>
+        <label class="grid min-w-[12rem] max-w-full flex-auto gap-1 text-xs font-medium text-zinc-600">{% translate 'Parish' context 'place' %}
+          <select x-model.number="parish" @change="pickParish()" class="w-full min-w-0 truncate rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            <template x-for="p in parishes()" :key="p.id"><option :value="p.id" x-text="p.name" :selected="p.id === parish"></option></template>
+          </select>
+        </label>
+        <label class="grid min-w-[12rem] max-w-full flex-auto gap-1 text-xs font-medium text-zinc-600">{% translate 'Service' %}
+          <select x-model.number="service" @change="pickService()" class="w-full min-w-0 truncate rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            <template x-for="s in services()" :key="s.id"><option :value="s.id" x-text="s.name" :selected="s.id === service"></option></template>
+          </select>
+        </label>
+        <label class="grid min-w-[12rem] max-w-full flex-auto gap-1 text-xs font-medium text-zinc-600">{% translate 'Offering' %}
+          <select x-model="offering" @change="pickOffering()" class="w-full min-w-0 truncate rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm">
+            <template x-for="o in offerings()" :key="o.name"><option :value="o.name" x-text="o.name" :selected="o.name === offering"></option></template>
+          </select>
+        </label>
+      </div>
+      <p class="mt-2 text-xs text-zinc-500">{% translate 'Changing it starts the request’s steps over in the chosen version. Answers and files with the same question are kept.' %}</p>
+    </section>
+    {% comment %}The versions as toggle buttons (one radio each): the current one is marked.
+       Only the active version may be chosen; older ones are shown but disabled.
+       Clicking one submits (after the confirm dialog); cancelling puts it back.{% endcomment %}
+    <fieldset>
+      <legend class="sr-only">{% translate 'Version' %}</legend>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          <template x-for="v in versions()" :key="v.id">
+            <label :class="v.active ? 'cursor-pointer' : 'cursor-not-allowed'"
+                   :title="v.active ? '' : '{{ _("Inactive version: it can't be chosen")|escapejs }}'">
+              <input type="radio" name="offering" :value="v.id" x-model.number="version" :disabled="!v.active" @change="$el.form.requestSubmit()" class="peer sr-only">
+              <span class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-600"
+                    :class="v.id === version ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' : (v.active ? 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50' : 'border-zinc-200 bg-zinc-50 text-zinc-400')">
+                <span x-text="v.label"></span>
+                <span x-show="v.id === current" class="rounded-full px-1.5 text-[11px] font-medium" :class="v.id === version ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-600'">{% translate 'current' context 'version' %}</span>
+              </span>
+            </label>
+          </template>
+          <p x-show="!versions().length" class="text-sm text-zinc-500">{% translate 'No published versions.' %}</p>
+        </div>
+      </div>
+    </fieldset>
+  </form>
+  {% else %}
+  <section aria-labelledby="offering-picker-title" class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+    <h2 id="offering-picker-title" class="text-sm font-semibold text-zinc-800">{% translate 'Service, offering and version' %}</h2>
+    {% if places %}
+    <dl class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+      {% for label, name in places %}<div><dt class="text-zinc-500">{{ label }}</dt><dd class="font-medium text-zinc-800">{{ name }}</dd></div>{% endfor %}
+    </dl>
+    {% endif %}
+    <dl class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+      <div><dt class="text-zinc-500">{% translate 'Service' %}</dt><dd class="font-medium text-zinc-800">{{ req.service.name|default:"—" }}</dd></div>
+      <div><dt class="text-zinc-500">{% translate 'Offering' %}</dt><dd class="font-medium text-zinc-800">{{ req.offering.name|default:"—" }}</dd></div>
+      <div><dt class="text-zinc-500">{% translate 'Version' %}</dt><dd class="font-medium text-zinc-800">{% if req.offering %}v{{ req.offering.version }}{% else %}—{% endif %}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if can_edit_fields %}
+  <form method="post" enctype="multipart/form-data" novalidate class="space-y-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
+    {% csrf_token %}
+    {% if fields_form.non_field_errors %}
+    <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{% for e in fields_form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
+    {% endif %}
+    {% form_field fields_form.title %}
+    {% form_field fields_form.description %}
+    {% if answers_form.specs %}
+    <fieldset class="space-y-3 rounded-lg border border-zinc-200 p-4">
+      <legend class="px-1 text-sm font-semibold text-zinc-800">{% translate 'Request form' %}</legend>
+      {% include "offerings/_request_form_fields.html" %}
+      <p class="text-xs text-zinc-500">{% translate 'A new file replaces the current one; the previous one stays in its version history and the new one is read again.' %}</p>
+    </fieldset>
+    {% endif %}
+    <div class="flex items-center gap-3 pt-2">
+      <button type="submit" class="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700">{% translate 'Save changes' %}</button>
+      <a href="{% url 'requests:detail' req.pk %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">{% translate 'Cancel' %}</a>
+    </div>
+  </form>
+  {% else %}
+  <p class="text-sm text-zinc-500">{% translate 'Only the people of this request’s service offering can change its fields.' %} <a href="{% url 'requests:detail' req.pk %}" class="font-medium text-indigo-700 hover:underline">{% translate 'Back to request' %}</a></p>
+  {% endif %}
+</div>
+{% if can_change_offering %}
+<script>
+  // District → municipality → parish → service → offering → version: each
+  // choice narrows the next one.
+  function offeringPicker() {
+    const read = (id) => JSON.parse(document.getElementById(id).textContent);
+    const tree = read("offering-tree");
+    const now = read("offering-current");
+    return {
+      tree,
+      current: now.version,
+      district: now.district,
+      municipality: now.municipality,
+      parish: now.parish,
+      service: now.service,
+      offering: now.offering,
+      version: now.version,
+      // The distinct places of some services, by name.
+      places(services, key) {
+        const seen = new Map();
+        services.forEach((s) => seen.set(s[key].id, s[key]));
+        return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+      },
+      districts() {
+        return this.places(this.tree, "district");
+      },
+      municipalities() {
+        return this.places(this.tree.filter((s) => s.district.id === this.district), "municipality");
+      },
+      parishes() {
+        return this.places(
+          this.tree.filter((s) => s.district.id === this.district && s.municipality.id === this.municipality),
+          "parish",
+        );
+      },
+      services() {
+        return this.tree.filter(
+          (s) => s.district.id === this.district && s.municipality.id === this.municipality && s.parish.id === this.parish,
+        );
+      },
+      offerings() {
+        return (this.services().find((s) => s.id === this.service) || { offerings: [] }).offerings;
+      },
+      // Each choice picks the first of the next level.
+      pickDistrict() {
+        const first = this.municipalities()[0];
+        this.municipality = first ? first.id : null;
+        this.pickMunicipality();
+      },
+      pickMunicipality() {
+        const first = this.parishes()[0];
+        this.parish = first ? first.id : null;
+        this.pickParish();
+      },
+      pickParish() {
+        const first = this.services()[0];
+        this.service = first ? first.id : null;
+        this.pickService();
+      },
+      versions() {
+        return (this.offerings().find((o) => o.name === this.offering) || { versions: [] }).versions;
+      },
+      pickService() {
+        const first = this.offerings()[0];
+        this.offering = first ? first.name : "";
+        this.pickOffering();
+      },
+      pickOffering() {
+        // Nothing picked until a version is clicked (clicking submits), except
+        // the request's own version when back on its offering.
+        const own = this.versions().some((v) => v.id === this.current);
+        this.version = own ? this.current : null;
+      },
+      cancelled() {
+        // The confirm dialog was cancelled: un-pick the clicked version.
+        this.pickOffering();
+      },
+    };
+  }
+</script>
+{% endif %}
+{% endblock content %}

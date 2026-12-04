@@ -1,0 +1,21 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% translate 'Document types' %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Document types' %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold text-zinc-900">{% translate 'Document types' %}</h1>
+      <p class="mt-1 text-sm text-zinc-500">{% translate 'What the files sent with requests can be, and how the data is found on each kind of document.' %}</p>
+    </div>
+    <div class="flex items-center gap-2">
+    <a href="{% url 'requests:files' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">&larr; {% translate 'Files' %}</a>
+    {% if can_manage %}<a href="{% url 'documents:create' %}" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">{% icon "plus" "size-4" %} {% translate 'New document type' %}</a>{% endif %}
+    </div>
+  </div>
+  {% include "core/tables/_table.html" %}
+</div>
+{% endblock content %}

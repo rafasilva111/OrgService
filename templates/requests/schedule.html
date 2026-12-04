@@ -1,0 +1,100 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{{ task.step.name }} · {{ req.title }} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Schedule' %}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-lg font-semibold text-zinc-900">{{ task.step.name }} · #{{ req.pk }} {{ req.title }}</h1>
+      <p class="mt-1 text-sm text-zinc-500">{{ req.service.name }}{% if req.offering %} · {{ req.offering.name }}{% endif %}</p>
+    </div>
+    <a href="{% url 'requests:detail' req.pk %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50">&larr; {% translate 'Back to request' %}</a>
+  </div>
+
+
+  {# Left: every appointment of this step (cancelled ones too), one click shows it on the right. #}
+  <div class="grid items-start gap-6 lg:grid-cols-2" x-data="{ selected: '{{ selected }}' }">
+    <section class="min-w-0 rounded-xl border border-zinc-200 bg-white text-xs shadow-sm">
+      <div class="flex items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3">
+        <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Appointments' %} <span class="font-normal text-zinc-400">({{ appointments|length }})</span></h2>
+      </div>
+      <ul class="space-y-2 p-3">
+        {% for a in appointments %}
+        <li>
+          <button type="button" @click="selected = 'a{{ a.pk }}'" :aria-pressed="(selected === 'a{{ a.pk }}').toString()"
+                  class="flex w-full items-center gap-3 rounded-md border bg-white px-3 py-2 text-left hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 {% if a.status == 'CANCELLED' %}opacity-60{% endif %}"
+                  :class="selected === 'a{{ a.pk }}' ? 'border-indigo-400 ring-1 ring-indigo-400' : 'border-zinc-200'">
+            {% include "requests/_appointment_row.html" %}
+          </button>
+        </li>
+        {% empty %}
+        <li class="px-1 py-6 text-center text-zinc-500">{% translate 'No appointment yet.' %}</li>
+        {% endfor %}
+      </ul>
+      {% if can_confirm %}
+      {# The step waits for the appointments to take place, then for someone of its group to confirm. #}
+      <form method="post" class="flex items-center justify-end gap-3 border-t border-zinc-100 px-4 py-3">{% csrf_token %}
+        <span class="mr-auto text-[11px] text-zinc-500">{% if not confirm_after %}{% translate 'Schedule at least one appointment.' %}{% elif not ready %}{% blocktranslate with date=confirm_after|date:"SHORT_DATETIME_FORMAT" %}You can confirm after {{ date }}: the request then moves on.{% endblocktranslate %}{% else %}{% translate 'Confirm the appointment took place: the request moves on.' %}{% endif %}</span>
+        <button name="action" value="complete" {% if not ready %}disabled title="{% if confirm_after %}{% translate 'Confirm only after the appointment has taken place.' %}{% else %}{% translate 'Schedule at least one appointment first.' %}{% endif %}"{% endif %}
+                class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300">✓ {% translate 'Confirm it took place' %}</button>
+      </form>
+      {% endif %}
+    </section>
+
+    {# Right: the appointment picked on the left — its details, and «Aprovar» / «Editar» for who may. #}
+    <div class="min-w-0">
+      {% for a in appointments %}
+      <section x-show="selected === 'a{{ a.pk }}'" x-cloak class="rounded-xl border border-zinc-200 bg-white text-xs shadow-sm" data-appointment-detail="{{ a.pk }}">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3">
+          <h2 class="text-sm font-semibold text-zinc-800 {% if a.status == 'CANCELLED' %}line-through{% endif %}">{{ a.title }}</h2>
+          <span class="rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset {{ a.colour_key|pill_class }}">{{ a.get_status_display }}</span>
+        </div>
+        {% appointment_actions a request.user as actions %}
+        <div class="space-y-3 p-4">
+          {% include "requests/_responsible_fields.html" %}
+          {# Opened as a form for who may change it (title, description, place; dates and people to approve); read-only otherwise. #}
+          {% if actions %}{% include "requests/_appointment_actions.html" with schedule_page=True %}{% endif %}
+          {# Read-only details only when it can't be edited here (the form already holds them). #}
+          {% if "edit" not in actions %}
+          {# Not editable here (cancelled, done, or no rights): the edit form's fields in the same order, read-only, then «Quem realiza» and the rest. #}
+          {% with caption="mb-1 block text-xs font-medium text-zinc-600" value="rounded-md bg-zinc-50 px-3 py-2 text-sm text-zinc-800" %}
+          <div class="space-y-4 text-sm" data-appointment-readonly>
+            <div><span class="{{ caption }}">{% translate 'Title' %}</span><p class="{{ value }}">{{ a.title }}</p></div>
+            <div><span class="{{ caption }}">{% translate 'Description' %}</span><p class="{{ value }} whitespace-pre-line">{{ a.description|default:'—' }}</p></div>
+            <div><span class="{{ caption }}">{% translate 'Starts at' %}</span><p class="{{ value }}">{{ a.starts_at|date:"SHORT_DATETIME_FORMAT" }}</p></div>
+            <div><span class="{{ caption }}">{% translate 'Ends at' %}</span><p class="{{ value }}">{% if a.ends_at %}{{ a.ends_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}—{% endif %}</p></div>
+            <div><span class="{{ caption }}">{% translate 'Location' %}</span><p class="{{ value }}">{{ a.location|default:'—' }}{% if a.facility and a.facility.address %} <span class="text-zinc-500">· {{ a.facility.address }}</span>{% endif %}</p></div>
+            {% appointment_approval a as approval %}{% include "requests/_appointment_attendees.html" with readonly=True %}
+            <div class="text-xs">{% include "requests/_appointment_body.html" with external_only=True editing=True %}</div>
+          </div>
+          {% endwith %}
+          {% endif %}
+        </div>
+      </section>
+      {% endfor %}
+
+      {% if can_create or form.errors %}
+      <section x-show="selected === 'new'" x-cloak class="rounded-xl border border-zinc-200 bg-white shadow-sm">
+        <h2 class="border-b border-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-800">{% translate 'New appointment' %}</h2>
+      <form method="post" class="space-y-4 p-4 text-sm" novalidate>{% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        {% if form.non_field_errors %}<div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+        {% include "requests/_responsible_fields.html" %}
+        {% include "requests/_appointment_form_fields.html" %}
+        {% include "requests/_appointment_externals.html" %}
+
+        <div class="flex justify-end">
+          <button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">{% translate 'Schedule' %}</button>
+        </div>
+      </form>
+      </section>
+      {% elif not appointments and awaiting %}
+      <p class="rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-10 text-center text-sm text-zinc-500">{% translate 'Only the step’s group schedules the appointments.' %}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock content %}

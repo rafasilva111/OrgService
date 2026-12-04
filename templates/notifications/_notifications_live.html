@@ -1,0 +1,57 @@
+{# Live notifications: WebSocket → refresh the header bell / unread counters / the portal's list. Include once per page, for signed-in users. #}
+<script>
+(() => {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const url = `${scheme}://${location.host}/ws/notifications/`;
+  const countUrl = "{% url 'notifications:count' %}";
+  let retry = 1000, timer = null, connectedOnce = false;
+
+  async function refreshCounters() {
+    const counters = document.querySelectorAll("[data-notif-count]");
+    if (!counters.length) return;
+    try {
+      const response = await fetch(countUrl, { credentials: "same-origin" });
+      if (!response.ok) return;
+      const { unread } = await response.json();
+      counters.forEach((el) => {
+        el.textContent = unread > 9 ? "9+" : unread;
+        el.classList.toggle("hidden", !unread);
+      });
+    } catch {}
+  }
+  async function refreshList() {
+    const list = document.querySelector("[data-live-notifications]");
+    if (!list) return;
+    try {
+      const response = await fetch(location.href, { credentials: "same-origin" });
+      if (!response.ok) return;
+      const fresh = new DOMParser().parseFromString(await response.text(), "text/html");
+      const next = fresh.querySelector("[data-live-notifications]");
+      if (next) list.replaceWith(next);
+    } catch {}
+  }
+  function refresh() {
+    const panel = document.getElementById("notif-panel");  // the staff bell: panel + badge
+    if (panel && window.htmx) htmx.trigger(panel, "notifications:open");
+    refreshCounters();
+    refreshList();
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(refresh, 250); }
+
+  function connect() {
+    const socket = new WebSocket(url);
+    socket.onopen = () => {
+      retry = 1000;
+      if (connectedOnce) schedule();  // catch up on what arrived while offline
+      connectedOnce = true;
+    };
+    socket.onmessage = schedule;
+    socket.onclose = (event) => {
+      if (event.code === 4403) return;  // not signed in: stay quiet
+      setTimeout(connect, retry);
+      retry = Math.min(retry * 2, 30000);
+    };
+  }
+  connect();
+})();
+</script>

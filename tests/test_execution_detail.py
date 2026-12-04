@@ -130,32 +130,16 @@ def test_execution_final_deadline_requires_slas_on_normal_manual_path(execution_
     assert client.get(url).context["final_deadline"] is None
 
 
-def test_execution_list_and_offering_detail_link_to_execution(execution_context):
+def test_offering_detail_links_to_execution(execution_context):
     client = execution_context["client"]
     execution = execution_context["execution"]
     url = reverse("offerings:execution_detail", args=[execution.pk])
-    assert url in client.get(reverse("offerings:executions")).content.decode()
     assert (
         url
         in client.get(
             reverse("offerings:detail", args=[execution_context["offering"].pk])
         ).content.decode()
     )
-
-
-def test_execution_list_shows_ten_per_page(execution_context):
-    offering = execution_context["offering"]
-    started = execution_context["execution"].started_at
-    for index in range(20):
-        OfferingExecution.objects.create(
-            offering=offering, started_at=started + timedelta(minutes=index + 1)
-        )
-    client = execution_context["client"]
-    url = reverse("offerings:executions")
-    pages = [client.get(url, {"page": number}) for number in (1, 2, 3)]
-    assert [len(response.context["object_list"]) for response in pages] == [10, 10, 1]
-    assert all(response.context["paginator"].count == 21 for response in pages)
-    assert len({execution.pk for page in pages for execution in page.context["object_list"]}) == 21
 
 
 def test_offerings_list_average_elapsed_time_by_version_and_permissions(
@@ -258,7 +242,7 @@ def test_offering_step_pause_reasons_include_ongoing_and_invalid_history(
             ("resumed", "", 0),
         ]
     )
-    ongoing_task = task_with_events([("paused", PauseReason.VENDOR, 2)], status=TaskStatus.PAUSED)
+    ongoing_task = task_with_events([("paused", PauseReason.VENDOR, 2)], status=TaskStatus.WAITING)
     task_with_events([("paused", PauseReason.APPROVAL, 3)])
     task_with_events([("paused", "unknown", 2), ("resumed", "", 1)])
     other_step = offering.steps.get(code="approve")
@@ -356,7 +340,6 @@ def test_step_history_pagination_and_invalid_filters(execution_context):
     url = reverse("offerings:tasks")
     task_query = {
         "scope": "all",
-        "activity": "all",
         "step": step.pk,
         "assignee": person.pk,
         "status": TaskStatus.DONE,
@@ -367,7 +350,6 @@ def test_step_history_pagination_and_invalid_filters(execution_context):
     assert len({task.pk for page in (page1, page2) for task in page.context["object_list"]}) == 13
     pause_query = {
         "scope": "all",
-        "activity": "all",
         "step": step.pk,
         "pause_reason": PauseReason.VENDOR,
     }
@@ -381,7 +363,6 @@ def test_step_history_pagination_and_invalid_filters(execution_context):
     assert client.get(url, {**task_query, "assignee": "-1"}).status_code == 404
     assert client.get(url, {**task_query, "step": "x"}).status_code == 404
     assert client.get(url, {**pause_query, "pause_reason": "invalid"}).status_code == 404
-    assert client.get(url, {**task_query, "activity": "invalid"}).status_code == 404
 
 
 def test_offering_detail_expands_step_with_sla_and_averages(execution_context):
@@ -400,7 +381,7 @@ def test_offering_detail_expands_step_with_sla_and_averages(execution_context):
     assert "Average active time 2h 0m 0s" in visible_text(details)
     assert "Average elapsed time 2h 0m 0s" in visible_text(details)
     assert details.count('data-sla-level="danger"') == 2
-    assert "font-semibold text-red-600" in details
+    assert "text-red-600" in details
     assert '>Average paused time</dt><dd class="font-medium text-zinc-800">0s' in details
     assert "Based on 1 reliable completed task in this offering version." in details
     empty_row = response.content.decode().split(">Approve</p>", 1)[1].split("</li>", 1)[0]
@@ -703,7 +684,7 @@ def test_execution_log_combines_existing_updates_and_viewer_notes(execution_cont
     assert log.index("A note") < log.index("Completed")
     assert "Work Notes" in log
     assert 'bg-violet-50 text-violet-700 ring-violet-600/20">Work Notes</span>' in log
-    assert 'text-zinc-600 ring-1 ring-inset ring-zinc-500/20">System</span>' in log
+    assert 'ring-zinc-500/20">System</span>' not in log  # the actor's name is enough
     assert 'bg-emerald-50 text-emerald-700 ring-emerald-600/20">Completed</span>' in log
     assert "Operator" in log
     assert "&lt;script&gt;" in log
@@ -781,7 +762,6 @@ def test_execution_owner_requires_both_permissions_in_service_scope(
     execution = execution_context["execution"]
     url = reverse("offerings:execution_detail", args=[execution.pk])
     assert client.get(url).status_code == 404
-    assert url not in client.get(reverse("offerings:executions")).content.decode()
     if local_permission == "offering.view":
         offering_url = reverse("offerings:detail", args=[execution.offering_id])
         offering_response = client.get(offering_url)

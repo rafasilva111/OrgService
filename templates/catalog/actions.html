@@ -4,8 +4,9 @@ Expects: item, url_activate, url_deactivate, url_delete, perm_manage, perm_delet
 <div class="flex items-center gap-2">
   {% if request.user|has_perm:perm_manage %}
     {% if item.active %}
+      {% blocktranslate with item=item asvar deactivate_question %}Deactivate {{ item }}?{% endblocktranslate %}
       <form method="post" action="{% url url_deactivate item.pk %}"
-            onsubmit="return confirm('{% blocktranslate with item=item %}Deactivate {{ item }}?{% endblocktranslate %}');">
+            data-confirm="{{ deactivate_question }}" data-confirm-ok="{% translate 'Deactivate' %}">
         {% csrf_token %}
         <button type="submit" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100">{% translate 'Deactivate' %}</button>
       </form>
@@ -19,8 +20,9 @@ Expects: item, url_activate, url_deactivate, url_delete, perm_manage, perm_delet
     {% endif %}
   {% endif %}
   {% if request.user|has_perm:perm_delete %}
+    {% blocktranslate with item=item asvar delete_question %}Delete {{ item }}? This soft-deletes the record.{% endblocktranslate %}
     <form method="post" action="{% url url_delete item.pk %}"
-          onsubmit="return confirm('{% blocktranslate with item=item %}Delete {{ item }}? This soft-deletes the record.{% endblocktranslate %}');">
+          data-confirm="{{ delete_question }}" data-confirm-variant="danger">
       {% csrf_token %}
       <button type="submit" class="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50">{% translate 'Delete' %}</button>
     </form>

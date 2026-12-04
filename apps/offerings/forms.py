@@ -8,11 +8,16 @@ from apps.access.models import Role
 from apps.common.durations import duration_input
 from apps.common.mixins import visible_services
 from apps.offerings.models import (
+    DEFAULT_LEAD_DAYS,
+    PAUSABLE_REASONS,
     RECURRENCE_FIELDS,
+    ExecutionNote,
     OfferingStatus,
+    PauseReason,
     RecurrenceFrequency,
     ServiceOffering,
     ServiceOfferingType,
+    TaskStatus,
 )
 
 
@@ -64,7 +69,7 @@ def responsible_offering_choices(user):
 LOCATION_TYPES = ("DISTRICT", "MUNICIPALITY", "PARISH")
 
 
-def location_options(offerings, services=()):
+def location_options(offerings, services=(), *, all_locations=False):
     """Cascade data for picking a responsible offering by location.
 
     Returns ``(organizations, offerings, service_chains)`` for the editor:
@@ -76,6 +81,8 @@ def location_options(offerings, services=()):
       * service_chains — ``{service id: [location ids]}`` for ``services`` (the
         services the offering itself can belong to), used to pre-fill the cascade
         with the offering's own location.
+    ``all_locations`` lists every district/municipality/parish, not only those
+    containing one of the offerings or services.
     One query for the organizations; ancestry comes from the ltree paths.
     """
     from apps.organizations.models import Organization
@@ -93,7 +100,8 @@ def location_options(offerings, services=()):
         prefixes = (".".join(labels[: i + 1]) for i in range(len(labels)))
         return [by_path[p] for p in prefixes if p in by_path]
 
-    used, offering_rows = {}, []
+    used = {o.pk: o for o in by_path.values()} if all_locations else {}
+    offering_rows = []
     for offering in offerings:
         chain = location_chain(offering.service.organization.path)
         for org in chain:
@@ -179,6 +187,7 @@ class ServiceOfferingForm(forms.ModelForm):
                     "class": "w-20 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-indigo-500",
                 }
             ),
+            "recurrence_lead_days": forms.NumberInput(attrs={"min": 0, "max": 365}),
             "recurrence_start": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "recurrence_end": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
@@ -201,6 +210,11 @@ class ServiceOfferingForm(forms.ModelForm):
         self.fields["on_schedule"].help_text = _("It also runs on a repeating schedule.")
         self.fields["recurrence_frequency"].choices = [("", "—"), *RecurrenceFrequency.choices]
         self.fields["recurrence_interval"].required = False
+        self.fields["recurrence_lead_days"].required = False
+        self.fields["recurrence_lead_days"].help_text = _(
+            "Its request is created this many days before each date and shows on the "
+            "calendar; 0 = on the day."
+        )
         # A later version belongs to an existing (service, name) family.
         if self.instance.pk and self.instance.version > 1:
             for name in ("service", "name"):
@@ -240,10 +254,16 @@ class ServiceOfferingForm(forms.ModelForm):
                 recurrence_month=None,
                 recurrence_start=None,
                 recurrence_end=None,
+                recurrence_lead_days=DEFAULT_LEAD_DAYS,
             )
             return
         freq = cleaned.get("recurrence_frequency")
         cleaned["recurrence_interval"] = cleaned.get("recurrence_interval") or 1
+        lead = cleaned.get("recurrence_lead_days")
+        if lead is None:
+            cleaned["recurrence_lead_days"] = DEFAULT_LEAD_DAYS
+        elif lead > 365:
+            self.add_error("recurrence_lead_days", _("At most 365 days."))
         required = _("Required for recurring offerings.")
         if not freq:
             self.add_error("recurrence_frequency", required)
@@ -266,3 +286,88 @@ class ServiceOfferingForm(forms.ModelForm):
         start, end = cleaned.get("recurrence_start"), cleaned.get("recurrence_end")
         if start and end and end < start:
             self.add_error("recurrence_end", _("Must be on or after the start date."))
+
+
+class ExecutionNoteForm(forms.Form):
+    kind = forms.ChoiceField(
+        label=_("Message type"),
+        choices=ExecutionNote.Kind.choices,
+    )
+    body = forms.CharField(
+        label=_("Note"),
+        max_length=4000,
+        widget=forms.Textarea(attrs={"rows": 3, "maxlength": 4000}),
+    )
+
+    def __init__(self, *args, allow_work_notes=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not allow_work_notes:
+            self.fields["kind"].choices = [
+                (ExecutionNote.Kind.COMMENT, _("Comments")),
+            ]
+
+
+class PauseForm(forms.Form):
+    """Pause a task, or edit the pause of a paused one (the task card's pause box).
+
+    Drawn with ``{% form_field %}``. The view checks it before calling
+    ``task_action``, which validates the same rules again (it is the authority);
+    a failed form comes back filled in, with its errors under the fields.
+    """
+
+    reason = forms.ChoiceField(
+        label=_("Pause reason"),
+        error_messages={
+            "required": _("Choose a valid pause reason."),
+            "invalid_choice": _("Choose a valid pause reason."),
+        },
+    )
+    scheduled_for = forms.DateTimeField(
+        label=_("Scheduled date"),
+        required=False,
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M"],
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+    )
+    comment = forms.CharField(
+        label=_("Reason for this change"),
+        max_length=4000,
+        widget=forms.Textarea(attrs={"rows": 3, "maxlength": 4000}),
+        error_messages={"required": _("A comment is required to edit a pause.")},
+    )
+
+    def __init__(self, *args, task, **kwargs):
+        from django.utils import timezone
+
+        self.editing = task.status == TaskStatus.WAITING
+        kwargs.setdefault("auto_id", f"pause-%s-{task.pk}")
+        if self.editing and "data" not in kwargs and not args:
+            pause, appointment = task.current_pause, task.pause_appointment
+            kwargs.setdefault(
+                "initial",
+                {
+                    "reason": pause.detail if pause else "",
+                    "scheduled_for": timezone.localtime(appointment.starts_at)
+                    if appointment
+                    else None,
+                },
+            )
+        super().__init__(*args, **kwargs)
+        self.fields["reason"].choices = [("", _("Select a reason")), *PAUSABLE_REASONS]
+        # Alpine: the date shows (and is required) only for «Waiting for a scheduled date».
+        self.fields["reason"].widget.attrs["x-model"] = "reason"
+        self.fields["scheduled_for"].widget.attrs.update(
+            {":required": "reason === 'SCHEDULED'", ":disabled": "reason !== 'SCHEDULED'"}
+        )
+        if not self.editing:
+            del self.fields["comment"]  # a new pause has no comment
+
+    def clean(self):
+        from apps.offerings.execution import parse_scheduled_for
+
+        cleaned = super().clean()
+        if cleaned.get("reason") == PauseReason.SCHEDULED and "scheduled_for" not in self.errors:
+            try:
+                cleaned["scheduled_for"] = parse_scheduled_for(cleaned.get("scheduled_for"))
+            except forms.ValidationError as exc:
+                self.add_error("scheduled_for", exc)
+        return cleaned

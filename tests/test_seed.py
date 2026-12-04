@@ -115,7 +115,7 @@ def test_optional_cemetery_productivity_seed_is_complete_and_idempotent(seeded):
         assert execution.subject.form_data
         if execution.offering.name != "Limpar cemitério":
             attachment = execution.subject.attachments.get()
-            assert attachment.file.read().startswith(b"%PDF-1.4")
+            assert attachment.file.read().startswith(b"%PDF-")
         for task in execution.tasks.select_related(
             "step__offering__service",
             "step__service_offering__service",
@@ -228,7 +228,7 @@ def test_seeded_superuser_can_navigate_without_operational_participation(seeded,
     )
 
     client.force_login(admin)
-    for url_name in ("dashboard", "services:index", "requests:index", "offerings:executions"):
+    for url_name in ("dashboard", "services:index", "requests:index", "offerings:tasks"):
         assert client.get(reverse(url_name)).status_code == 200
     call_command("seed_default_data", verbosity=0)
     person.refresh_from_db()
@@ -300,8 +300,8 @@ def test_seed_cemetery_request_answers_are_complete_and_do_not_overwrite_user_da
                 assert attachment.original_name == "exemplo-demonstracao.pdf"
                 with attachment.file.open("rb") as file:
                     content = file.read()
-                assert content.startswith(b"%PDF-1.4")
-                assert b"demonstracao. Sem valor legal" in content
+                assert content.startswith(b"%PDF-")
+                assert "demonstração. Sem valor legal" in _pdf_text(content)
                 assert attachment.size == len(content)
         assert form.specs
     funeral = next(
@@ -311,7 +311,7 @@ def test_seed_cemetery_request_answers_are_complete_and_do_not_overwrite_user_da
     attachment = funeral.attachments.get()
     response = client.get(f"/requests/attachments/{attachment.pk}/")
     assert response.status_code == 200
-    assert b"demonstracao. Sem valor legal" in b"".join(response.streaming_content)
+    assert "demonstração. Sem valor legal" in _pdf_text(b"".join(response.streaming_content))
     original = {request.pk: request.form_data for request in requests}
     first = requests[0]
     first.form_data["user-edit"] = "preserved"
@@ -388,6 +388,33 @@ def test_cemeteries_has_active_operators_with_execution_access(seeded):
     assert {person.user.username for person in eligible_people(clean)} == {"c.oliveira"}
 
 
+def test_operators_create_requests_only_for_their_services(seeded, client):
+    from django.urls import reverse
+
+    from apps.services.models import Service
+
+    parish = "Santa Maria, São Pedro e Matacães"
+    expected = {
+        "a.santos": {"Cemitérios", "Espaço Público, Infraestruturas e Edifícios"},
+        "c.oliveira": {"Cemitérios", "Limpeza Urbana e Espaços Verdes"},
+    }
+    for username, services in expected.items():
+        user = _user(username)
+        creatable = Service.objects.visible_to(user, "request.create")
+        assert set(creatable.values_list("name", flat=True)) == services
+        # The org-wide OPERATOR membership still lets them view every parish request.
+        viewable = Service.objects.visible_to(user, "request.view")
+        assert viewable.filter(organization__name=parish).count() > len(services)
+
+        client.force_login(user)
+        form = client.get(reverse("requests:create")).context["form"]
+        assert set(form.fields["service"].queryset.values_list("name", flat=True)) == services
+
+    assert OrganizationMembership.objects.filter(
+        person__user__username="a.santos", role__code="OPERATOR_CEMETERIES", active=True
+    ).exists()
+
+
 def test_seeded_cemetery_executions_are_visible_consistent_and_idempotent(seeded, client):
     from apps.offerings.execution import eligible_people
     from apps.offerings.models import (
@@ -453,7 +480,7 @@ def test_seeded_cemetery_executions_are_visible_consistent_and_idempotent(seeded
             )
         else:
             current_task = next(task for task in tasks if task.step == execution.current_step)
-            assert current_task.status in (TaskStatus.IN_PROGRESS, TaskStatus.BLOCKED)
+            assert current_task.status in (TaskStatus.IN_PROGRESS, TaskStatus.FAILED)
             assert list(current_task.activities.values_list("action", flat=True)) == [
                 "created",
                 "assigned",
@@ -466,13 +493,14 @@ def test_seeded_cemetery_executions_are_visible_consistent_and_idempotent(seeded
             }[execution.offering.name]
 
     client.force_login(_user("p.lopes"))
-    body = client.get("/service-offerings/executions/").content.decode()
+    # Each execution opens on its request's page.
     assert all(
-        name in body
-        for name in ("Limpar cemitério", "Realizar um funeral", "Realizar transladação")
+        client.get(f"/service-offerings/executions/{pk}/", follow=True).status_code == 200
+        for pk in ids
     )
     detail = client.get(
-        f"/service-offerings/executions/{executions.filter(status=ExecutionStatus.COMPLETED).first().pk}/"
+        f"/service-offerings/executions/{executions.filter(status=ExecutionStatus.COMPLETED).first().pk}/",
+        follow=True,
     ).content.decode()
     assert "Sistema" in detail
 
@@ -501,7 +529,7 @@ def test_seed_does_not_restore_tasks_after_execution_moves_to_another_step(seede
         offering__name="Realizar transladação",
         status=ExecutionStatus.WAITING,
     )
-    step = execution.offering.steps.get(code="validate")
+    step = execution.offering.steps.get(code="transport")  # a manual step
     execution.tasks.all().delete()
     _enter(execution, step, execution.created_by)
     task = execution.tasks.get()
@@ -594,15 +622,44 @@ def test_cemeteries_default_offerings(seeded, name, path):
     assert _main_path(offering) == path
 
 
-def test_funeral_error_branch_notifies_the_requester(seeded):
+def test_funeral_has_no_notification_step(seeded):
+    """The requester is told by the request's status notification, not by a step."""
     from apps.offerings.models import OfferingStep, StepType
 
+    funeral = OfferingStep.objects.filter(offering__name="Realizar um funeral")
+    assert not funeral.filter(step_type=StepType.NOTIFY).exists()
+    assert not funeral.filter(code="notify_missing_docs").exists()
+    assert not funeral.get(code="validate").outgoing.filter(outcome="FAILURE").exists()
+    assert [step.order for step in funeral.order_by("order")] == [10, 20, 30, 40, 50, 60, 70]
+
+
+def test_reseeding_removes_the_obsolete_notification_step(seeded):
+    from apps.common.demo_step_functions import apply_step_functions
+    from apps.offerings.models import OfferingStep, OfferingTransition, StepType, TransitionOutcome
+    from apps.services.models import Service
+
+    service = Service.objects.get(name="Cemitérios")
     validate = OfferingStep.objects.get(offering__name="Realizar um funeral", code="validate")
-    notify = validate.failure_step
-    assert notify is not None
-    assert notify.step_type == StepType.NOTIFY
-    assert "documentação" in notify.message
-    assert notify.next_step.step_type == StepType.END
+    end = OfferingStep.objects.get(offering__name="Realizar um funeral", code="end")
+    old = OfferingStep.objects.create(
+        offering=validate.offering,
+        code="notify_missing_docs",
+        name="Notificar requerente",
+        step_type=StepType.NOTIFY,
+        order=65,
+        message="x",
+    )
+    OfferingTransition.objects.create(
+        offering=validate.offering, from_step=validate, to_step=old,
+        outcome=TransitionOutcome.FAILURE,
+    )
+    OfferingTransition.objects.create(
+        offering=validate.offering, from_step=old, to_step=end,
+        outcome=TransitionOutcome.SUCCESS,
+    )
+    apply_step_functions(service)
+    assert not OfferingStep.objects.filter(pk=old.pk).exists()
+    assert not validate.outgoing.filter(outcome=TransitionOutcome.FAILURE).exists()
 
 
 def test_every_seeded_offering_is_publishable(seeded):
@@ -672,7 +729,7 @@ def test_funeral_total_sla_counts_the_external_step(seeded):
     assert prepare.is_external and prepare.responsible_role.code == "OPERATOR"
     assert prepare.sla_minutes == maintenance.sla_minutes == 2880  # 1d triage + 1d verify
     funeral = ServiceOffering.objects.get(name="Realizar um funeral")
-    # validate 4h + assign 4h + prepare 2d + burial 0 + register 1d; notify branch excluded
+    # validate 4h + assign 4h + prepare 2d + burial 0 + register 1d
     assert funeral.sla_minutes == 240 + 240 + 2880 + 0 + 1440
     assert all(o.sla_minutes is not None for o in ServiceOffering.objects.all())
 
@@ -754,3 +811,9 @@ def test_demo_citizens_have_requests_visible_in_the_portal(seeded, client):
 
     call_command("seed_default_data", verbosity=0)  # idempotent
     assert Request.objects.filter(requester__person_type="CITIZEN").count() == 11
+
+
+def _pdf_text(content):
+    import pymupdf
+
+    return "".join(page.get_text() for page in pymupdf.open(stream=content, filetype="pdf"))

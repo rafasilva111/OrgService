@@ -14,7 +14,8 @@
     <div class="flex flex-wrap items-center gap-2">
     <a href="{% url 'offerings:calendar' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">{% translate 'Scheduled service offerings' %}</a>
     {% if request.user|has_perm:"offering.manage" %}
-    <a href="{% url 'offerings:create' %}"
+    {{ editor_dialog|json_script:"editor-dialog" }}
+    <a href="{% url 'offerings:create' %}" data-choice-dialog="editor-dialog"
        class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">
       {% icon "plus" class_name="size-4" %} {% translate 'New service offering' %}
     </a>

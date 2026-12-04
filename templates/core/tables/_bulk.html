@@ -1,11 +1,9 @@
 {% load i18n ui %}
 {% if config.bulk_actions %}
+{# The row checkboxes live in the table, outside this form: hx-include posts the checked ones as ``ids``. #}
 <form hx-post="." hx-target="#{{ config.key }}-wrap" hx-swap="innerHTML"
-      onsubmit="var ids=[].slice.call(this.querySelectorAll('.row-select:checked'));
-                var act=this.querySelector('select[name=action]').value;
-                if(!act){alert('{% translate "Choose an action first." %}');return false;}
-                if(!ids.length){alert('{% translate "Select at least one row." %}');return false;}
-                {% for ba in config.bulk_actions %}{% if ba.confirm_text %}if(act==='{{ ba.slug }}' && !confirm('{{ ba.confirm_text|escapejs }}')){return false;}{% endif %}{% endfor %}"
+      hx-include="#{{ config.key }}-wrap .row-select:checked" data-table-key="{{ config.key }}"
+      onsubmit="return window.bulkSubmit ? bulkSubmit(this, event) : true"
       class="flex flex-wrap items-center gap-2 border-b border-zinc-100 bg-zinc-50/50 px-4 py-2">
   {% csrf_token %}
   <span class="text-xs font-semibold uppercase tracking-wide text-zinc-500">{% translate 'Bulk actions' %}</span>
@@ -15,6 +13,29 @@
     <option value="{{ ba.slug }}">{{ ba.label }}</option>
     {% endfor %}
   </select>
+  {% for ba in config.bulk_actions %}{% if ba.confirm_text %}<template data-confirm-for="{{ ba.slug }}">{{ ba.confirm_text }}</template>{% endif %}{% endfor %}
   <button type="submit" class="h-9 rounded-lg bg-zinc-900 px-4 text-xs font-medium text-white transition hover:bg-zinc-800">{% translate 'Apply' %}</button>
 </form>
 {% endif %}
+<script>
+  // Bulk actions: checks and confirmation in the app's dialogs. The form posts
+  // through htmx, so the submit is re-dispatched after the user confirms.
+  window.bulkSubmit = window.bulkSubmit || function (form, event) {
+    if (form.dataset.confirmed === "1") { delete form.dataset.confirmed; return true; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var act = form.querySelector("select[name=action]").value;
+    var wrap = document.getElementById(form.dataset.tableKey + "-wrap") || form;
+    var ids = wrap.querySelectorAll(".row-select:checked");
+    if (!act) { AppDialog.info("{{ _('Choose an action first.')|escapejs }}"); return false; }
+    if (!ids.length) { AppDialog.info("{{ _('Select at least one row.')|escapejs }}"); return false; }
+    var tpl = form.querySelector('template[data-confirm-for="' + act + '"]');
+    var asked = tpl ? AppDialog.warning(tpl.content.textContent.trim() || tpl.innerHTML) : Promise.resolve(true);
+    asked.then(function (ok) {
+      if (!ok) return;
+      form.dataset.confirmed = "1";
+      if (window.htmx) htmx.trigger(form, "submit"); else form.submit();
+    });
+    return false;
+  };
+</script>

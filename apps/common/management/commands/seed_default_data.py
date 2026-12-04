@@ -35,10 +35,11 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.access.models import Role
-from apps.access.scoping import ensure_service_manager_role
+from apps.access.scoping import ensure_service_manager_role, ensure_service_scoped_role
 from apps.audit.models import AuditLog
 from apps.changes.models import Change, ChangeApproval
 from apps.common.demo_parish import seed_citizen_requests, seed_parish_offerings
+from apps.common.demo_step_functions import apply_step_functions, demo_pdf
 from apps.events.models import Event
 from apps.incidents.models import Impact, Incident, IncidentStatus, IncidentUpdate, Urgency
 from apps.metrics.models import KPI, SLA, AggregationType, Metric, MetricValue, ScopeType
@@ -62,8 +63,16 @@ from apps.offerings.models import (
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.people.models import Person, PersonType, Skill, get_system_person
 from apps.problems.models import Problem
-from apps.requests.models import Priority, Request, RequestAttachment, RequestComment, RequestStatus
-from apps.resources.models import Equipment, Resource, ResourceAssignment, ResourceType
+from apps.requests.models import Priority, Request, RequestAttachment
+from apps.resources.models import (
+    Equipment,
+    Facility,
+    FuelType,
+    Material,
+    ResourceAssignment,
+    Supplier,
+    Vehicle,
+)
 from apps.services.models import ActorType, Service, ServiceActor, ServiceStatus, ServiceType
 
 NOW = timezone.now()
@@ -84,12 +93,15 @@ _RESET_PREFIXES = (
     "audit_",
     "access_serviceaccess",
     "people_",
+    "documents_",
 )
 
 
-def _code(prefix, slug):
-    return f"{prefix}_{slug}"
+# Demo users who are also Django superusers + staff (every permission, admin site).
+DEMO_SUPERUSERS = ("r.martins",)
 
+# Added on top of OPERATOR in each operator's service-scoped role clone.
+OPERATOR_SERVICE_PERMISSIONS = ("service.view", "request.create")
 
 SERVICE_MANAGER_ROLE_KEYS = {
     "Municipal Administration": "MUNICIPAL_ADMIN",
@@ -122,6 +134,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        # Demo data is history, not news: nobody is notified about it.
+        from apps.notifications.notify import notifications_muted
+
+        with notifications_muted():
+            return self._handle(*args, **options)
+
+    def _handle(self, *args, **options):
         if options.get("reset"):
             self._reset_domain_data()
         call_command("seed_rbac", verbosity=0)
@@ -133,6 +152,8 @@ class Command(BaseCommand):
         self._seed_offering_types()
         self._seed_skills()
         self._seed_offerings(services, people)
+        # Automatic steps (step functions) in the Cemitérios offerings.
+        apply_step_functions(services["Cemitérios"])
         seed_parish_offerings(services, people)
         self._seed_incidents(services, people)
         self._seed_problems(services, people)
@@ -404,6 +425,9 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.WARNING(f"Created demo user '{username}' / '{username}123'.")
                 )
+            if username in DEMO_SUPERUSERS and not (user.is_superuser and user.is_staff):
+                user.is_superuser = user.is_staff = True
+                user.save(update_fields=["is_superuser", "is_staff"])
             person, _created = Person.objects.get_or_create(
                 email=email,
                 defaults={
@@ -519,6 +543,27 @@ class Command(BaseCommand):
                 role=scoped_role,
                 defaults={"active": True},
             )
+
+        # Operators keep their org-wide OPERATOR membership (viewing and
+        # updating requests across the parish) and, per service they work in,
+        # a service-scoped OPERATOR clone that adds request creation there only
+        # (e.g. OPERATOR_CEMETERIES): New Request offers just their services.
+        op_actors = ServiceActor.objects.filter(
+            service__in=services.values(), role=role_op, active=True, person__isnull=False
+        ).select_related("service", "person")
+        for actor in op_actors:
+            scoped_role = ensure_service_scoped_role(
+                role_op,
+                actor.service,
+                key=SERVICE_MANAGER_ROLE_KEYS.get(actor.service.name),
+                extra_permissions=OPERATOR_SERVICE_PERMISSIONS,
+            )
+            OrganizationMembership.objects.get_or_create(
+                person=actor.person,
+                organization=actor.service.organization,
+                role=scoped_role,
+                defaults={"active": True},
+            )
         return people
 
     def _seed_citizens(self, orgs):
@@ -587,9 +632,6 @@ class Command(BaseCommand):
             person.person_type = PersonType.CITIZEN
             person.home_organization = orgs[parish_code]
             person.save()
-
-    def _service_by_name(self, name):
-        return Service.objects.get(name=name)
 
     # --------------------------------------------------- service offering types
     def _seed_offering_types(self):
@@ -825,6 +867,7 @@ class Command(BaseCommand):
                 "interval": 1,
                 "month_day": 1,
                 "start": date(2026, 12, 1),
+                "lead_days": 30,  # its request is created a month before
             },
             created_by="p.lopes",
             offering_type="CLEANING",
@@ -857,30 +900,10 @@ class Command(BaseCommand):
                 ("prepare", "Preparar sepultura", StepType.TASK, 40, role_op, [], 1440),
                 ("burial", "Realizar inumação", StepType.TASK, 50, role_op, [], None),
                 ("register", "Registar inumação", StepType.TASK, 60, role_sm, [], 1440),
-                (
-                    "notify_missing_docs",
-                    "Notificar requerente",
-                    StepType.NOTIFY,
-                    65,
-                    role_sm,
-                    [],
-                    60,
-                ),
                 ("end", "Fim", StepType.END, 70, None, [], None),
             ],
             created_by="p.lopes",
             offering_type="FUNERAL",
-            flow={
-                # Missing/invalid documents: tell the requester and stop.
-                "validate": {"on_error": "notify_missing_docs"},
-                "register": {"next": "end"},
-                "notify_missing_docs": {
-                    "next": "end",
-                    "message": "A documentação entregue está incompleta ou inválida. "
-                    "Por favor entregue a certidão de óbito e o requerimento em falta "
-                    "para podermos realizar o funeral.",
-                },
-            },
         )
         build(
             "Realizar transladação",
@@ -1011,265 +1034,6 @@ class Command(BaseCommand):
             refresh_offering_sla(offering)
 
     # ---------------------------------------------------------------- requests
-    def _seed_requests(self, services, people):
-        wf_waste = ServiceOffering.objects.filter(name="Waste Collection Request").first()
-        wf_water = ServiceOffering.objects.filter(name="Water Maintenance Request").first()
-        # (service, title, desc, status, priority, assigned_key, offering or None)
-        samples = [
-            # --- Waste Management
-            (
-                services["Waste Management"],
-                "New skip bins for the market",
-                "Requesting two additional 8m³ skip bins for the municipal market.",
-                RequestStatus.IN_PROGRESS,
-                Priority.MEDIUM,
-                "p.nunes",
-                wf_waste,
-            ),
-            (
-                services["Waste Management"],
-                "Missed collection on Rua de São Miguel",
-                "Residents report no collection for the past two weeks on Rua de São Miguel.",
-                RequestStatus.NEW,
-                Priority.HIGH,
-                None,
-                wf_waste,
-            ),
-            (
-                services["Waste Management"],
-                "Broken skip bin lid",
-                "Skip bin at the market square has a damaged lid that cannot be closed securely.",
-                RequestStatus.NEW,
-                Priority.LOW,
-                None,
-                wf_waste,
-            ),
-            (
-                services["Waste Management"],
-                "Tyres dumped near the cemetery",
-                "A pile of old tyres was abandoned on the access road behind the cemetery.",
-                RequestStatus.IN_PROGRESS,
-                Priority.MEDIUM,
-                "p.nunes",
-                wf_waste,
-            ),
-            # --- Water Supply
-            (
-                services["Water Supply"],
-                "Borehole inspection on Rua do Forte",
-                "Schedule a preventative inspection of the Matacães borehole.",
-                RequestStatus.WAITING,
-                Priority.LOW,
-                None,
-                wf_water,
-            ),
-            (
-                services["Water Supply"],
-                "Leak in front of the school",
-                "Water leaking from the main in front of the primary school; pavers lifting.",
-                RequestStatus.IN_PROGRESS,
-                Priority.HIGH,
-                "j.fernandes",
-                wf_water,
-            ),
-            (
-                services["Water Supply"],
-                "New connection for the bakery",
-                "Bakery on Rua Augusta requesting a new water connection.",
-                RequestStatus.WAITING,
-                Priority.MEDIUM,
-                None,
-                wf_water,
-            ),
-            (
-                services["Water Supply"],
-                "Hydrant check on Praça do Município",
-                "Annual inspection of the public hydrant on the municipal square.",
-                RequestStatus.NEW,
-                Priority.LOW,
-                None,
-                wf_water,
-            ),
-            # --- Road Maintenance
-            (
-                services["Road Maintenance"],
-                "Sinkhole near the roundabout",
-                "Sinkhole forming on the approach to the EN8 roundabout; kernel hazard.",
-                RequestStatus.IN_PROGRESS,
-                Priority.HIGH,
-                "p.nunes",
-                None,
-            ),
-            (
-                services["Road Maintenance"],
-                "Repave Rua dos Ciprestes",
-                "Surface crumbling on Rua dos Ciprestes; full resurfacing requested.",
-                RequestStatus.WAITING,
-                Priority.MEDIUM,
-                None,
-                None,
-            ),
-            (
-                services["Road Maintenance"],
-                "Damaged pedestrian crossing",
-                "Faded striping on the pedestrian crossing near the station.",
-                RequestStatus.NEW,
-                Priority.MEDIUM,
-                None,
-                None,
-            ),
-            # --- Public Lighting
-            (
-                services["Public Lighting"],
-                "Streetlight outage on Av. 25 de Abril",
-                "Three streetlights out along Avenida 25 de Abril near the stadium.",
-                RequestStatus.IN_PROGRESS,
-                Priority.HIGH,
-                "t.pereira",
-                None,
-            ),
-            (
-                services["Public Lighting"],
-                "New lamppost for the park",
-                "Additional lamppost requested for the children's playground.",
-                RequestStatus.WAITING,
-                Priority.LOW,
-                None,
-                None,
-            ),
-            # --- Sanitation Network
-            (
-                services["Sanitation Network"],
-                "Blocked sewer on Rua do Moinho",
-                "Sewer backing up at Rua do Moinho; odours in neighbouring houses.",
-                RequestStatus.IN_PROGRESS,
-                Priority.HIGH,
-                "n.barreto",
-                None,
-            ),
-            (
-                services["Sanitation Network"],
-                "Replacement of manhole cover",
-                "Cracked manhole cover in the middle of Rua da Fonte.",
-                RequestStatus.NEW,
-                Priority.MEDIUM,
-                None,
-                None,
-            ),
-            # --- Limpeza Urbana e Espaços Verdes
-            (
-                services["Limpeza Urbana e Espaços Verdes"],
-                "Tree pruning in Praça do Município",
-                "Prune the cork oaks in Praça do Município before the summer.",
-                RequestStatus.IN_PROGRESS,
-                Priority.MEDIUM,
-                "r.costa",
-                None,
-            ),
-            (
-                services["Limpeza Urbana e Espaços Verdes"],
-                "Playground swing repair",
-                "One swing broken in the Matacães playground.",
-                RequestStatus.NEW,
-                Priority.LOW,
-                None,
-                None,
-            ),
-            # --- Serviços Sociais e Associativismo
-            (
-                services["Serviços Sociais e Associativismo"],
-                "Rat control campaign",
-                "Planning a community rat-control and hygiene awareness campaign.",
-                RequestStatus.RESOLVED,
-                Priority.MEDIUM,
-                "p.nunes",
-                None,
-            ),
-            (
-                services["Serviços Sociais e Associativismo"],
-                "Mosquito breeding hotspots",
-                "Identified standing-water hotspots around the market needing treatment.",
-                RequestStatus.NEW,
-                Priority.MEDIUM,
-                None,
-                None,
-            ),
-            (
-                services["Serviços Sociais e Associativismo"],
-                "Food safety inspection",
-                "Routine inspection of the summer festival food stalls.",
-                RequestStatus.WAITING,
-                Priority.MEDIUM,
-                "i.cardoso",
-                None,
-            ),
-            # --- Limpeza Urbana e Espaços Verdes
-            (
-                services["Limpeza Urbana e Espaços Verdes"],
-                "Illegal dumping on the Matacães road",
-                "Furniture and construction debris dumped on the roadside.",
-                RequestStatus.IN_PROGRESS,
-                Priority.MEDIUM,
-                "p.nunes",
-                None,
-            ),
-            (
-                services["Limpeza Urbana e Espaços Verdes"],
-                "Graffiti removal at the station",
-                "Graffiti covering the pedestrian underpass at the station.",
-                RequestStatus.NEW,
-                Priority.LOW,
-                None,
-                None,
-            ),
-            # --- Municipal Administration
-            (
-                services["Municipal Administration"],
-                "Archives records request",
-                "Citizen requesting urbanism records for a property in the old town.",
-                RequestStatus.RESOLVED,
-                Priority.LOW,
-                None,
-                None,
-            ),
-            (
-                services["Municipal Administration"],
-                "Licence renewal for street vendor",
-                "Renewal of the market license for a vegetable vendor.",
-                RequestStatus.IN_PROGRESS,
-                Priority.MEDIUM,
-                "m.mendes",
-                None,
-            ),
-        ]
-        # Samples without an explicit offering use their service's default one.
-        default_offering = {}
-        for offering in ServiceOffering.objects.filter(status=OfferingStatus.ACTIVE).order_by("pk"):
-            default_offering.setdefault(offering.service_id, offering)
-        for service, title, desc, status, priority, assigned_key, offering in samples:
-            offering = offering or default_offering[service.pk]
-            req, _created = Request.objects.get_or_create(
-                service=service,
-                title=title,
-                defaults={
-                    "description": desc,
-                    "requester": people.get("i.cardoso"),
-                    "created_by": people.get("m.mendes"),
-                    "status": status,
-                    "priority": priority,
-                    "assigned_to": people.get(assigned_key) if assigned_key else None,
-                    "offering": offering,
-                },
-            )
-            if req.offering_id is None:
-                req.offering = offering
-                req.save(update_fields=["offering", "updated_at"])
-            if not RequestComment.objects.filter(request=req).exists():
-                RequestComment.objects.create(
-                    request=req,
-                    author=people.get("m.mendes"),
-                    body="Logged during demo seeding — pending review.",
-                )
 
     # ---------------------------------------------------------------- incidents
     def _seed_incidents(self, services, people):
@@ -1505,45 +1269,96 @@ class Command(BaseCommand):
 
     # ---------------------------------------------------------------- resources
     def _seed_resources(self, orgs, services, people):
-        if Resource.objects.exists():
-            return
+        """One example per resource type, each saved as its subtype (idempotent
+        by ``code``)."""
         municipality = orgs["torres-vedras"]
+        parish = orgs["santa-maria-sao-pedro-matacaes"]
         resources = [
             (
-                ResourceType.VEHICLE,
-                "Skip truck TV-103",
+                Vehicle,
                 "_vehicle_tv103",
-                municipality,
-                services["Waste Management"],
+                {
+                    "name": "Skip truck TV-103",
+                    "organization": municipality,
+                    "service": services["Waste Management"],
+                    "license_plate": "AB-12-CD",
+                    "make": "Mercedes-Benz",
+                    "model": "Atego",
+                    "year": 2019,
+                    "fuel_type": FuelType.DIESEL,
+                    "mileage_km": 84500,
+                },
+                True,
             ),
             (
-                ResourceType.EQUIPMENT,
-                "Bulk water tanker",
+                Equipment,
                 "_tanker_tv001",
-                municipality,
-                services["Water Supply"],
+                {
+                    "name": "Bulk water tanker",
+                    "organization": municipality,
+                    "service": services["Water Supply"],
+                    "equipment_type": "Tanker",
+                    "capacity": "10 000 L",
+                },
+                True,
             ),
             (
-                ResourceType.EQUIPMENT,
-                "Road compactor",
+                Equipment,
                 "_compactor_tv001",
-                municipality,
-                services["Road Maintenance"],
+                {
+                    "name": "Road compactor",
+                    "organization": municipality,
+                    "service": services["Road Maintenance"],
+                    "equipment_type": "Compactor",
+                },
+                True,
+            ),
+            (
+                Facility,
+                "_capela_matacaes",
+                {
+                    "name": "Capela mortuária de Matacães",
+                    "organization": parish,
+                    "service": services["Cemitérios"],
+                    "address": "Rua do Cemitério, Matacães",
+                    "postal_code": "2560-300",
+                    "capacity": 60,
+                    "opening_hours": "09:00–18:00",
+                },
+                False,
+            ),
+            (
+                Material,
+                "_sacos_lixo_cemiterio",
+                {
+                    "name": "Sacos de lixo 100 L",
+                    "organization": parish,
+                    "service": services["Cemitérios"],
+                    "quantity_on_hand": 250,
+                    "unit": "un.",
+                    "reorder_level": 50,
+                },
+                False,
+            ),
+            (
+                Supplier,
+                "_fornecedor_jardins",
+                {
+                    "name": "Jardins do Oeste, Lda. (fictício)",
+                    "organization": parish,
+                    "vat_number": "123456789",
+                    "contact_name": "Ana Pires",
+                    "email": "geral@example.pt",
+                    "category": "Jardinagem",
+                },
+                False,
             ),
         ]
-        for rtype, name, code, org, service in resources:
-            widget = Resource if rtype == ResourceType.VEHICLE else Equipment
-            resource, _created = widget.objects.get_or_create(
-                code=code,
-                defaults={
-                    "resource_type": rtype,
-                    "name": name,
-                    "organization": org,
-                    "service": service,
-                    "active": True,
-                },
+        for model, code, defaults, assign in resources:
+            resource, _created = model.objects.get_or_create(
+                code=code, defaults={**defaults, "active": True}
             )
-            if people.get("p.nunes"):
+            if assign and people.get("p.nunes"):
                 from django.contrib.contenttypes.models import ContentType
 
                 op = people["p.nunes"]
@@ -1744,7 +1559,7 @@ class Command(BaseCommand):
                 data = dict(answers)
                 key = files.get(name)
                 if key:
-                    content = self._example_pdf()
+                    content = demo_pdf(key, answers)
                     attachment = RequestAttachment(
                         request=request,
                         field_key=key,
@@ -1811,7 +1626,7 @@ class Command(BaseCommand):
                 "Realizar transladação",
                 "approve",
                 ExecutionStatus.WAITING,
-                TaskStatus.BLOCKED,
+                TaskStatus.FAILED,
                 "Aprovar pedido de transladação",
                 datetime(2026, 11, 6, 11, tzinfo=UTC),
                 None,

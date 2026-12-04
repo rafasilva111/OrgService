@@ -1,0 +1,86 @@
+{% load i18n %}{% comment %}
+Flowchart editor of the work plan (builder in ``?editor=flow``). Drawflow draws
+the canvas; offeringBuilder() keeps ``steps`` in sync with it (see the flow*
+methods in builder.html). Each step has one input and two outputs: green =
+next (SUCCESS), red = on error (FAILURE). An unconnected «next» goes to the end.
+{% endcomment %}
+<div class="space-y-3" x-init="$nextTick(() => initFlow(document.getElementById('flow-canvas')))">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Steps' %}</h2>
+    <p class="text-xs text-zinc-500">{% translate 'Drag from a dot on the right of a step to another step to connect them. Click a step to edit it.' %}</p>
+  </div>
+
+  <div class="flex h-[72vh] min-h-[34rem] overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <div class="relative min-w-0 flex-1">
+      <div id="flow-canvas" class="flow-canvas h-full w-full"></div>
+
+      <div class="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1.5">
+        <button type="button" @click="addFlowStep()"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-700">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          {% translate 'Add step' %}
+        </button>
+        <div class="flex items-center overflow-hidden rounded-lg border border-zinc-300 bg-white text-sm text-zinc-600 shadow-sm">
+          <button type="button" @click="flowZoom(-1)" class="px-2.5 py-1.5 hover:bg-zinc-100" aria-label="{% translate 'Zoom out' %}" title="{% translate 'Zoom out' %}">−</button>
+          <button type="button" @click="flowZoom(0)" class="border-x border-zinc-200 px-2.5 py-1.5 text-xs hover:bg-zinc-100" title="{% translate 'Reset zoom' %}" x-text="zoomPercent + '%'">100%</button>
+          <button type="button" @click="flowZoom(1)" class="px-2.5 py-1.5 hover:bg-zinc-100" aria-label="{% translate 'Zoom in' %}" title="{% translate 'Zoom in' %}">+</button>
+        </div>
+        <button type="button" @click="arrangeFlow()"
+                class="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-600 shadow-sm transition hover:bg-zinc-100">{% translate 'Arrange' %}</button>
+      </div>
+
+      <div class="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-zinc-200 bg-white/90 px-3 py-1.5 text-xs text-zinc-600 shadow-sm">
+        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-emerald-500"></span>{% translate 'Next' %}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-red-500"></span>{% translate 'On error' %}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm border border-dashed border-amber-500 bg-amber-50"></span>{% translate 'Outside the main flow' %}</span>
+      </div>
+
+      <noscript><p class="p-6 text-sm text-zinc-500">{% translate 'The flowchart needs JavaScript. Use the form editor instead.' %}</p></noscript>
+      <p x-show="flowUnavailable" x-cloak class="absolute inset-0 grid place-items-center p-6 text-center text-sm text-zinc-500">{% translate 'The flowchart could not be loaded. Use the form editor instead.' %}</p>
+    </div>
+
+    <aside class="w-[24rem] max-w-[50%] shrink-0 overflow-y-auto border-l border-zinc-200 bg-zinc-50/60 p-4" aria-live="polite">
+      <template x-if="selectedKey === 'start' || selectedKey === 'end'">
+        <div class="space-y-1 text-sm text-zinc-600">
+          <p class="font-semibold text-zinc-800" x-text="selectedKey === 'start' ? '{{ _('Start')|escapejs }}' : '{{ _('End')|escapejs }}'"></p>
+          <p x-show="selectedKey === 'start'">{% translate 'Connect Start to the first step of the plan. Steps reached from it through «next» form the main flow.' %}</p>
+          <p x-show="selectedKey === 'end'">{% translate 'The plan finishes here. A step whose «next» is not connected also goes to the end.' %}</p>
+        </div>
+      </template>
+
+      <template x-if="!selectedKey">
+        <div class="space-y-2 text-sm text-zinc-500">
+          <p class="font-semibold text-zinc-700">{% translate 'No step selected' %}</p>
+          <p>{% translate 'Click a step on the canvas to edit it, or add a new one.' %}</p>
+          <ul class="list-disc space-y-1 pl-5 text-xs">
+            <li>{% translate 'Green dot: where the plan goes when the step is done.' %}</li>
+            <li>{% translate 'Red dot: where it goes when the step fails (optional).' %}</li>
+            <li>{% translate 'Select a connection and press Delete to remove it.' %}</li>
+          </ul>
+        </div>
+      </template>
+
+      <template x-for="step in selectedSteps()" :key="step.key">
+        <div class="space-y-3">
+          <div class="flex items-center gap-2">
+            <input type="text" x-model="step.name" placeholder="{% translate 'Step name' %}" aria-label="{% translate 'Step name' %}"
+                   class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium outline-none focus:border-indigo-500">
+            <button type="button" @click="removeFlowStep(step)" class="grid size-8 shrink-0 place-items-center rounded-lg border border-red-200 bg-white text-red-500 hover:bg-red-50" aria-label="{% translate 'Remove step' %}" title="{% translate 'Remove step' %}">✕</button>
+          </div>
+          <p x-show="step.error" class="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">{% translate 'Outside the main flow: reached only through an «On error» branch (or not connected yet).' %}</p>
+
+          {% include "offerings/_builder_step_fields.html" %}
+
+          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-zinc-200 bg-white p-3 text-xs">
+            <dt class="font-medium text-emerald-700">{% translate 'Next' %}</dt><dd class="text-zinc-700" x-text="stepLabel(step.next || 'end')"></dd>
+            <dt class="font-medium text-red-700">{% translate 'On error' %}</dt><dd class="text-zinc-700" x-text="step.on_error ? stepLabel(step.on_error) : '{{ _('No error branch')|escapejs }}'"></dd>
+          </dl>
+
+          <template x-if="flowErrors(step)">
+            <ul class="space-y-0.5 text-xs text-red-600"><template x-for="e in flowErrors(step)"><li x-text="e"></li></template></ul>
+          </template>
+        </div>
+      </template>
+    </aside>
+  </div>
+</div>

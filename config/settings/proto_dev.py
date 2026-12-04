@@ -9,10 +9,12 @@ ltree lookups fall back to string comparisons and the GiST indexes become plain
 indexes (see ``apps.common.fields``).
 """
 
-from .dev import *  # noqa: F403
+from .base import *  # noqa: F403
 from .env import BASE_DIR, get_str
 
 print("Running in prototype development mode (SQLite)")
+
+DEBUG = True
 
 DATABASES = {
     "default": {

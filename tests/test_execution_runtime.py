@@ -14,11 +14,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.access.models import GrantScope, GrantScopeType, Permission, Role, RolePermission
+from apps.notifications.models import Notification
 from apps.offerings.execution import eligible_people, start_request_execution, task_action
 from apps.offerings.models import (
     ExecutionNote,
     ExecutionStatus,
-    Notification,
     OfferingExecution,
     OfferingStatus,
     OfferingStep,
@@ -30,12 +30,20 @@ from apps.offerings.models import (
     TaskStatus,
     TransitionOutcome,
 )
-from apps.offerings.views import actionable_tasks
+from apps.offerings.selectors import actionable_tasks
 from apps.people.models import PersonType
 from apps.requests.models import Request, RequestComment, RequestStatus
 from apps.services.models import ServiceActor
 
 pytestmark = pytest.mark.django_db
+
+
+def start_assigned(task_id, user):
+    """Start a task the way the rule demands: somebody eligible holds it first."""
+    task = OfferingTask.objects.get(pk=task_id)
+    if task.assigned_to_id is None and task.status == TaskStatus.PENDING:
+        task_action(task_id, user, "claim")
+    task_action(task_id, user, "start")
 
 
 @pytest.fixture
@@ -84,19 +92,29 @@ def flow(make_user, make_person, make_role, make_membership, org_tree, make_serv
 def test_request_status_follows_failure_retry_and_terminal_states(flow):
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task_action(task.pk, flow["user"], "fail")
     flow["request"].refresh_from_db()
     assert flow["request"].status == RequestStatus.FAILED
     task_action(task.pk, flow["user"], "retry")
     flow["request"].refresh_from_db()
+    # The retried step has a new task nobody has started yet.
+    assert flow["request"].status == RequestStatus.PENDING
+    retried = execution.tasks.order_by("-pk").first()
+    start_assigned(retried.pk, flow["user"])
+    flow["request"].refresh_from_db()
+    assert flow["request"].status == RequestStatus.IN_PROGRESS
+    task_action(retried.pk, flow["user"], "pause", reason="VENDOR")
+    flow["request"].refresh_from_db()
+    assert flow["request"].status == RequestStatus.WAITING
+    task_action(retried.pk, flow["user"], "resume")
+    flow["request"].refresh_from_db()
     assert flow["request"].status == RequestStatus.IN_PROGRESS
     for execution_status, request_status in (
         (ExecutionStatus.PENDING, RequestStatus.NEW),
-        (ExecutionStatus.WAITING, RequestStatus.WAITING),
         (ExecutionStatus.FAILED, RequestStatus.FAILED),
         (ExecutionStatus.CANCELLED, RequestStatus.CANCELLED),
-        (ExecutionStatus.COMPLETED, RequestStatus.RESOLVED),
+        (ExecutionStatus.COMPLETED, RequestStatus.DONE),
     ):
         execution.status = execution_status
         execution.save(update_fields=["status"])
@@ -137,7 +155,7 @@ def test_offering_productivity_periods_versions_statuses_and_assignees(
         status=ExecutionStatus.WAITING,
         current_step=flow["work"],
     )
-    OfferingTask.objects.create(execution=blocked, step=flow["work"], status=TaskStatus.BLOCKED)
+    OfferingTask.objects.create(execution=blocked, step=flow["work"], status=TaskStatus.FAILED)
     OfferingExecution.objects.create(
         offering=offering, started_at=now - timedelta(days=20), status=ExecutionStatus.RUNNING
     )
@@ -427,7 +445,7 @@ def test_pause_and_resume_preserve_task_history_and_request_state(flow, client):
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
     task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task.refresh_from_db()
     started, deadline = task.started_at, task.deadline
     client.force_login(flow["user"])
@@ -435,13 +453,15 @@ def test_pause_and_resume_preserve_task_history_and_request_state(flow, client):
     action_url = reverse("offerings:task_action", args=[task.pk])
     body = client.get(url).content.decode()
     assert 'value="pause"' in body and "Waiting for vendor" in body
+    badge = body.split("data-task-status", 1)[1].split("</span>", 1)[0]
+    assert "In Progress" in badge and "bg-blue-50" in badge  # the status is a badge
+    assert body.index('name="action" value="complete"') < body.index('id="pause-form-')
     assert (
         client.post(
             action_url,
             {
                 "action": "pause",
-                "reason": PauseReason.COMMENT,
-                "comment": "Waiting for the document.",
+                "reason": PauseReason.VENDOR,
                 "next": url,
             },
         ).url
@@ -450,24 +470,19 @@ def test_pause_and_resume_preserve_task_history_and_request_state(flow, client):
     task.refresh_from_db()
     execution.refresh_from_db()
     flow["request"].refresh_from_db()
-    assert task.status == TaskStatus.PAUSED
+    assert task.status == TaskStatus.WAITING
     assert execution.status == ExecutionStatus.WAITING
     assert flow["request"].status == RequestStatus.WAITING
     assert task.started_at == started and task.deadline == deadline
     assert task.completed_at is None
-    assert task.activities.get(action="paused").detail == PauseReason.COMMENT
-    note = execution.notes.get()
-    assert note.task == task and note.body == "Waiting for the document."
-    assert note.kind == ExecutionNote.Kind.COMMENT and note.author == flow["user"]
+    assert task.activities.get(action="paused").detail == PauseReason.VENDOR
+    assert not execution.notes.exists()
     assert actionable_tasks(flow["user"]).filter(pk=task.pk).exists()
     body = client.get(url).content.decode()
-    assert "Mentioned in the comments" in body
-    assert "Waiting for the document." in body
+    assert "Waiting for vendor" in body
     header = body.split('<dl class="grid gap-x-8', 1)[1].split("</dl>", 1)[0]
-    assert ">Paused</span>" in header and "Assigned to: Worker" in header
-    assert 'value="resume"' in body and 'value="complete"' not in body
-    with pytest.raises(ValidationError):
-        task_action(task.pk, flow["user"], "complete")
+    assert ">Waiting</span>" in header and "Assigned to: Worker" in header
+    assert 'value="resume"' in body and 'value="complete"' in body
     call_command("backfill_execution_tasks", verbosity=0)
     assert execution.tasks.count() == 1
     assert client.post(action_url, {"action": "resume", "next": url}).url == url
@@ -489,26 +504,48 @@ def test_pause_and_resume_preserve_task_history_and_request_state(flow, client):
 
 
 @pytest.mark.parametrize(
-    "reason,comment",
+    "reason",
     [
-        ("", "text"),
-        ("invalid", "text"),
-        (PauseReason.COMMENT, "  "),
-        (PauseReason.VENDOR, "x" * 4001),
+        "",
+        "invalid",
+        PauseReason.COMMENT,
     ],
 )
-def test_pause_rejects_invalid_input_without_side_effects(flow, reason, comment):
+def test_pause_rejects_invalid_input_without_side_effects(flow, reason):
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     with pytest.raises(ValidationError):
-        task_action(task.pk, flow["user"], "pause", reason=reason, comment=comment)
+        task_action(task.pk, flow["user"], "pause", reason=reason)
     task.refresh_from_db()
     execution.refresh_from_db()
     assert task.status == TaskStatus.IN_PROGRESS
     assert execution.status == ExecutionStatus.RUNNING
     assert not task.activities.filter(action="paused").exists()
     assert not execution.notes.exists()
+
+
+def test_paused_task_can_be_finished_without_resuming_first(flow):
+    execution = start_request_execution(flow["request"], flow["actor"])
+    task = execution.tasks.get()
+    task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
+    start_assigned(task.pk, flow["user"])
+    task_action(task.pk, flow["user"], "pause", reason=PauseReason.VENDOR)
+
+    task_action(task.pk, flow["user"], "complete")
+
+    task.refresh_from_db()
+    execution.refresh_from_db()
+    assert task.status == TaskStatus.DONE
+    assert list(task.activities.values_list("action", flat=True)) == [
+        "created",
+        "assigned",
+        "started",
+        "paused",
+        "resumed",
+        "completed",
+    ]
+    assert execution.status == ExecutionStatus.COMPLETED
 
 
 def test_pause_permissions_for_assignee_and_manager(
@@ -519,17 +556,23 @@ def test_pause_permissions_for_assignee_and_manager(
     other = make_person(make_user(), name="Other worker")
     for person in (worker, other):
         make_membership(person, flow["org_tree"]["parish_a"], executor_role)
+    # Operators of the step's group may pause a colleague's task: keep «other» outside
+    # the group by giving the step a role only the assignee holds.
+    group_role = make_role()
+    flow["work"].responsible_role = group_role
+    flow["work"].save(update_fields=["responsible_role"])
+    ServiceActor.objects.create(service=flow["service"], role=group_role, person=worker)
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
     task_action(task.pk, flow["user"], "assign", assignee_id=worker.pk)
-    task_action(task.pk, worker.user, "start")
+    start_assigned(task.pk, worker.user)
     with pytest.raises(PermissionDenied):
         task_action(task.pk, other.user, "pause", reason=PauseReason.APPROVAL)
     client.force_login(other.user)
     assert (
         "Pause task"
         not in client.get(
-            reverse("offerings:execution_detail", args=[execution.pk])
+            reverse("offerings:execution_detail", args=[execution.pk]), follow=True
         ).content.decode()
     )
     task_action(task.pk, worker.user, "pause", reason=PauseReason.APPROVAL)
@@ -551,7 +594,7 @@ def test_pause_visible_to_delegated_assignee_and_manager_without_execute(
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
     task_action(task.pk, flow["user"], "assign", assignee_id=worker.pk)
-    task_action(task.pk, worker.user, "start")
+    start_assigned(task.pk, worker.user)
     task_action(task.pk, manager.user, "pause", reason=PauseReason.APPROVAL)
     client.force_login(worker.user)
     response = client.get(reverse("offerings:execution_detail", args=[execution.pk]))
@@ -591,8 +634,8 @@ def test_rebuild_requests_preserves_executions_tasks_and_other_subjects(flow):
     assert execution.tasks.filter(pk=task.pk).exists()
     assert execution.subject.offering == flow["offering"]
     assert execution.subject.requester == flow["actor"]
-    assert execution.subject.status == RequestStatus.IN_PROGRESS
-    assert unattached.subject.status == RequestStatus.RESOLVED
+    assert execution.subject.status == RequestStatus.PENDING  # nobody has started its task yet
+    assert unattached.subject.status == RequestStatus.DONE
     assert other.subject == incident
     assert Incident.objects.filter(pk=incident.pk).exists()
     before = Request.objects.count()
@@ -608,10 +651,13 @@ def test_request_and_execution_detail_links_respect_permissions(flow, client):
     execution = start_request_execution(flow["request"], flow["actor"])
     execution_url = reverse("offerings:execution_detail", args=[execution.pk])
     with_execution = client.get(request_url).content.decode()
-    assert execution_url in with_execution
+    # The execution is shown on the request page: it does not link to itself.
+    assert execution_url not in with_execution
+    assert f"#{execution.pk}" in with_execution
     assert "grid items-start gap-6 xl:grid-cols-2" in with_execution
     assert 'class="space-y-6 xl:w-[calc((100%-1.5rem)/2)]"' not in with_execution
-    assert request_url in client.get(execution_url).content.decode()
+    # Whoever sees the request is taken there from the execution's URL.
+    assert client.get(execution_url).url == request_url
 
 
 def test_request_detail_shows_execution_final_deadline_when_available(flow, client):
@@ -628,7 +674,9 @@ def test_request_detail_shows_execution_final_deadline_when_available(flow, clie
     header = response.content.decode().split('<dl class="grid gap-x-8', 1)[1].split("</dl>", 1)[0]
     assert "Final deadline" in header
     assert date_format(timezone.localtime(deadline), "SHORT_DATETIME_FORMAT") in header
-    execution_response = client.get(reverse("offerings:execution_detail", args=[execution.pk]))
+    execution_response = client.get(
+        reverse("offerings:execution_detail", args=[execution.pk]), follow=True
+    )
     assert execution_response.context["final_deadline"] == deadline
     assert "Prazo final" in client.get(url, HTTP_ACCEPT_LANGUAGE="pt").content.decode()
 
@@ -653,7 +701,7 @@ def test_end_step_shows_completed_execution_elapsed_average_and_complete_sla(flo
     )
 
     def end_section(url, **extra):
-        body = client.get(url, **extra).content.decode()
+        body = client.get(url, follow=True, **extra).content.decode()
         return body.split(">End</p>", 1)[1].split("</li>", 1)[0]
 
     assert "Average elapsed time: —" in end_section(urls[0])
@@ -688,7 +736,7 @@ def test_end_step_shows_completed_execution_elapsed_average_and_complete_sla(flo
         section = end_section(url)
         assert "Average elapsed time: 4h 0m 0s" in section
         assert "Total SLA: 1h" in section
-        pt_body = client.get(url, HTTP_ACCEPT_LANGUAGE="pt").content.decode()
+        pt_body = client.get(url, HTTP_ACCEPT_LANGUAGE="pt", follow=True).content.decode()
         assert "Tempo médio decorrido: 4h 0m 0s" in pt_body
         assert "SLA total: 1h" in pt_body
 
@@ -755,7 +803,18 @@ def test_request_detail_shows_steps_and_allows_current_task_action(flow, client)
     assert ">Pending</span>" in header
     assert "Assigned to: Unassigned" in header
     assert f'name="next" value="{url}"' in body
-    assert 'value="start"' in body
+    # Nobody holds it yet: there is no «Start», and starting is refused.
+    assert 'value="start"' not in body
+    client.post(
+        reverse("offerings:task_action", args=[task.pk]), {"action": "start", "next": url}
+    )
+    task.refresh_from_db()
+    assert task.status == TaskStatus.PENDING
+    client.post(
+        reverse("offerings:task_action", args=[task.pk]),
+        {"action": "assign", "assignee": flow["actor"].pk, "next": url},
+    )
+    assert 'value="start"' in client.get(url).content.decode()
     response = client.post(
         reverse("offerings:task_action", args=[task.pk]),
         {"action": "start", "next": url},
@@ -772,7 +831,7 @@ def test_request_detail_shows_steps_and_allows_current_task_action(flow, client)
         {"action": "complete", "next": url},
     )
     flow["request"].refresh_from_db()
-    assert flow["request"].status == RequestStatus.RESOLVED
+    assert flow["request"].status == RequestStatus.DONE
     body = client.get(url).content.decode()
     assert ">End</p>" in body
     header = body.split('<dl class="grid gap-x-8', 1)[1].split("</dl>", 1)[0]
@@ -816,7 +875,9 @@ def test_request_execution_log_displays_activities_and_posts_notes(flow, client)
     assert "A request note &lt;script&gt;" in body
     assert (
         "A request note &lt;script&gt;"
-        in client.get(reverse("offerings:execution_detail", args=[execution.pk])).content.decode()
+        in client.get(
+            reverse("offerings:execution_detail", args=[execution.pk]), follow=True
+        ).content.decode()
     )
 
 
@@ -852,7 +913,7 @@ def test_execution_log_shows_all_entry_types_newest_first(flow, client):
         reverse("requests:detail", args=[flow["request"].pk]),
         reverse("offerings:execution_detail", args=[execution.pk]),
     ):
-        response = client.get(url)
+        response = client.get(url, follow=True)  # the execution's URL leads to the request
         assert response.status_code == 200
         entries = response.context["log_entries"]
         assert [(type(entry), entry.pk) for entry in entries] == [
@@ -863,7 +924,7 @@ def test_execution_log_shows_all_entry_types_newest_first(flow, client):
         log = response.content.decode().split('id="execution-log"', 1)[1]
         assert log.index("Recent note") < log.index("Created") < log.index("Old request comment")
         assert log.count('bg-blue-50 text-blue-700 ring-blue-600/20">Comments</span>') == 2
-        assert 'text-zinc-600 ring-1 ring-inset ring-zinc-500/20">System</span>' in log
+        assert 'ring-zinc-500/20">System</span>' not in log  # the actor's name is enough
         assert 'bg-zinc-100 text-zinc-600 ring-zinc-500/20">Created</span>' in log
 
 
@@ -934,7 +995,13 @@ def test_incident_detail_shows_existing_execution_steps_and_actions(flow, client
         current_step=flow["work"],
         status=ExecutionStatus.RUNNING,
     )
-    task = OfferingTask.objects.create(execution=execution, step=flow["work"], title="Repair")
+    task = OfferingTask.objects.create(
+        execution=execution,
+        step=flow["work"],
+        title="Repair",
+        assigned_to=flow["actor"],
+        status=TaskStatus.ASSIGNED,
+    )
     client.force_login(flow["user"])
     url = reverse("incidents:detail", args=[incident.pk])
     body = client.get(url).content.decode()
@@ -1017,18 +1084,29 @@ def test_incident_viewer_without_execution_access_does_not_see_steps(
     assert client.get(reverse("offerings:execution_detail", args=[execution.pk])).status_code == 404
 
 
-def test_request_detail_hides_completion_when_task_assigned_to_another_person(
-    flow, client, make_user, make_person
+def test_only_a_manager_completes_a_task_assigned_to_another_person(
+    flow, client, make_user, make_person, make_role, make_membership
 ):
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task.assigned_to = make_person(make_user())
+    task.assigned_to = make_person(make_user(), name="Assignee")
     task.status = TaskStatus.IN_PROGRESS
     task.save(update_fields=["assigned_to", "status"])
+
+    # An executor who is neither the assignee nor a manager cannot.
+    colleague = make_person(make_user(), name="Colleague")
+    role = make_role(permissions=["service.view", "offering.view", "offering.execute"])
+    make_membership(colleague, flow["org_tree"]["parish_a"], role)
+    with pytest.raises(ValidationError):
+        task_action(task.pk, colleague.user, "complete")
+    task.refresh_from_db()
+    assert task.status == TaskStatus.IN_PROGRESS
+
+    # The manager sees «Complete task» and can.
     client.force_login(flow["user"])
     body = client.get(reverse("requests:detail", args=[flow["request"].pk])).content.decode()
     assert ">Work</p>" in body
-    assert 'value="complete"' not in body
+    assert 'value="complete"' in body and ">Complete task</button>" in body
     assert (
         client.post(
             reverse("offerings:task_action", args=[task.pk]), {"action": "complete"}
@@ -1036,7 +1114,7 @@ def test_request_detail_hides_completion_when_task_assigned_to_another_person(
         == 302
     )
     task.refresh_from_db()
-    assert task.status == TaskStatus.IN_PROGRESS
+    assert task.status == TaskStatus.DONE
 
 
 def test_linked_requests_cannot_be_closed_independently(flow, client):
@@ -1054,7 +1132,7 @@ def test_linked_requests_cannot_be_closed_independently(flow, client):
     assert response.status_code == 200
     assert "cannot be closed independently" in response.content.decode()
     flow["request"].refresh_from_db()
-    assert flow["request"].status == RequestStatus.IN_PROGRESS
+    assert flow["request"].status == RequestStatus.PENDING  # nobody has started its task yet
 
 
 def test_group_claim_controls_and_lifecycle(
@@ -1073,11 +1151,11 @@ def test_group_claim_controls_and_lifecycle(
     assert actionable_tasks(flow["user"]).filter(pk=task.pk).exists()
     with pytest.raises(PermissionDenied):
         task_action(task.pk, outsider, "claim")
-    with pytest.raises(ValidationError, match="cannot be started"):
+    with pytest.raises(ValidationError, match="Select an eligible person"):
         task_action(task.pk, flow["user"], "start")
 
     client.force_login(flow["user"])
-    url = reverse("offerings:execution_detail", args=[execution.pk])
+    url = reverse("requests:detail", args=[flow["request"].pk])  # where the execution is shown
     body = client.get(url).content.decode()
     assert ">Claim task</button>" in body
     controls = body.split('<div class="flex flex-wrap items-center gap-2">')[-1].split("</div>", 1)[
@@ -1085,7 +1163,8 @@ def test_group_claim_controls_and_lifecycle(
     ]
     assert 'name="assignee" required' in controls
     assert 'value="assign"' in controls and 'value="claim"' in controls
-    assert controls.count("<form ") == 2
+    # Assign and claim, plus «Restart step» on the right of the same row.
+    assert controls.count("<form ") == 3 and 'value="restart"' in controls
     assert ">Start</button>" not in body
     task_action(task.pk, flow["user"], "claim")
     task.refresh_from_db()
@@ -1097,7 +1176,7 @@ def test_group_claim_controls_and_lifecycle(
     body = client.get(url).content.decode()
     assert ">Claim task</button>" not in body
     assert ">Start</button>" in body
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task_action(task.pk, flow["user"], "complete")
     execution.refresh_from_db()
     assert execution.status == ExecutionStatus.COMPLETED
@@ -1153,7 +1232,7 @@ def test_group_requires_direct_actor_but_preserves_existing_assignment(
     link.save(update_fields=["active"])
     assert worker not in eligible_people(step)
     assert actionable_tasks(worker.user).filter(pk=task.pk).exists()
-    task_action(task.pk, worker.user, "start")
+    start_assigned(task.pk, worker.user)
     task_action(task.pk, worker.user, "complete")
 
 
@@ -1218,18 +1297,18 @@ def test_service_manager_execution_grant_stays_scoped(make_service, org_tree):
 def test_execution_advances_and_notifies_with_action_history(flow):
     execution = start_request_execution(flow["request"], flow["actor"])
     flow["request"].refresh_from_db()
-    assert flow["request"].status == RequestStatus.IN_PROGRESS
+    assert flow["request"].status == RequestStatus.PENDING  # nobody has started its task yet
     task = execution.tasks.get()
     assert task.step == flow["work"] and task.status == TaskStatus.PENDING
     assert abs((task.deadline - timezone.now() - timedelta(hours=1)).total_seconds()) < 5
     assert flow["actor"] in eligible_people(flow["work"])
     task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task_action(task.pk, flow["user"], "complete")
     execution.refresh_from_db()
     assert execution.status == ExecutionStatus.COMPLETED
     flow["request"].refresh_from_db()
-    assert flow["request"].status == RequestStatus.RESOLVED
+    assert flow["request"].status == RequestStatus.DONE
     assert execution.current_step == flow["end"]
     assert execution.completed_at is not None
     activities = list(task.activities.select_related("actor").order_by("created_at", "pk"))
@@ -1257,7 +1336,7 @@ def test_assignment_controls_and_duplicate_assignment(
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
     client.force_login(flow["user"])
-    url = reverse("offerings:execution_detail", args=[execution.pk])
+    url = reverse("requests:detail", args=[flow["request"].pk])  # where the execution is shown
 
     before = client.get(url).content.decode()
     assert ">Assign</button>" in before
@@ -1270,7 +1349,9 @@ def test_assignment_controls_and_duplicate_assignment(
 
     assigned = client.get(url).content.decode()
     assert ">Assign</button>" not in assigned
-    assert ">Reassign</summary>" in assigned
+    assert ">Reassign</summary>" not in assigned
+    assert 'action" value="assign"' in assigned
+    assert "inline-flex flex-wrap items-center gap-2" in assigned
     assert ">Start</button>" in assigned
     assert f'<option value="{flow["actor"].pk}">' not in assigned
     assert f'<option value="{other.pk}">Another worker</option>' in assigned
@@ -1287,10 +1368,14 @@ def test_assignment_controls_and_duplicate_assignment(
     task.refresh_from_db()
     assert task.assigned_to == other
     assert task.activities.filter(action="assigned").count() == 2
-    assert ">Start</button>" not in client.get(url).content.decode()
-    client.force_login(other.user)
+    # A manager may start a task assigned to someone else.
     assert ">Start</button>" in client.get(url).content.decode()
-    task_action(task.pk, other.user, "start")
+    client.force_login(other.user)
+    # The other worker does not see the request: the execution's own page is shown.
+    other_page = client.get(reverse("offerings:execution_detail", args=[execution.pk]))
+    assert other_page.status_code == 200
+    assert ">Start</button>" in other_page.content.decode()
+    start_assigned(task.pk, other.user)
     with pytest.raises(ValidationError, match="already assigned"):
         task_action(task.pk, flow["user"], "assign", assignee_id=other.pk)
     assert task.activities.filter(action="assigned").count() == 2
@@ -1301,7 +1386,7 @@ def test_assignment_control_hidden_when_no_other_eligible_person(flow, client):
     task = execution.tasks.get()
     task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
     client.force_login(flow["user"])
-    body = client.get(reverse("offerings:execution_detail", args=[execution.pk])).content.decode()
+    body = client.get(reverse("requests:detail", args=[flow["request"].pk])).content.decode()
     assert ">Assign</button>" not in body
     assert ">Reassign</summary>" not in body
     assert ">Start</button>" in body
@@ -1317,7 +1402,7 @@ def test_failure_retry_and_error_branch_preserve_visits(flow):
     )
     execution = start_request_execution(flow["request"], flow["actor"])
     first = execution.tasks.get()
-    task_action(first.pk, flow["user"], "start")
+    start_assigned(first.pk, flow["user"])
     task_action(first.pk, flow["user"], "fail")
     first.refresh_from_db()
     failed_at = first.completed_at
@@ -1328,7 +1413,7 @@ def test_failure_retry_and_error_branch_preserve_visits(flow):
     assert first.completed_at == failed_at
     second = execution.tasks.exclude(pk=first.pk).get()
     assert second.step == first.step
-    task_action(second.pk, flow["user"], "start")
+    start_assigned(second.pk, flow["user"])
     task_action(second.pk, flow["user"], "fail")
     task_action(second.pk, flow["user"], "branch")
     execution.refresh_from_db()
@@ -1342,7 +1427,7 @@ def test_notification_stored_for_person_without_account(flow, make_person):
     flow["request"].save(update_fields=["requester"])
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task_action(task.pk, flow["user"], "complete")
     assert Notification.objects.get(task__execution=execution).recipient == recipient
 
@@ -1367,7 +1452,8 @@ def test_requester_can_see_own_execution_and_notes_but_not_operate_tasks(
     request_url = reverse("requests:detail", args=[flow["request"].pk])
     execution_url = reverse("offerings:execution_detail", args=[execution.pk])
     assert client.get(request_url).status_code == 200
-    response = client.get(execution_url)
+    assert client.get(execution_url).url == request_url  # shown on their request
+    response = client.get(request_url)
     assert response.status_code == 200
     assert "Internal note" not in response.content.decode()
     assert [value for value, _ in response.context["note_form"].fields["kind"].choices] == [
@@ -1384,7 +1470,7 @@ def test_requester_can_see_own_execution_and_notes_but_not_operate_tasks(
         client.post(execution_url, {"kind": "COMMENT", "body": "Requester comment"}).status_code
         == 302
     )
-    requester_body = client.get(execution_url).content.decode()
+    requester_body = client.get(execution_url, follow=True).content.decode()
     assert "Requester comment" in requester_body
     assert "Internal note" not in requester_body
     assert ExecutionNote.objects.filter(execution=execution, author=user).exists()
@@ -1403,7 +1489,7 @@ def test_missing_recipient_blocks_delivery_without_losing_task(flow):
     flow["request"].save(update_fields=["requester"])
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     with pytest.raises(ValidationError):
         task_action(task.pk, flow["user"], "complete")
     task.refresh_from_db()
@@ -1414,26 +1500,26 @@ def test_missing_recipient_blocks_delivery_without_losing_task(flow):
 def test_notification_read_is_person_scoped(flow, client, make_user, make_person):
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task_action(task.pk, flow["user"], "complete")
     notification = Notification.objects.get()
     other = make_user()
     make_person(other)
     client.force_login(other)
     assert (
-        client.post(reverse("offerings:notification_read", args=[notification.pk])).status_code
+        client.post(reverse("notifications:read", args=[notification.pk])).status_code
         == 404
     )
     assert (
         "Your request is ready."
-        not in client.get(reverse("offerings:notifications")).content.decode()
+        not in client.get(reverse("notifications:list")).content.decode()
     )
     client.force_login(flow["user"])
     assert (
-        "Your request is ready." in client.get(reverse("offerings:notifications")).content.decode()
+        "Your request is ready." in client.get(reverse("notifications:list")).content.decode()
     )
     assert (
-        client.post(reverse("offerings:notification_read", args=[notification.pk])).status_code
+        client.post(reverse("notifications:read", args=[notification.pk])).status_code
         == 302
     )
     notification.refresh_from_db()
@@ -1446,10 +1532,10 @@ def test_permissions_and_duplicate_actions(flow, make_user, make_person):
     outsider = make_user()
     make_person(outsider)
     with pytest.raises(PermissionDenied):
-        task_action(task.pk, outsider, "start")
-    task_action(task.pk, flow["user"], "start")
+        start_assigned(task.pk, outsider)
+    start_assigned(task.pk, flow["user"])
     with pytest.raises(ValidationError):
-        task_action(task.pk, flow["user"], "start")
+        start_assigned(task.pk, flow["user"])
     assert task.activities.filter(action="started").count() == 1
 
 
@@ -1494,12 +1580,12 @@ def test_gateway_choice_and_loop_create_new_visits(flow):
     )
     execution = start_request_execution(flow["request"], flow["actor"])
     first = execution.tasks.get()
-    task_action(first.pk, flow["user"], "start")
+    start_assigned(first.pk, flow["user"])
     task_action(first.pk, flow["user"], "complete", outcome=TransitionOutcome.FAILURE)
     second = execution.tasks.exclude(pk=first.pk).get()
     assert second.step == first.step
     assert second.status == TaskStatus.PENDING
-    task_action(second.pk, flow["user"], "start")
+    start_assigned(second.pk, flow["user"])
     task_action(second.pk, flow["user"], "complete", outcome=TransitionOutcome.SUCCESS)
     execution.refresh_from_db()
     assert execution.status == ExecutionStatus.COMPLETED
@@ -1529,7 +1615,7 @@ def test_automatic_cycle_rolls_back_completion(flow):
     OfferingTransition.objects.filter(from_step=flow["notify"]).update(to_step=flow["notify"])
     execution = start_request_execution(flow["request"], flow["actor"])
     task = execution.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     with pytest.raises(ValidationError, match="automatic step cycle"):
         task_action(task.pk, flow["user"], "complete")
     task.refresh_from_db()
@@ -1617,13 +1703,15 @@ def test_delegated_worker_sees_only_current_task(
         == 302
     )
     assert ExecutionNote.objects.get(body="Related team message").task == task
-    assert "Related team message" in client.get(detail_url).content.decode()
+    # With request.view the worker now sees the request: the execution URL leads there.
+    assert client.get(detail_url).url == request_url
+    assert "Related team message" in client.get(detail_url, follow=True).content.decode()
     client.force_login(flow["user"])
-    assert "Related team message" not in client.get(detail_url).content.decode()
+    assert "Related team message" not in client.get(detail_url, follow=True).content.decode()
     client.force_login(worker)
-    assert ">Claim task</button>" in client.get(detail_url).content.decode()
+    assert ">Claim task</button>" in client.get(detail_url, follow=True).content.decode()
     task_action(task.pk, worker, "claim")
-    task_action(task.pk, worker, "start")
+    start_assigned(task.pk, worker)
 
 
 def test_service_task_assignee_and_role_filters(
@@ -1713,7 +1801,7 @@ def test_task_table_navigation_search_filters_sort_and_pagination(
         group for group in response.context["nav_groups"] if group["label"] == "Service Offerings"
     )
     urls = [item["url"] for item in group["items"]]
-    assert urls.index(url) == urls.index(reverse("offerings:executions")) + 1
+    assert urls.index(url) == urls.index(reverse("offerings:index")) + 1
     assert 'id="offering_tasks-wrap"' in response.content.decode()
     assert (
         reverse("offerings:execution_detail", args=[execution.pk])
@@ -1769,7 +1857,7 @@ def test_task_table_can_show_all_ongoing_tasks_in_authorized_services(
     mine = client.get(url)
     assert mine.status_code == 200
     assert mine.context["paginator"].count == 0
-    assert "All ongoing tasks in my service" in mine.content.decode()
+    assert "All tasks in my service" in mine.content.decode()
 
     # The header's service pre-fills the filter, so the delegated task only
     # appears once the user widens the Service filter to "All".
@@ -1815,7 +1903,11 @@ def test_recurring_execution_waits_for_previous_and_notifies_manager(flow):
     first = process_offering(offering.pk, date(2026, 1, 1))
     assert first.subject.requester.person_type == PersonType.SYSTEM
     assert first.created_by.person_type == PersonType.SYSTEM
-    assert Notification.objects.filter(task__execution=first, recipient=flow["actor"]).count() == 1
+    started = Notification.objects.get(task__execution=first, recipient=flow["actor"])
+    # The manager can open the run the notification is about.
+    execution_url = reverse("offerings:execution_detail", args=[first.pk])
+    assert started.url == execution_url
+    assert started.target_url == execution_url
     assert process_offering(offering.pk, date(2026, 1, 1)) is None
     assert process_offering(offering.pk, date(2026, 2, 1)) is None
     assert ScheduledOccurrence.objects.filter(execution__isnull=True).count() == 1
@@ -1823,7 +1915,7 @@ def test_recurring_execution_waits_for_previous_and_notifies_manager(flow):
     assert ScheduledOccurrence.objects.filter(execution__isnull=True).count() == 1
 
     task = first.tasks.get()
-    task_action(task.pk, flow["user"], "start")
+    start_assigned(task.pk, flow["user"])
     task_action(task.pk, flow["user"], "complete")
     first.refresh_from_db()
     assert first.status == ExecutionStatus.COMPLETED
@@ -1848,7 +1940,112 @@ def test_recurring_execution_does_not_backfill_missed_dates(flow):
     offering.recurrence_start = date(2026, 1, 1)
     offering.save()
     assert process_offering(offering.pk, date(2026, 1, 2)) is None
+    # 1 January is not run late; only the next date (1 February) is planned.
+    assert list(ScheduledOccurrence.objects.values_list("scheduled_date", "execution")) == [
+        (date(2026, 2, 1), None)
+    ]
+
+
+def _monthly(flow, lead_days):
+    from datetime import date
+
+    offering = flow["offering"]
+    offering.on_schedule = True
+    offering.recurrence_frequency = "MONTHLY"
+    offering.recurrence_month_day = 1
+    offering.recurrence_start = date(2026, 1, 1)
+    offering.recurrence_lead_days = lead_days
+    offering.save()
+    manager_role = Role.objects.create(code="SERVICE_MANAGER", name="Service Manager")
+    ServiceActor.objects.create(service=flow["service"], person=flow["actor"], role=manager_role)
+    return offering
+
+
+def test_recurring_request_is_created_ahead_and_started_on_its_date(flow):
+    from datetime import date
+
+    from apps.offerings.models import ScheduledOccurrence
+    from apps.offerings.scheduling import process_offering
+    from apps.requests.models import Request, RequestStatus
+
+    offering = _monthly(flow, 30)
+    before = set(Request.objects.values_list("pk", flat=True))
+    assert process_offering(offering.pk, date(2025, 12, 1)) is None  # 31 days ahead: not yet
     assert not ScheduledOccurrence.objects.exists()
+    assert process_offering(offering.pk, date(2025, 12, 2)) is None  # 30 days ahead
+    occurrence = ScheduledOccurrence.objects.get()
+    planned = occurrence.request
+    assert occurrence.scheduled_date == date(2026, 1, 1) and occurrence.execution is None
+    assert planned.status == RequestStatus.SCHEDULED and planned.offering == offering
+    assert set(Request.objects.values_list("pk", flat=True)) - before == {planned.pk}
+    assert process_offering(offering.pk, date(2025, 12, 20)) is None  # still one, not started
+    assert ScheduledOccurrence.objects.count() == 1
+
+    execution = process_offering(offering.pk, date(2026, 1, 1))
+    planned.refresh_from_db()
+    assert execution.subject_id == planned.pk  # the same request, now running
+    assert planned.status != RequestStatus.SCHEDULED
+    assert set(Request.objects.values_list("pk", flat=True)) - before == {planned.pk}
+
+
+def test_recurring_request_on_the_day_when_lead_is_zero(flow):
+    from datetime import date
+
+    from apps.offerings.models import ScheduledOccurrence
+    from apps.offerings.scheduling import process_offering
+
+    offering = _monthly(flow, 0)
+    assert process_offering(offering.pk, date(2025, 12, 31)) is None
+    assert not ScheduledOccurrence.objects.exists()
+    assert process_offering(offering.pk, date(2026, 1, 1)) is not None
+
+
+def test_planned_request_cancelled_when_the_schedule_changes_or_stops(flow):
+    from datetime import date
+
+    from apps.offerings.models import OfferingStatus, ScheduledOccurrence
+    from apps.offerings.scheduling import cancel_orphan_planned, process_offering
+    from apps.requests.models import RequestStatus
+
+    offering = _monthly(flow, 30)
+    process_offering(offering.pk, date(2025, 12, 10))
+    first = ScheduledOccurrence.objects.get().request
+    offering.recurrence_month_day = 5  # now on the 5th: 1 January is no longer a date
+    offering.save()
+    process_offering(offering.pk, date(2025, 12, 10))
+    first.refresh_from_db()
+    assert first.status == RequestStatus.CANCELLED
+    occurrence = ScheduledOccurrence.objects.get()
+    assert occurrence.scheduled_date == date(2026, 1, 5)
+
+    offering.status = OfferingStatus.DEPRECATED  # no active version any more
+    offering.save()
+    cancel_orphan_planned()
+    assert not ScheduledOccurrence.objects.exists()
+    assert occurrence.request.__class__.objects.get(pk=occurrence.request_id).status == (
+        RequestStatus.CANCELLED
+    )
+
+
+def test_planned_request_cancelled_by_hand_skips_its_date(flow):
+    from datetime import date
+
+    from apps.offerings.models import ScheduledOccurrence
+    from apps.offerings.scheduling import process_offering
+    from apps.requests.models import RequestStatus
+
+    offering = _monthly(flow, 30)
+    process_offering(offering.pk, date(2025, 12, 10))
+    planned = ScheduledOccurrence.objects.get().request
+    planned.status = RequestStatus.CANCELLED
+    planned.save()
+    assert process_offering(offering.pk, date(2026, 1, 1)) is None  # skipped
+    assert ScheduledOccurrence.objects.get().execution is None
+    # The next date is planned as usual.
+    process_offering(offering.pk, date(2026, 1, 5))
+    assert ScheduledOccurrence.objects.order_by("scheduled_date").last().scheduled_date == date(
+        2026, 2, 1
+    )
 
 
 @pytest.mark.django_db(transaction=True)
@@ -1886,7 +2083,7 @@ def test_concurrent_claim_and_start_create_only_one_activity(
         close_old_connections()
         barrier.wait(timeout=10)
         try:
-            task_action(task.pk, task.assigned_to.user, "start")
+            start_assigned(task.pk, task.assigned_to.user)
             return "started"
         except ValidationError:
             return "rejected"
@@ -1989,7 +2186,7 @@ def test_task_tabs_nest_and_prefill_header_per_tab(
     url = reverse("offerings:tasks")
 
     def tasks(**params):
-        return list(client.get(url, {"activity": "all", **params}).context["object_list"])
+        return list(client.get(url, params).context["object_list"])
 
     # Only allowed to view offerings: nothing to execute, yet the task is
     # listed under "my organization" and "all tasks".
@@ -2002,7 +2199,7 @@ def test_task_tabs_nest_and_prefill_header_per_tab(
     session.save()
 
     def drawer(scope):
-        response = client.get(url, {"scope": scope, "activity": "all"})
+        response = client.get(url, {"scope": scope})
         return {item["param"]: item["value"] for item in response.context["table_filters"]}
 
     # The organization tab ignores the header's service pick; "all" ignores both.
@@ -2031,7 +2228,6 @@ def test_step_drill_down_uses_all_tasks_tab_filters(flow, client):
     query = QueryDict(person.task_history_url.split("?", 1)[1])
     assert query.dict() == {
         "scope": "all",
-        "activity": "all",
         "organization": str(flow["service"].organization_id),
         "service": str(flow["service"].pk),
         "step": str(flow["work"].pk),
@@ -2043,3 +2239,207 @@ def test_step_drill_down_uses_all_tasks_tab_filters(flow, client):
     drawer = {item["param"]: item for item in history.context["table_filters"]}
     assert drawer["step"]["value"] == str(flow["work"].pk)
     assert (str(flow["work"].pk), "Funeral v1 · Work") in drawer["step"]["choices"]
+
+
+def _ready_notification(flow):
+    execution = start_request_execution(flow["request"], flow["actor"])
+    task = execution.tasks.get()
+    start_assigned(task.pk, flow["user"])
+    task_action(task.pk, flow["user"], "complete")
+    return Notification.objects.get()
+
+
+def test_header_bell_opens_a_dropdown_with_the_unread_badge(flow, client):
+    _ready_notification(flow)
+    client.force_login(flow["user"])
+    body = client.get(reverse("notifications:list")).content.decode()
+    assert 'id="notif-badge"' in body
+    assert reverse("notifications:dropdown") in body
+
+    panel = client.get(reverse("notifications:dropdown")).content.decode()
+    assert "Your request is ready." in panel
+    assert 'id="notif-badge" hx-swap-oob="true"' in panel
+    assert reverse("notifications:read_all") in panel
+
+
+def test_dropdown_only_lists_own_notifications(flow, client, make_user, make_person):
+    _ready_notification(flow)
+    other = make_user()
+    make_person(other)
+    client.force_login(other)
+    panel = client.get(reverse("notifications:dropdown")).content.decode()
+    assert "Your request is ready." not in panel
+
+
+def test_mark_read_from_dropdown_returns_the_refreshed_panel(flow, client):
+    notification = _ready_notification(flow)
+    client.force_login(flow["user"])
+    response = client.post(
+        reverse("notifications:read", args=[notification.pk]), HTTP_HX_REQUEST="true"
+    )
+    assert response.status_code == 200
+    assert reverse("notifications:read", args=[notification.pk]) not in (
+        response.content.decode()
+    )
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+
+
+def test_mark_all_read_only_touches_own_notifications(flow, client, make_user, make_person):
+    notification = _ready_notification(flow)
+    other = make_user()
+    make_person(other)
+    client.force_login(other)
+    client.post(reverse("notifications:read_all"))
+    notification.refresh_from_db()
+    assert notification.read_at is None
+
+    client.force_login(flow["user"])
+    response = client.post(reverse("notifications:read_all"), {"next": "/requests/"})
+    assert response.status_code == 302 and response.url == "/requests/"
+    notification.refresh_from_db()
+    assert notification.read_at is not None
+
+
+def test_mark_read_ignores_an_external_next(flow, client):
+    notification = _ready_notification(flow)
+    client.force_login(flow["user"])
+    response = client.post(
+        reverse("notifications:read", args=[notification.pk]),
+        {"next": "https://evil.example/"},
+    )
+    assert response.url == reverse("notifications:list")
+
+
+def test_task_notification_links_to_the_request_or_falls_back_to_its_execution(flow):
+    notification = _ready_notification(flow)
+    assert notification.target_url == reverse("requests:detail", args=[flow["request"].pk])
+    notification.url = ""  # rows from before links were stored
+    assert notification.target_url == reverse(
+        "offerings:execution_detail", args=[notification.task.execution_id]
+    )
+
+
+# ------------------------------------------------ status change → notifications
+def _status_notifications(person):
+    return list(
+        Notification.objects.filter(recipient=person, kind="STATUS").order_by("pk")
+    )
+
+
+def test_status_change_notifies_the_requester_and_the_people_assigned(
+    flow, make_user, make_person, django_capture_on_commit_callbacks
+):
+    citizen = make_person(make_user("citizen"), name="Citizen", person_type=PersonType.CITIZEN)
+    flow["request"].requester = citizen
+    flow["request"].save(update_fields=["requester"])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        execution = start_request_execution(flow["request"], flow["actor"])
+    # New → In progress is the start: the requester already got the receipt.
+    assert not Notification.objects.filter(kind="STATUS").exists()
+
+    task = execution.tasks.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
+        start_assigned(task.pk, flow["user"])
+        task_action(task.pk, flow["user"], "pause", reason=PauseReason.VENDOR)
+    waiting = _status_notifications(citizen)
+    assert [n.status for n in waiting] == [RequestStatus.WAITING]
+    assert waiting[0].text == "Example: status changed to Waiting"
+    assert waiting[0].url == reverse("citizen:request_detail", args=[flow["request"].pk])
+    assert waiting[0].read_at is None and waiting[0].task_id is None
+    # The person assigned to the task is involved too, and gets the staff page.
+    worker = _status_notifications(flow["actor"])
+    assert [n.status for n in worker] == [RequestStatus.WAITING]
+    assert worker[0].url == reverse("requests:detail", args=[flow["request"].pk])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        task_action(task.pk, flow["user"], "resume")
+        task_action(task.pk, flow["user"], "complete")  # → notify step → End
+    flow["request"].refresh_from_db()
+    assert flow["request"].status == RequestStatus.DONE
+    assert [n.status for n in _status_notifications(citizen)] == [
+        RequestStatus.WAITING,
+        RequestStatus.IN_PROGRESS,
+        RequestStatus.DONE,
+    ]
+    assert _status_notifications(citizen)[-1].text == "Example: status changed to Done"
+
+
+def test_status_change_is_not_notified_when_nothing_changes_or_it_is_muted(
+    flow, django_capture_on_commit_callbacks
+):
+    from apps.notifications.notify import notifications_muted
+
+    with django_capture_on_commit_callbacks(execute=True):
+        execution = start_request_execution(flow["request"], flow["actor"])
+        execution.save(update_fields=["status"])  # same status: same request status
+    assert not Notification.objects.filter(kind="STATUS").exists()
+    task = execution.tasks.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        start_assigned(task.pk, flow["user"])  # Pendente -> Em curso: routine, not notified
+    assert not Notification.objects.filter(kind="STATUS").exists()
+    with notifications_muted(), django_capture_on_commit_callbacks(execute=True):
+        task_action(task.pk, flow["user"], "pause", reason="VENDOR")
+    flow["request"].refresh_from_db()
+    assert flow["request"].status == RequestStatus.WAITING
+    assert not Notification.objects.filter(kind="STATUS").exists()
+
+
+def test_notifications_are_pushed_to_their_recipients_sockets(
+    flow, make_user, make_person, monkeypatch, django_capture_on_commit_callbacks
+):
+    from apps.notifications import live
+
+    citizen = make_person(make_user("citizen"), name="Citizen", person_type=PersonType.CITIZEN)
+    flow["request"].requester = citizen
+    flow["request"].save(update_fields=["requester"])
+    sent = []
+    monkeypatch.setattr(live, "_send_to_users", lambda user_ids: sent.append(set(user_ids)))
+    with django_capture_on_commit_callbacks(execute=True):
+        execution = start_request_execution(flow["request"], flow["actor"])
+    sent.clear()
+    task = execution.tasks.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
+        start_assigned(task.pk, flow["user"])
+        task_action(task.pk, flow["user"], "pause", reason=PauseReason.VENDOR)
+    assert {citizen.user_id, flow["actor"].user_id} in sent
+    # A step's own message (a notification created one by one) is pushed as well.
+    sent.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        task_action(task.pk, flow["user"], "resume")
+        task_action(task.pk, flow["user"], "complete")
+    assert any(citizen.user_id in users for users in sent)
+
+
+def test_reaching_the_end_tells_everybody_involved_without_a_notification_step(
+    flow, make_user, make_person, django_capture_on_commit_callbacks
+):
+    """The seeded funeral has no «Notificar requerente» step: the request becoming
+    *Resolved* is what messages the requester and the people who worked on it."""
+    citizen = make_person(make_user("citizen"), name="Citizen", person_type=PersonType.CITIZEN)
+    flow["request"].requester = citizen
+    flow["request"].save(update_fields=["requester"])
+    OfferingTransition.objects.filter(from_step=flow["work"]).update(to_step=flow["end"])
+    flow["notify"].delete()  # work → End directly
+
+    with django_capture_on_commit_callbacks(execute=True):
+        execution = start_request_execution(flow["request"], flow["actor"])
+        task = execution.tasks.get()
+        task_action(task.pk, flow["user"], "assign", assignee_id=flow["actor"].pk)
+        start_assigned(task.pk, flow["user"])
+    with django_capture_on_commit_callbacks(execute=True):
+        task_action(task.pk, flow["user"], "complete")
+
+    execution.refresh_from_db()
+    flow["request"].refresh_from_db()
+    assert execution.status == ExecutionStatus.COMPLETED
+    assert flow["request"].status == RequestStatus.DONE
+    assert not Notification.objects.filter(kind="MESSAGE").exists()  # no step message
+    for person in (citizen, flow["actor"]):
+        resolved = Notification.objects.filter(recipient=person, kind="STATUS").last()
+        assert resolved.status == RequestStatus.DONE
+        assert resolved.text == "Example: status changed to Done"
+        assert resolved.read_at is None

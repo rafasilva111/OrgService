@@ -44,25 +44,24 @@ NAV_ITEMS = [
     NavItem(
         _("Resources"), "resources:index", "resources", G_ORGANIZATIONS, "assets equipment material"
     ),
+    NavItem(
+        _("Files"),
+        "requests:files",
+        "files",
+        G_ORGANIZATIONS,
+        "attachments documents uploads document types ocr templates",
+        permission="request.view",
+    ),
     NavItem(_("Requests"), "requests:index", "requests", G_WORK, "demand tickets"),
     NavItem(_("Incidents"), "incidents:index", "incidents", G_WORK, "disruptions outages"),
     NavItem(_("Problems"), "problems:index", "problems", G_WORK, "root cause"),
     NavItem(_("Changes"), "changes:index", "changes", G_WORK, "change requests approvals"),
-    NavItem(
-        _("Service Offering"), "offerings:index", "offerings", G_OFFERINGS, "definitions steps"
-    ),
-    NavItem(_("Executions"), "offerings:executions", "executions", G_OFFERINGS, "runs tasks"),
-    NavItem(_("Service tasks"), "offerings:tasks", "requests", G_OFFERINGS, "tasks steps work"),
+    NavItem(_("Offering"), "offerings:index", "offerings", G_OFFERINGS, "definitions steps"),
+    NavItem(_("Tasks"), "offerings:tasks", "requests", G_OFFERINGS, "tasks steps work"),
+    NavItem(_("Appointments"), "offerings:calendar", "events", G_OFFERINGS,
+            "calendar scheduling recurring", permission="offering.view"),
     NavItem(_("Events"), "events:timeline", "events", G_ANALYTICS, "audit stream activity"),
     NavItem(_("Metrics"), "metrics:index", "metrics", G_ANALYTICS, "measurements values"),
-    NavItem(
-        _("Protected overview"),
-        "dashboard:protected_overview",
-        "dashboard",
-        G_ANALYTICS,
-        "aggregate reporting",
-        permission="dashboard.aggregate",
-    ),
     NavItem(_("KPIs"), "metrics:kpis", "kpis", G_ANALYTICS, "targets"),
     NavItem(_("SLAs"), "metrics:slas", "kpis", G_ANALYTICS, "service level targets offerings"),
     NavItem(_("Roles & Permissions"), "access:roles", "roles", G_ADMINISTRATION, "rbac grants"),

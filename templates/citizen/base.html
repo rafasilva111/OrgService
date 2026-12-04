@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% include "partials/favicon.html" %}
   <title>{% block title %}{% translate 'Citizen Portal' %}{% endblock %} — {% translate 'Torres Vedras' %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
@@ -47,5 +48,7 @@
       {% translate 'Município de Torres Vedras — Citizen Portal' %}
     </div>
   </footer>
+  {% include "common/dialogs.html" %}
+  {% if user.is_authenticated %}{% include "notifications/_notifications_live.html" %}{% endif %}
 </body>
 </html>

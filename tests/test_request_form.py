@@ -478,3 +478,134 @@ def test_seed_request_forms(db):
         .form_fields.filter(field_type="ADDRESS")
         .exists()
     )
+
+
+# ------------------------------------------------------------ the Files list
+def test_files_list_shows_visible_attachments_only(
+    world, client, make_user, make_person, make_role, make_membership, org_tree
+):
+    _post_request(world)
+    attachment = RequestAttachment.objects.get()
+    body = world["client"].get(reverse("requests:files")).content.decode()
+    assert "certidao.pdf" in body
+    assert reverse("requests:attachment", args=[attachment.pk]) in body
+    assert reverse("requests:detail", args=[attachment.request_id]) in body
+
+    outsider = make_user()
+    make_membership(
+        make_person(outsider), org_tree["parish_b"], make_role(permissions=["request.view"])
+    )
+    client.logout()
+    client.login(username=outsider.username, password="x")
+    response = client.get(reverse("requests:files"))
+    assert response.status_code == 200
+    assert "certidao.pdf" not in response.content.decode()
+
+
+def test_files_list_requires_request_view(client, make_user):
+    user = make_user()
+    client.login(username=user.username, password="x")
+    assert client.get(reverse("requests:files")).status_code == 403
+
+
+# ------------------------------------------------------------ location cascade
+def test_new_request_offers_district_municipality_parish_cascade(world, org_tree):
+    response = world["client"].get(reverse("requests:create"))
+    options = response.context["location_options"]
+    chain = options["serviceChains"][str(world["cemetery"].pk)]
+    assert chain == [org_tree[k].pk for k in ("district", "municipality", "parish_a")]
+    types = {o["id"]: o["type"] for o in options["organizations"]}
+    assert types == {
+        org_tree["district"].pk: "DISTRICT",
+        org_tree["municipality"].pk: "MUNICIPALITY",
+        org_tree["parish_a"].pk: "PARISH",
+        org_tree["parish_b"].pk: "PARISH",  # listed even without services
+    }
+    body = response.content.decode()
+    assert 'id="request-location-options"' in body
+    assert 'x-model="municipality"' in body and 'x-model="parish"' in body
+
+
+def test_file_questions_are_dropzones(world):
+    body = (
+        world["client"]
+        .get(reverse("requests:offering_steps"), {"offering": world["funeral"].pk})
+        .content.decode()
+    )
+    assert "Drop the file here, or" in body
+    assert 'accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.odt"' in body
+    assert "PDF, JPG, JPEG, PNG, DOC, DOCX, ODT · up to 10" in body
+    assert 'type="file" name="q_certidao"' in body
+
+
+# ------------------------------------------- files kept after a failed submission
+def _token(body, key="certidao"):
+    import re
+
+    match = re.search(rf'name="q_{key}__pending" value="([^"]+)"', body)
+    return match.group(1) if match else None
+
+
+def test_a_failed_submission_keeps_the_file_for_the_next_try(
+    world, settings, tmp_path, django_capture_on_commit_callbacks
+):
+    from django.core.files.storage import default_storage
+
+    from apps.requests.models import RequestAttachment
+
+    settings.MEDIA_ROOT = tmp_path
+    body = _post_request(world, title="").content.decode()  # title missing
+    token = _token(body)
+    assert token and "certidao.pdf" in body and "Already sent" in body
+    # The kept file answers the question: no new upload needed.
+    with django_capture_on_commit_callbacks(execute=True):
+        response = _post_request(world, q_certidao="", q_certidao__pending=token)
+    assert response.status_code == 302
+    request = Request.objects.get(title="Funeral do Sr. Silva")
+    attachment = RequestAttachment.objects.get(request=request)
+    assert attachment.original_name == "certidao.pdf"
+    assert attachment.file.read() == b"%PDF-1.4"
+    assert not default_storage.exists(f"pending-uploads/{token}/certidao.pdf")
+
+
+def test_a_new_file_replaces_the_kept_one(world, settings, tmp_path):
+    from apps.requests.models import RequestAttachment
+
+    settings.MEDIA_ROOT = tmp_path
+    token = _token(_post_request(world, title="").content.decode())
+    new = SimpleUploadedFile("nova.pdf", b"%PDF-new", content_type="application/pdf")
+    assert _post_request(world, q_certidao=new, q_certidao__pending=token).status_code == 302
+    assert RequestAttachment.objects.get().original_name == "nova.pdf"
+
+
+def test_invalid_files_and_foreign_tokens_are_not_kept(world, settings, tmp_path, client,
+                                                        make_user, make_person):
+    settings.MEDIA_ROOT = tmp_path
+    bad = SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream")
+    assert _token(_post_request(world, title="", q_certidao=bad).content.decode()) is None
+    token = _token(_post_request(world, title="").content.decode())
+    # Another session cannot use the token: the question is still unanswered.
+    other = world["client"].__class__()
+    world["client"].logout()
+    world["client"] = other
+    user = make_user()
+    make_person(user, name="Other")
+    other.force_login(user)
+    response = _post_request(world, q_certidao="", q_certidao__pending=token)
+    assert not Request.objects.exists()
+    assert response.status_code in (200, 403)
+
+
+def test_stale_pending_files_are_purged(settings, tmp_path):
+    from datetime import timedelta
+
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+
+    from apps.requests.pending_uploads import purge_stale
+
+    settings.MEDIA_ROOT = tmp_path
+    path = default_storage.save("pending-uploads/abc/old.pdf", ContentFile(b"x"))
+    assert purge_stale(timedelta(hours=1)) == 0
+    assert purge_stale(timedelta(seconds=-1)) == 1
+    assert not default_storage.exists(path)

@@ -51,7 +51,7 @@ def step_pause_visits(step, *, now=None):
                 continue
             key = event.detail if event.detail in labels else "OTHER"
             following = events[index + 1] if index + 1 < len(events) else None
-            ongoing = following is None and task.status == TaskStatus.PAUSED
+            ongoing = following is None and task.status == TaskStatus.WAITING
             if following and following.action == "resumed":
                 end = following.created_at
             elif ongoing:

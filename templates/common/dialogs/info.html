@@ -1,0 +1,2 @@
+{% load i18n %}{% translate 'Information' as default_title %}{% translate 'OK' as default_ok %}
+{% include "common/dialogs/_dialog.html" with variant="info" title=default_title ok_label=default_ok icon_class="bg-sky-100 text-sky-700" ok_class="bg-sky-600 hover:bg-sky-700 focus-visible:outline-sky-600" icon='<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>' %}

@@ -13,7 +13,7 @@ from apps.dashboard.views import ExecutiveDashboard
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # Dashboards (apex-style project overviews)
+    # Dashboards (organization/service overviews)
     # Bare root "dashboard" (matches reverse("dashboard") used by breadcrumbs/
     # navigation); sub-pages stay namespaced as dashboard:organization_dashboard
     # and dashboard:service_dashboard.
@@ -34,6 +34,8 @@ urlpatterns = [
     path("changes/", include("apps.changes.urls")),
     # Service Offerings
     path("service-offerings/", include("apps.offerings.urls")),
+    path("notifications/", include("apps.notifications.urls")),
+    path("documents/", include("apps.documents.urls")),
     # Resources
     path("resources/", include("apps.resources.urls")),
     # People

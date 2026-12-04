@@ -85,11 +85,6 @@ class Incident(TimeStampedModel):
     def __str__(self):
         return f"#{self.pk} {self.title}"
 
-    @property
-    def related_request(self):
-        """Execution subject lookup convenience (kept as a property, DB-safe)."""
-        return None  # intentionally None; enrich in a later phase
-
 
 class IncidentUpdate(TimeStampedModel):
     """Progress/history entries on an incident."""

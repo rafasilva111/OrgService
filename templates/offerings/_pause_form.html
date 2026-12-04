@@ -1,0 +1,21 @@
+{% load i18n ui %}{% comment %}
+Pause a task, or edit the pause of a paused one. A ``PauseForm`` (apps/offerings/forms.py)
+from the ``pause_form`` tag, drawn with {% form_field %} inside the status box; errors of a
+failed try show under their fields.
+{% endcomment %}
+<form id="pause-form-{{ task.pk }}" x-show="pausing" x-cloak method="post" action="{% url 'offerings:task_action' task.pk %}"
+      class="{% status_box 'amber' %}" x-data="{ reason: '{{ pause_form.reason.value|default:""|escapejs }}' }">
+  {% csrf_token %}
+  {% if task_return_url %}<input type="hidden" name="next" value="{{ task_return_url }}">{% endif %}
+  <input type="hidden" name="action" value="{% if pause_form.editing %}edit_pause{% else %}pause{% endif %}">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <p class="{% status_box_title 'amber' %}"><span aria-hidden="true">⏸</span> {% if pause_form.editing %}{% translate 'Edit pause' %}{% else %}{% translate 'Pause task' %}{% endif %}</p>
+    <button type="submit" class="{% status_box_button 'amber' %}">{% if pause_form.editing %}{% translate 'Save' %}{% else %}{% translate 'Pause' context 'button' %}{% endif %}</button>
+  </div>
+  {% for error in pause_form.non_field_errors %}<p class="mt-2 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  <div class="mt-2 space-y-3 rounded-md border border-zinc-200 bg-white px-3 py-3">
+    {% form_field pause_form.reason size="sm" %}
+    <div x-show="reason === 'SCHEDULED'" x-cloak>{% form_field pause_form.scheduled_for size="sm" %}</div>
+    {% if pause_form.editing %}{% form_field pause_form.comment size="sm" %}{% endif %}
+  </div>
+</form>

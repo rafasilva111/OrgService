@@ -27,11 +27,11 @@
   <div class="grid gap-4 lg:grid-cols-2">
     <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
       <h2 class="mb-2 text-sm font-semibold text-zinc-800">{% translate 'Requests by status' %}</h2>
-      <div id="chart-requests-status" class="w-full"></div>
+      <div class="relative h-[280px]"><canvas id="chart-requests-status"></canvas></div>
     </div>
     <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
       <h2 class="mb-2 text-sm font-semibold text-zinc-800">{% translate 'Requests — last 30 days' %}</h2>
-      <div id="chart-requests-trend" class="w-full"></div>
+      <div class="relative h-[280px]"><canvas id="chart-requests-trend"></canvas></div>
     </div>
   </div>
 
@@ -89,7 +89,7 @@
     <div class="rounded-xl border border-zinc-200 bg-white shadow-sm">
       <div class="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
         <h2 class="text-sm font-semibold text-zinc-800">{% translate 'Recent executions' %}</h2>
-        <a href="{% url 'offerings:executions' %}" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">{% translate 'View all' %}</a>
+        <a href="{% url 'offerings:tasks' %}?scope=all" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">{% translate 'View all' %}</a>
       </div>
       <ul class="divide-y divide-zinc-100">
         {% for e in recent_executions %}
@@ -108,12 +108,7 @@
 {% endblock content %}
 
 {% block extra_js %}
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    var el1 = document.getElementById('chart-requests-status');
-    if (el1) new ApexCharts(el1, {{ requests_chart|safe }}).render();
-    var el2 = document.getElementById('chart-requests-trend');
-    if (el2) new ApexCharts(el2, {{ trend_chart|safe }}).render();
-  });
-</script>
+{{ requests_chart|json_script:"requests-chart-data" }}
+{{ trend_chart|json_script:"trend-chart-data" }}
+{% include "dashboard/_charts_js.html" %}
 {% endblock extra_js %}

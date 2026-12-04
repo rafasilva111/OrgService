@@ -1,0 +1,41 @@
+{% extends "layouts/dashboard.html" %}
+{% load i18n ui %}
+
+{% block title %}{% if object %}{{ object.name }}{% else %}{% translate 'New team' %}{% endif %} — {% translate 'OrgService Platform' %}{% endblock %}
+{% block header_title %}{% translate 'Teams' %}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl space-y-6">
+  <div>
+    <h1 class="text-xl font-semibold text-zinc-900">{% if object %}{{ object.name }}{% else %}{% translate 'New team' %}{% endif %}</h1>
+    <p class="mt-1 text-sm text-zinc-500">{% translate 'A team of the service selected in the header; its people can be members.' %}</p>
+  </div>
+  {% if not team_service %}
+  <p class="rounded-xl border border-dashed border-zinc-300 bg-white px-4 py-10 text-center text-sm text-zinc-500">{% translate 'Select a service you manage in the header.' %}</p>
+  {% else %}
+  <form method="post" class="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">{% csrf_token %}
+    {% for error in form.non_field_errors %}<p class="text-sm text-red-600">{{ error }}</p>{% endfor %}
+    {# Where (read-only, as on «Novo agendamento»): the service is the header's, or the team's own. #}
+    {% include "requests/_responsible_fields.html" %}
+    {% form_field form.name %}
+    {% form_field form.description %}
+    <fieldset class="grid gap-1.5">
+      <legend class="text-sm font-medium text-zinc-700">{{ form.members.label }}</legend>
+      <div class="grid gap-1.5 sm:grid-cols-2">
+        {% for option in form.members %}
+        <label class="flex items-center gap-2 text-sm text-zinc-700">{{ option.tag }} {{ option.choice_label }}</label>
+        {% empty %}
+        <p class="text-sm text-zinc-500">{% translate 'Nobody works in this service yet.' %}</p>
+        {% endfor %}
+      </div>
+      {% for error in form.members.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+      <p class="text-xs text-zinc-500">{{ form.members.help_text }}</p>
+    </fieldset>
+    <div class="flex justify-end gap-2">
+      <a href="{% url 'people:teams' %}" class="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-50">{% translate 'Cancel' %}</a>
+      <button class="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">{% translate 'Save' %}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock content %}

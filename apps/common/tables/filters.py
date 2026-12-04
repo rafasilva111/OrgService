@@ -2,7 +2,7 @@
 
 from django.utils.translation import gettext_lazy as _
 
-from apps.common.mixins import org_filter_choices
+from apps.common.mixins import org_filter_choices, service_filter_choices
 
 from .config import Column, Filter, FilterKind
 
@@ -37,5 +37,21 @@ def organization_column(
             lookups=lookups,
             choices_callable=org_filter_choices,
             subtree_resolver=resolve_org_subtree_path,
+        ),
+    )
+
+
+def service_column(key: str = "service.name", *, lookup: str = "service_id") -> Column:
+    """A sortable, searchable Service column with the standard service filter."""
+    return Column(
+        key,
+        _("Service"),
+        sortable=True,
+        searchable=True,
+        filter=Filter(
+            FilterKind.CHOICE,
+            param="service",
+            lookup=lookup,
+            choices_callable=service_filter_choices,
         ),
     )

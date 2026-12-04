@@ -7,9 +7,9 @@ from apps.common.breadcrumbs import BreadcrumbsMixin
 from apps.common.mixins import (
     PermissionRequiredMixin,
     ScopedDetailView,
-    service_filter_choices,
 )
 from apps.common.tables.config import Column, Filter, FilterKind, TableConfig
+from apps.common.tables.filters import service_column
 from apps.common.tables.views import TableView
 from apps.metrics.models import KPI, SLA, AggregationType, Metric, ScopeType
 
@@ -148,18 +148,7 @@ class SlaListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView):
         key="slas",
         columns=[
             Column("name", _("SLA"), sortable=True, searchable=True),
-            Column(
-                "service.name",
-                _("Service"),
-                sortable=True,
-                searchable=True,
-                filter=Filter(
-                    FilterKind.CHOICE,
-                    param="service",
-                    lookup="service_id",
-                    choices_callable=service_filter_choices,
-                ),
-            ),
+            service_column(),
             Column("offering", _("Service Offering"), template="metrics/_sla_offering.html"),
             Column(
                 "scope",

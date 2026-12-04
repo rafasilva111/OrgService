@@ -1,0 +1,7 @@
+{% extends "offerings/functions/_card.html" %}{% load ui %}{# «Criar agendamento»: the task's appointments. Button: CreateAppointment.primary_action. #}
+{% block body %}
+{# Also those handed to «Executar agendamento» (they moved there): the card keeps showing what it scheduled. #}
+{% scheduled_appointments task as appointments %}
+{% if appointments %}<div class="mt-2">{% include "requests/_appointments.html" with appointments=appointments %}</div>{% endif %}
+{{ block.super }}
+{% endblock %}

@@ -1,0 +1,250 @@
+{% load i18n %}<script>
+/*
+ * AppDialog — styled replacements for alert()/confirm(), plus a choice dialog.
+ * (Same API as NotService's NSDialog, with a "danger" variant and choose().)
+ *
+ *   AppDialog.info("Saved.")                         -> Promise<true>    (OK only)
+ *   AppDialog.warning("Restart?", {title, okLabel})  -> Promise<boolean> (Cancel + Continue)
+ *   AppDialog.danger("Delete?", {title, okLabel})    -> Promise<boolean> (Cancel + Delete, red)
+ *   AppDialog.open("info"|"warning"|"danger", {message, title, okLabel, cancelLabel, cancel: bool})
+ *   AppDialog.choose({title, message, cancelLabel, choices: [{value, label, description, icon, href}]})
+ *                                                    -> Promise<choice | null>
+ *
+ * Declarative use (also works for htmx-swapped content):
+ *   <form data-confirm="Restart this step?" data-confirm-variant="warning|danger|info"
+ *         data-confirm-title="..." data-confirm-ok="..." data-confirm-cancel="...">
+ *   <a href="fallback" data-choice-dialog="<json_script id>">       -> follows the chosen href
+ *   <form data-choice-dialog="<json_script id>" data-choice-input="editor">
+ *                                                    -> writes the chosen value, then submits
+ *   hx-confirm="..." on htmx elements uses the warning dialog.
+ * Choice configs are built server-side with apps.common.dialogs.choice_dialog.
+ */
+(function () {
+  if (window.AppDialog) return;
+
+  function role(dlg, name) { return dlg.querySelector('[data-role="' + name + '"]'); }
+
+  function open(variant, opts) {
+    opts = typeof opts === "string" ? { message: opts } : (opts || {});
+    var dlg = document.getElementById("app-dialog-" + variant);
+    if (!dlg || typeof dlg.showModal !== "function") {
+      // Fallback if the template isn't on the page.
+      return Promise.resolve(opts.cancel === false ? (alert(opts.message), true) : confirm(opts.message));
+    }
+    var title = role(dlg, "title"), ok = role(dlg, "ok"), cancel = role(dlg, "cancel");
+    title.textContent = opts.title || title.dataset.default;
+    role(dlg, "message").textContent = opts.message || "";
+    ok.textContent = opts.okLabel || ok.dataset.default;
+    cancel.textContent = opts.cancelLabel || cancel.dataset.default;
+    cancel.hidden = opts.cancel === false;
+
+    return new Promise(function (resolve) {
+      dlg.returnValue = "";
+      dlg.addEventListener("close", function () { resolve(dlg.returnValue === "ok"); }, { once: true });
+      dlg.showModal();
+      // Destructive questions start on "Cancel" so Enter never confirms by accident.
+      (variant !== "info" && !cancel.hidden ? cancel : ok).focus();
+    });
+  }
+
+  function choose(config) {
+    config = config || {};
+    var choices = config.choices || [];
+    var dlg = document.getElementById("app-dialog-choice");
+    if (!dlg || typeof dlg.showModal !== "function") {
+      return Promise.resolve(choices[0] || null);
+    }
+    var title = role(dlg, "title"), cancel = role(dlg, "cancel"), list = role(dlg, "choices");
+    var template = role(dlg, "choice-template");
+    title.textContent = config.title || title.dataset.default;
+    var message = role(dlg, "message");
+    message.textContent = config.message || "";
+    message.hidden = !config.message;
+    cancel.textContent = config.cancelLabel || cancel.dataset.default;
+    list.className = list.className.replace(/\bsm:grid-cols-\d\b/, "") +
+      (choices.length > 1 ? " sm:grid-cols-" + Math.min(choices.length, 3) : "");
+
+    list.replaceChildren();
+    choices.forEach(function (choice, index) {
+      var button = template.content.firstElementChild.cloneNode(true);
+      button.value = String(index);
+      role(button, "label").textContent = choice.label || "";
+      role(button, "description").textContent = choice.description || "";
+      role(button, "description").hidden = !choice.description;
+      if (choice.icon) role(button, "icon").querySelector("svg").innerHTML = choice.icon; // server-provided SVG paths
+      else role(button, "icon").remove();
+      list.appendChild(button);
+    });
+
+    return new Promise(function (resolve) {
+      dlg.returnValue = "";
+      dlg.addEventListener("close", function () {
+        var index = dlg.returnValue === "" ? NaN : Number(dlg.returnValue);
+        resolve(isNaN(index) ? null : choices[index] || null);
+      }, { once: true });
+      dlg.showModal();
+      var first = list.querySelector("button");
+      if (first) first.focus();
+    });
+  }
+
+  function readConfig(id) {
+    var el = document.getElementById(id);
+    try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; }
+  }
+
+  window.AppDialog = {
+    open: open,
+    choose: choose,
+    info: function (message, opts) { return open("info", Object.assign({ message: message, cancel: false }, opts)); },
+    warning: function (message, opts) { return open("warning", Object.assign({ message: message }, opts)); },
+    danger: function (message, opts) { return open("danger", Object.assign({ message: message }, opts)); },
+  };
+
+  // Click on the backdrop closes as "cancel".
+  document.addEventListener("click", function (e) {
+    if (e.target.matches && e.target.matches("dialog[data-app-dialog]")) e.target.close("");
+  });
+
+  // <a data-choice-dialog="id">: ask, then follow the chosen href.
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest && e.target.closest("a[data-choice-dialog]");
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var config = readConfig(link.dataset.choiceDialog);
+    if (!config) return; // plain link
+    e.preventDefault();
+    choose(config).then(function (choice) {
+      if (choice) window.location.assign(choice.href || link.href);
+    });
+  });
+
+  function submitAgain(form, submitter) {
+    if (form.requestSubmit) form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+    else form.submit();
+  }
+
+  // <form data-unsaved>: once its values differ from what was loaded, leaving asks first —
+  // links and the page's other forms with the warning dialog; reload, back and closing the
+  // tab with the browser's own (the only one allowed there). Submitting the form itself
+  // doesn't ask. The form gets an "unsaved-change" event ({detail: {dirty}}) on each flip,
+  // e.g. to show its «Guardar» only when needed. Empty values (a blank added row) don't count.
+  var unsaved = {
+    title: "{{ _('You have unsaved changes')|escapejs }}",
+    message: "{{ _('Your changes since the last save are lost.')|escapejs }}",
+    ok: "{{ _('Leave without saving')|escapejs }}",
+  };
+  var leaving = false; // the user already chose to leave (or is submitting the form)
+
+  function formState(form) {
+    var pairs = [];
+    new FormData(form).forEach(function (v, k) { if (typeof v === "string" ? v !== "" : v.size) pairs.push([k, String(v)]); });
+    return new URLSearchParams(pairs).toString();
+  }
+  function guardedForms() { return Array.prototype.slice.call(document.querySelectorAll("form[data-unsaved]")); }
+  function snapshotForms() {
+    guardedForms().forEach(function (f) { if (f._unsavedSnap === undefined) { f._unsavedSnap = formState(f); f._unsavedDirty = false; } });
+  }
+  function checkForm(form) {
+    if (form._unsavedSnap === undefined) return;
+    var dirty = formState(form) !== form._unsavedSnap;
+    if (dirty === form._unsavedDirty) return;
+    form._unsavedDirty = dirty;
+    form.dispatchEvent(new CustomEvent("unsaved-change", { bubbles: true, detail: { dirty: dirty } }));
+  }
+  function anyDirty() { return guardedForms().some(function (f) { return f._unsavedDirty; }); }
+  function askToLeave() {
+    return open("warning", { title: unsaved.title, message: unsaved.message, okLabel: unsaved.ok });
+  }
+
+  // Snapshot once Alpine has set up the fields it drives (x-model toggles); fallback on load.
+  document.addEventListener("alpine:initialized", function () { setTimeout(snapshotForms, 0); });
+  window.addEventListener("load", function () { setTimeout(snapshotForms, 0); });
+  ["input", "change", "click"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      var form = e.target.closest && e.target.closest("form[data-unsaved]");
+      if (form) setTimeout(function () { checkForm(form); }, 0); // after Alpine updates
+    });
+  });
+
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest && e.target.closest("a[href]");
+    if (!link || leaving || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (link.target === "_blank" || link.hasAttribute("download") || link.dataset.choiceDialog) return;
+    var href = link.getAttribute("href");
+    if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0 || !anyDirty()) return;
+    e.preventDefault();
+    askToLeave().then(function (go) { if (go) { leaving = true; window.location.assign(link.href); } });
+  });
+
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (leaving || !anyDirty() || (form.getAttribute("method") || "").toLowerCase() === "dialog") return; // a dialog's own buttons
+    if (form.matches && form.matches("form[data-unsaved]")) { leaving = true; return; } // saving it
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    var submitter = e.submitter;
+    askToLeave().then(function (go) { if (go) { leaving = true; submitAgain(form, submitter); } });
+  }, true);
+  // A data-confirm question answered "no" after choosing to leave: still on the page.
+  document.addEventListener("confirm-cancelled", function () { leaving = false; });
+
+  window.addEventListener("beforeunload", function (e) {
+    if (leaving || !anyDirty()) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+
+  // Intercept submits of <form data-confirm> and <form data-choice-dialog>.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.dataset || !(form.dataset.confirm || form.dataset.choiceDialog)) return;
+    if (form.dataset.confirmed === "1") { delete form.dataset.confirmed; return; }
+    var submitter = e.submitter;
+    var asked;
+    if (form.dataset.choiceDialog) {
+      var config = readConfig(form.dataset.choiceDialog);
+      if (!config) return;
+      asked = choose(config).then(function (choice) {
+        if (!choice) return false;
+        var name = form.dataset.choiceInput;
+        if (name) {
+          var input = form.querySelector('input[name="' + name + '"]');
+          if (!input) {
+            input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            form.appendChild(input);
+          }
+          input.value = choice.value;
+        }
+        return true;
+      });
+    } else {
+      asked = open(form.dataset.confirmVariant || "warning", {
+        message: form.dataset.confirm,
+        title: form.dataset.confirmTitle,
+        okLabel: form.dataset.confirmOk,
+        cancelLabel: form.dataset.confirmCancel,
+      });
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    asked.then(function (go) {
+      if (!go) {
+        // Lets the form undo what started the submit (e.g. a picked radio).
+        form.dispatchEvent(new CustomEvent("confirm-cancelled", { bubbles: true }));
+        return;
+      }
+      form.dataset.confirmed = "1";
+      submitAgain(form, submitter);
+    });
+  }, true);
+
+  // hx-confirm="..." → warning dialog instead of window.confirm.
+  document.addEventListener("htmx:confirm", function (e) {
+    if (!e.detail || !e.detail.question) return;
+    e.preventDefault();
+    open("warning", { message: e.detail.question }).then(function (ok) { if (ok) e.detail.issueRequest(true); });
+  });
+})();
+</script>

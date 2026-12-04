@@ -10,11 +10,10 @@ from apps.common.mixins import (
     CreatePermissionMixin,
     PermissionRequiredMixin,
     ScopedDetailView,
-    service_filter_choices,
     visible_services,
 )
 from apps.common.tables.config import Column, Filter, FilterKind, TableConfig
-from apps.common.tables.filters import organization_column
+from apps.common.tables.filters import organization_column, service_column
 from apps.common.tables.views import TableView
 from apps.incidents.models import Impact, Incident, IncidentStatus
 from apps.people.models import Person
@@ -68,18 +67,7 @@ class IncidentListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView):
         columns=[
             Column("title", _("Incident"), sortable=True, searchable=True),
             organization_column(),
-            Column(
-                "service.name",
-                _("Service"),
-                sortable=True,
-                searchable=True,
-                filter=Filter(
-                    FilterKind.CHOICE,
-                    param="service",
-                    lookup="service_id",
-                    choices_callable=service_filter_choices,
-                ),
-            ),
+            service_column(),
             Column(
                 "status",
                 _("Status"),
@@ -160,9 +148,11 @@ class IncidentDetailView(BreadcrumbsMixin, ScopedDetailView):
         return super().get_queryset().select_related("service", "assigned_to", "reported_by")
 
     def get_context_data(self, **kwargs):
-        from apps.offerings.views import execution_subject_context
+        from apps.offerings.selectors import execution_subject_context
+        from apps.requests.models import Appointment
 
         ctx = super().get_context_data(**kwargs)
+        ctx["subject_appointments"] = list(Appointment.of(self.object))
         ctx["updates"] = self.object.updates.select_related("author").order_by("created_at")
         ctx.update(execution_subject_context(self.request.user, self.object, self.request.path))
         return ctx

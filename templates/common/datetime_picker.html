@@ -1,0 +1,151 @@
+{% load i18n %}{% comment %}
+Date-and-time pickers (flatpickr) for <input type="datetime-local" data-datetime-picker>.
+The native inputs stay the ones posted ("YYYY-MM-DDTHH:MM"); they're only hidden.
+
+- data-datetime-picker="start" + "end" in the same form become one block: «Período», a
+  calendar where the first and last day are two clicks (one day: the same day twice),
+  and «Hora de início» / «Hora de fim». Every change writes both native inputs and fires
+  input/change on them (so data-unsaved sees it). An end at or before the start moves to
+  one hour after it.
+- Any other data-datetime-picker input: one calendar with a 24 h time.
+
+Inputs added later (htmx) are picked up too.
+{% endcomment %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/pt.js"></script>
+<style>
+  .flatpickr-calendar { font-family: inherit; box-shadow: 0 10px 25px -5px rgb(0 0 0 / .15); border: 1px solid #e4e4e7; }
+  .flatpickr-day.selected, .flatpickr-day.selected:hover, .flatpickr-day.startRange, .flatpickr-day.endRange,
+  .flatpickr-day.startRange:hover, .flatpickr-day.endRange:hover { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+  .flatpickr-day.inRange { background: #eef2ff; border-color: #eef2ff; box-shadow: -5px 0 0 #eef2ff, 5px 0 0 #eef2ff; }
+  .flatpickr-day.startRange + .endRange:not(:nth-child(7n+1)) { box-shadow: -10px 0 0 #4f46e5; }
+  .flatpickr-day.today { border-color: #a5b4fc; }
+  .flatpickr-time input:hover, .flatpickr-time input:focus { background: #eef2ff; }
+</style>
+<script>
+(function () {
+  if (!window.flatpickr) return;
+  var lang = "{{ LANGUAGE_CODE|default:'pt'|escapejs }}".slice(0, 2);
+  var locale = lang === "pt" && flatpickr.l10ns.pt ? flatpickr.l10ns.pt : "default";
+  var text = {
+    period: "{{ _('Period')|escapejs }}",
+    startTime: "{{ _('Start time')|escapejs }}",
+    endTime: "{{ _('End time')|escapejs }}",
+  };
+  var HOUR = 60 * 60 * 1000;
+  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+  var toValue = function (d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  var parse = function (v) { return v ? flatpickr.parseDate(v, "Y-m-d\\TH:i") : null; };
+  var hhmm = function (d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  var at = function (day, time) { var d = new Date(day); var t = (time || "00:00").split(":"); d.setHours(+t[0], +t[1], 0, 0); return d; };
+
+  function write(input, date) {
+    var v = date ? toValue(date) : "";
+    if (input.value === v) return;
+    input.value = v;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  // A label like the hidden one (same classes; caption in a <span> if it had one) around a new input.
+  function labelLike(model, caption, input, required) {
+    var label = document.createElement("label");
+    label.className = model.className;
+    var span = model.querySelector("span");
+    var holder = label;
+    if (span) {
+      holder = document.createElement("span");
+      holder.className = span.className;
+      label.appendChild(holder);
+    }
+    holder.appendChild(document.createTextNode(caption));
+    if (required) {
+      var star = document.createElement("span");
+      star.className = "text-red-600";
+      star.setAttribute("aria-hidden", "true");
+      star.textContent = " *";
+      holder.appendChild(star);
+    }
+    label.appendChild(input);
+    return label;
+  }
+
+  function single(input) {
+    if (input._flatpickr) return;
+    var fp = flatpickr(input, {
+      enableTime: true, time_24hr: true, minuteIncrement: 5,
+      dateFormat: "Y-m-d\\TH:i", altInput: true, altFormat: "d/m/Y H:i",
+      allowInput: true, disableMobile: true, locale: locale,
+    });
+    fp.altInput.className = input.className;
+    fp.altInput.required = input.required;
+    fp.altInput.disabled = input.disabled;
+  }
+
+  function range(start, end) {
+    if (start._range) return;
+    start._range = end._range = true;
+    var startLabel = start.closest("label") || start, endLabel = end.closest("label") || end;
+    var cls = start.className, disabled = start.disabled || start.readOnly;
+    var mk = function (extra) { var i = document.createElement("input"); i.type = "text"; i.className = cls + (extra || ""); i.disabled = disabled; return i; };
+    var days = mk(), from = mk(), to = mk();
+
+    var row = document.createElement("div");
+    row.className = "grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_7rem]";
+    row.dataset.datetimeRange = "";
+    row.appendChild(labelLike(startLabel, text.period, days, start.required));
+    row.appendChild(labelLike(startLabel, text.startTime, from));
+    row.appendChild(labelLike(endLabel, text.endTime, to));
+    startLabel.parentNode.insertBefore(row, startLabel);
+    // style, not the hidden attribute: Tailwind's "block" class would win over [hidden].
+    startLabel.style.display = "none";
+    endLabel.style.display = "none";
+    // A hidden required input blocks the submit without a message; the server checks it.
+    start.required = end.required = false;
+
+    var s0 = parse(start.value), e0 = parse(end.value);
+    var timeOpts = { enableTime: true, noCalendar: true, time_24hr: true, minuteIncrement: 5, dateFormat: "H:i", allowInput: true, disableMobile: true, locale: locale };
+    var fromFp = flatpickr(from, Object.assign({ defaultDate: s0 ? hhmm(s0) : null, onChange: sync }, timeOpts));
+    var toFp = flatpickr(to, Object.assign({ defaultDate: e0 ? hhmm(e0) : null, onChange: sync }, timeOpts));
+    var daysFp = flatpickr(days, {
+      mode: "range", dateFormat: "d/m/Y", allowInput: false, disableMobile: true, locale: locale,
+      defaultDate: s0 ? (e0 ? [s0, e0] : [s0]) : null,
+      onChange: sync,
+      // One click then closing: a single day.
+      onClose: function (dates) { if (dates.length === 1) daysFp.setDate([dates[0], dates[0]], true); },
+    });
+
+    function sync() {
+      var picked = daysFp.selectedDates;
+      if (!picked.length) { write(start, null); write(end, null); return; }
+      var first = picked[0], last = picked[1] || picked[0];
+      if (!from.value) fromFp.setDate("09:00", false);
+      var s = at(first, from.value);
+      var e = to.value ? at(last, to.value) : null;
+      if (!e || e <= s) {
+        // No end yet, or not after the start: one hour later (on the last day when it's later).
+        e = new Date(s.getTime() + HOUR);
+        if (last > first) e = at(last, hhmm(e));
+        toFp.setDate(hhmm(e), false);
+      }
+      write(start, s);
+      write(end, e);
+    }
+  }
+
+  function enhanceAll(root) {
+    var scope = root || document;
+    scope.querySelectorAll('input[data-datetime-picker="start"]').forEach(function (start) {
+      var form = start.form || start.closest("form");
+      var end = form && form.querySelector('input[data-datetime-picker="end"]');
+      if (end) range(start, end);
+    });
+    scope.querySelectorAll("input[data-datetime-picker]").forEach(function (input) { if (!input._range) single(input); });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { enhanceAll(); });
+  else enhanceAll();
+  document.addEventListener("htmx:afterSwap", function (e) { enhanceAll(e.target); });
+})();
+</script>
