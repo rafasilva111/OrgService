@@ -38,7 +38,6 @@ jobs:
     environment: ${{ github.ref_name }}
     steps:
       - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1.2.0
         env:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'OrgService' }}  # relative = under $HOME
           DEPLOY_SHA: ${{ github.sha }}
@@ -47,64 +46,76 @@ jobs:
           # The job's own read-only token (expires with the run): the server fetches
           # with it, so no deploy key is needed. It is never written to the server.
           DEPLOY_TOKEN: ${{ github.token }}
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: DEPLOY_PATH,DEPLOY_SHA,DEPLOY_BRANCH,DEPLOY_REPO,DEPLOY_TOKEN
-          script_stop: true
-          script: |
-            set -eu
-            # Show every error in the job log: stderr goes with stdout, and a failing
-            # command is named ($BASH_COMMAND is the unexpanded text, so no token).
-            exec 2>&1
-            trap 'echo "::error::Deploy failed (exit $?) at line $LINENO: $BASH_COMMAND"' ERR
-            echo "Deploying $DEPLOY_BRANCH@$DEPLOY_SHA into $DEPLOY_PATH as $(whoami)"
-            mkdir -p "$DEPLOY_PATH"
-            cd "$DEPLOY_PATH"
-            if [ ! -w . ] || { [ -d .git ] && [ ! -w .git ]; }; then
-              echo "::error::$(whoami) cannot write to $DEPLOY_PATH (owned by $(stat -c %U .)). On the server, once: sudo chown -R $(whoami): $DEPLOY_PATH" >&2
-              exit 1
-            fi
-            # First run: the folder becomes a checkout here; files already in it (.env) stay.
-            first=0
-            if [ ! -d .git ]; then
-              git init -q
-              first=1
-              echo "Set up a git checkout in $DEPLOY_PATH"
-            fi
-            # Fetch by URL with the token: nothing is saved in .git/config.
-            git -c credential.helper= fetch --prune \
-              "https://x-access-token:${DEPLOY_TOKEN}@github.com/${DEPLOY_REPO}.git" \
-              "+refs/heads/${DEPLOY_BRANCH}:refs/remotes/origin/${DEPLOY_BRANCH}"
-            if [ "$first" = 1 ]; then
-              git checkout -f -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"  # replaces copied files
-            else
-              git checkout -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
-            fi
-            if [ ! -f .env ]; then
-              echo "::error::$DEPLOY_PATH/.env is missing on the server: create it from .env.example (ENVIRONMENT=prod, DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, POSTGRES_PASSWORD), then re-run this workflow." >&2
-              exit 1
-            fi
-            docker compose -f docker-compose.yml up -d --build --remove-orphans
-            # Wait for daphne to answer (migrations run in the entrypoint first).
-            # Any status < 500 counts as healthy (redirects to login/HTTPS are fine);
-            # the Host header is the first DJANGO_ALLOWED_HOSTS entry.
-            for i in $(seq 1 30); do
-              if docker compose -f docker-compose.yml exec -T web python -c "
-            import os, http.client
-            host = os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0].strip().lstrip('.')
-            c = http.client.HTTPConnection('127.0.0.1', 8000, timeout=5)
-            c.request('GET', '/', headers={'Host': host})
-            raise SystemExit(c.getresponse().status >= 500)
-            " >/dev/null 2>&1; then
-                echo "Deployed $DEPLOY_SHA"
-                docker image prune -f
-                exit 0
-              fi
-              sleep 5
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_PORT: ${{ secrets.DEPLOY_PORT || 22 }}
+        # Plain ssh (no third-party action): the script below runs on the server
+        # exactly as written, through `bash -s`, and all its output reaches this log.
+        # The variables travel on stdin (never on a command line on the server).
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          {
+            for name in DEPLOY_PATH DEPLOY_SHA DEPLOY_BRANCH DEPLOY_REPO DEPLOY_TOKEN; do
+              printf 'export %s=%q\n' "$name" "${!name}"
             done
-            echo "web did not become healthy" >&2
-            docker compose -f docker-compose.yml logs --tail=100 web
+            cat <<'REMOTE'
+          set -eu
+          # Show every error in the job log: stderr goes with stdout, and a failing
+          # command is named ($BASH_COMMAND is the unexpanded text, so no token).
+          exec 2>&1
+          trap 'echo "::error::Deploy failed (exit $?) at line $LINENO: $BASH_COMMAND"' ERR
+          echo "Deploying $DEPLOY_BRANCH@$DEPLOY_SHA into $DEPLOY_PATH as $(whoami)"
+          mkdir -p "$DEPLOY_PATH"
+          cd "$DEPLOY_PATH"
+          if [ ! -w . ] || { [ -d .git ] && [ ! -w .git ]; }; then
+            echo "::error::$(whoami) cannot write to $DEPLOY_PATH (owned by $(stat -c %U .)). On the server, once: sudo chown -R $(whoami): $DEPLOY_PATH" >&2
             exit 1
+          fi
+          # First run: the folder becomes a checkout here; files already in it (.env) stay.
+          first=0
+          if [ ! -d .git ]; then
+            git init -q
+            first=1
+            echo "Set up a git checkout in $DEPLOY_PATH"
+          fi
+          # Fetch by URL with the token: nothing is saved in .git/config.
+          git -c credential.helper= fetch --prune \
+            "https://x-access-token:${DEPLOY_TOKEN}@github.com/${DEPLOY_REPO}.git" \
+            "+refs/heads/${DEPLOY_BRANCH}:refs/remotes/origin/${DEPLOY_BRANCH}"
+          if [ "$first" = 1 ]; then
+            git checkout -f -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"  # replaces copied files
+          else
+            git checkout -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
+          fi
+          if [ ! -f .env ]; then
+            echo "::error::$DEPLOY_PATH/.env is missing on the server: create it from .env.example (ENVIRONMENT=prod, DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, POSTGRES_PASSWORD), then re-run this workflow." >&2
+            exit 1
+          fi
+          docker compose -f docker-compose.yml up -d --build --remove-orphans
+          # Wait for daphne to answer (migrations run in the entrypoint first).
+          # Any status < 500 counts as healthy (redirects to login/HTTPS are fine);
+          # the Host header is the first DJANGO_ALLOWED_HOSTS entry.
+          for i in $(seq 1 30); do
+            if docker compose -f docker-compose.yml exec -T web python -c "
+          import os, http.client
+          host = os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0].strip().lstrip('.')
+          c = http.client.HTTPConnection('127.0.0.1', 8000, timeout=5)
+          c.request('GET', '/', headers={'Host': host})
+          raise SystemExit(c.getresponse().status >= 500)
+          " >/dev/null 2>&1; then
+              echo "Deployed $DEPLOY_SHA"
+              docker image prune -f
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "web did not become healthy" >&2
+          docker compose -f docker-compose.yml logs --tail=100 web
+          exit 1
+          REMOTE
+          } | ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes \
+                -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" 'bash -s'
