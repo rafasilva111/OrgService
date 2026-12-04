@@ -52,6 +52,7 @@ ignore = ["E501"]  # line length handled by formatter
 [tool.ruff.lint.per-file-ignores]
 # Reuses another module's pytest fixture by importing it.
 "tests/test_request_edit.py" = ["F811"]
+"tests/test_appointment_handover.py" = ["F811"]  # imports the world fixture
 
 [tool.ruff.lint.isort]
 known-first-party = ["apps", "config", "file_reader_service", "file_writer_service", "ocr_service"]

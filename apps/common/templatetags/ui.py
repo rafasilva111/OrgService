@@ -469,9 +469,9 @@ def function_card(task, result):
 
 
 @register.simple_tag
-def scheduled_appointments(task):
+def appointments_scheduled_by(task):
     """The appointments a «Criar agendamento» task set, also those handed to the
-    «Executar agendamento» task after it (``{% scheduled_appointments task as a %}``)."""
+    «Executar agendamento» task after it (``{% appointments_scheduled_by task as a %}``)."""
     from apps.offerings.functions.create_appointment import scheduled_by
 
     return scheduled_by(task).select_related("created_by").prefetch_related("participants__person")
