@@ -54,6 +54,10 @@ jobs:
             set -eu
             mkdir -p "$DEPLOY_PATH"
             cd "$DEPLOY_PATH"
+            if [ ! -w . ] || { [ -d .git ] && [ ! -w .git ]; }; then
+              echo "::error::$(whoami) cannot write to $DEPLOY_PATH (owned by $(stat -c %U .)). On the server, once: sudo chown -R $(whoami): $DEPLOY_PATH" >&2
+              exit 1
+            fi
             # First run: /app becomes a checkout here; files already in it (.env) stay.
             first=0
             if [ ! -d .git ]; then
