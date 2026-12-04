@@ -2,7 +2,7 @@ name: Deploy
 
 # Every push to `main` or `dev` (including merged pull requests) runs the full CI
 # and, if it passes, deploys that branch over SSH:
-#   git checkout <sha>  →  docker compose -f docker-compose.prod.yml up -d --build
+#   fetch <sha> into /app (set up on the first run)  →  docker compose up -d --build
 # Each branch deploys with the GitHub Environment of the same name (`main`, `dev`),
 # so each has its own server / folder.
 # Server setup and rollback: .opencode/obsidian/Procedures/Deploying.md
@@ -39,18 +39,41 @@ jobs:
           DEPLOY_PATH: /app
           DEPLOY_SHA: ${{ github.sha }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
+          DEPLOY_REPO: ${{ github.repository }}
+          # The job's own read-only token (expires with the run): the server fetches
+          # with it, so no deploy key is needed. It is never written to the server.
+          DEPLOY_TOKEN: ${{ github.token }}
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: DEPLOY_PATH,DEPLOY_SHA,DEPLOY_BRANCH
+          envs: DEPLOY_PATH,DEPLOY_SHA,DEPLOY_BRANCH,DEPLOY_REPO,DEPLOY_TOKEN
           script_stop: true
           script: |
             set -eu
+            mkdir -p "$DEPLOY_PATH"
             cd "$DEPLOY_PATH"
-            git fetch --prune origin "$DEPLOY_BRANCH"
-            git checkout -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
+            # First run: /app becomes a checkout here; files already in it (.env) stay.
+            first=0
+            if [ ! -d .git ]; then
+              git init -q
+              first=1
+              echo "Set up a git checkout in $DEPLOY_PATH"
+            fi
+            # Fetch by URL with the token: nothing is saved in .git/config.
+            git -c credential.helper= fetch --prune --quiet \
+              "https://x-access-token:${DEPLOY_TOKEN}@github.com/${DEPLOY_REPO}.git" \
+              "+refs/heads/${DEPLOY_BRANCH}:refs/remotes/origin/${DEPLOY_BRANCH}"
+            if [ "$first" = 1 ]; then
+              git checkout -q -f -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"  # replaces copied files
+            else
+              git checkout -q -B "$DEPLOY_BRANCH" "$DEPLOY_SHA"
+            fi
+            if [ ! -f .env ]; then
+              echo "::error::$DEPLOY_PATH/.env is missing on the server: create it from .env.example (ENVIRONMENT=prod, DJANGO_SECRET_KEY, DJANGO_ALLOWED_HOSTS, POSTGRES_PASSWORD), then re-run this workflow." >&2
+              exit 1
+            fi
             docker compose -f docker-compose.yml up -d --build --remove-orphans
             # Wait for daphne to answer (migrations run in the entrypoint first).
             # Any status < 500 counts as healthy (redirects to login/HTTPS are fine);
