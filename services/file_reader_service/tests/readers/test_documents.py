@@ -19,8 +19,9 @@ def test_pdf_pages_text_and_metadata(make_pdf):
 
 @needs["fitz"]
 def test_pdf_scanned_pages_and_page_limit(make_pdf):
-    result = FileReader.read(make_pdf(pages=("text here long enough to count", "", "x")),
-                             limits=Limits(max_pages=2))
+    result = FileReader.read(
+        make_pdf(pages=("text here long enough to count", "", "x")), limits=Limits(max_pages=2)
+    )
     assert len(result.pages) == 2 and result.warnings
     assert result.metadata["scanned_pages"] == [2]
 
@@ -101,8 +102,9 @@ def test_doc_without_libreoffice_says_so(tmp_path, monkeypatch):
     from file_reader_service import ReadContext
 
     with pytest.raises(MissingDependency, match="soffice"):
-        DocReader().read(path, ReadContext(detection=Detection("doc", "application/msword",
-                                                                "doc", "signature")))
+        DocReader().read(
+            path, ReadContext(detection=Detection("doc", "application/msword", "doc", "signature"))
+        )
 
 
 @needs["soffice"]
@@ -111,8 +113,12 @@ def test_doc_via_libreoffice(tmp_path, make_docx):
     import subprocess
 
     source = make_docx()
-    subprocess.run(["soffice", "--headless", "--convert-to", "doc", "--outdir", str(tmp_path),
-                    str(source)], check=True, capture_output=True, timeout=120)
+    subprocess.run(
+        ["soffice", "--headless", "--convert-to", "doc", "--outdir", str(tmp_path), str(source)],
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
     result = FileReader.read(tmp_path / "sample.doc")
     assert "First paragraph" in result.content
 
@@ -157,7 +163,9 @@ def test_html(tmp_path):
         "<html lang='pt'><head><title>Título</title><meta name='description' content='d'>"
         "<style>.x{}</style></head><body><script>alert(1)</script><h1>Olá</h1><p>Um "
         "<a href='/a'>link</a></p><table><tr><th>A</th><th>B</th></tr><tr><td>1</td>"
-        "<td>2</td></tr></table></body></html>", encoding="utf-8")
+        "<td>2</td></tr></table></body></html>",
+        encoding="utf-8",
+    )
     result = FileReader.read(path)
     assert result.metadata["title"] == "Título" and result.metadata["language"] == "pt"
     assert "alert" not in result.content and "Olá" in result.content

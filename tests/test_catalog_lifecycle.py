@@ -251,9 +251,7 @@ def test_create_resource_locks_header_service_and_its_organization(
     assert (resource.service, resource.organization) == (svc, org_tree["parish_a"])
 
 
-def test_create_resource_locks_header_organization_only(
-    client, org_tree, make_service, staff_user
-):
+def test_create_resource_locks_header_organization_only(client, org_tree, make_service, staff_user):
     assert login(client)
     mine = make_service(org_tree["parish_a"], "Parks")
     make_service(org_tree["parish_b"], "Elsewhere")

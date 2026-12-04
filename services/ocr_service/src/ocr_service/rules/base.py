@@ -41,6 +41,7 @@ class Rule:
         extract: A reader of its own, ``(document, rule) → Read | None``, for
             what neither labels nor a pattern can describe (a table row).
     """
+
     code: str
     labels: tuple[str, ...] = ()
     section: str | None = None
@@ -79,6 +80,7 @@ class DocumentRules:
         rules: The field rules.
         default_below: ``Rule.below`` for the rules that don't set it.
     """
+
     code: str
     sections: tuple[tuple[str, tuple[str, ...]], ...]
     rules: tuple[Rule, ...]
@@ -159,6 +161,7 @@ def date(value: str) -> Parsed:
 
 def digits(n: int) -> Callable[[str], Parsed]:
     """``n`` digits (a NIF, a NIPC): a shorter run is kept, flagged."""
+
     def parse(value: str) -> Parsed:
         runs = re.findall(r"\d+", value.replace(" ", ""))
         exact = [r for r in runs if len(r) == n]
@@ -166,6 +169,7 @@ def digits(n: int) -> Callable[[str], Parsed]:
             return exact[0], True
         longest = max(runs, key=len, default="")
         return (longest, False) if longest else None
+
     return parse
 
 
@@ -175,6 +179,7 @@ def strip_prefix(prefix: str, then: Callable[[str], Parsed] = text) -> Callable[
 
     def parse(value: str) -> Parsed:
         return then(rx.sub("", value))
+
     return parse
 
 
@@ -192,12 +197,13 @@ def date_parts(document, rule) -> Read | None:
         if hit is None:
             continue
         lines = [line] + [
-            nxt for nxt in document.lines[index + 1 : index + 1 + DATE_LINES]
+            nxt
+            for nxt in document.lines[index + 1 : index + 1 + DATE_LINES]
             if nxt.page == line.page
         ]
         parts, used = [], []
         for n, current in enumerate(lines):
-            text = current.text[hit.end:] if n == 0 else current.text
+            text = current.text[hit.end :] if n == 0 else current.text
             if n and any(h.start <= 2 and h.key != rule.key for h in current.hits):
                 break  # the next field's label
             whole = date(text)

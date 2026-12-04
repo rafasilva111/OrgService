@@ -29,8 +29,9 @@ SECTIONS = (
 )
 
 # «AP. 5176 de 2018/11/30 19:56:45 UTC - Aquisição»
-_AP = re.compile(r"(\d+)\s*DE\s*(\d{4}/\d{2}/\d{2})(?:\s*(\d{2}:\d{2}:\d{2})\s*UTC)?\s*[-–]\s*(.+)",
-                 re.I)
+_AP = re.compile(
+    r"(\d+)\s*DE\s*(\d{4}/\d{2}/\d{2})(?:\s*(\d{2}:\d{2}:\d{2})\s*UTC)?\s*[-–]\s*(.+)", re.I
+)
 
 
 def _ap_number(value: str) -> Parsed:
@@ -63,15 +64,23 @@ RULES = DocumentRules(
     sections=SECTIONS,
     rules=(
         # Cabeçalho
-        Rule("conservatoria_registo_predial", ("CONSERVATÓRIA DO REGISTO PREDIAL",), HEAD,
-             parse=_of),
+        Rule(
+            "conservatoria_registo_predial", ("CONSERVATÓRIA DO REGISTO PREDIAL",), HEAD, parse=_of
+        ),
         Rule("freguesia", ("FREGUESIA",), HEAD),
         Rule("codigo_certidao", section=HEAD, pattern=r"(?<![\d/])(\d{1,6}/\d{8})(?![\d/])"),
         Rule("tipo_certidao", section=HEAD, pattern=r"(CERTIDAO\s*PERMANENTE)"),
-        Rule("codigo_acesso", ("CÓDIGO DE ACESSO",), HEAD,
-             pattern=r"([A-Z0-9]{2}-\d{4}-\d{5}-\d{6}-\d{6})",
-             parse=lambda v: ((m[0], True) if (m := re.search(
-                 r"[A-Z0-9]{2}-\d{4}-\d{5}-\d{6}-\d{6}", v.upper())) else (v, False))),
+        Rule(
+            "codigo_acesso",
+            ("CÓDIGO DE ACESSO",),
+            HEAD,
+            pattern=r"([A-Z0-9]{2}-\d{4}-\d{5}-\d{6}-\d{6})",
+            parse=lambda v: (
+                (m[0], True)
+                if (m := re.search(r"[A-Z0-9]{2}-\d{4}-\d{5}-\d{6}-\d{6}", v.upper()))
+                else (v, False)
+            ),
+        ),
         # Descrição do prédio
         Rule("tipo_predio", section=BODY, pattern=r"^\s*(URBANO|RUSTICO|MISTO)\b"),
         Rule("denominacao", ("DENOMINAÇÃO",), BODY),
@@ -91,16 +100,28 @@ RULES = DocumentRules(
         # Inscrição (loteamento): the first «AP.»
         Rule("inscricao_ap", ("AP",), BODY, parse=_ap_number),
         Rule("inscricao_tipo", ("AP",), BODY, parse=_ap_fact),
-        Rule("alvara_loteamento_numero", ("ALVARÁ DE LOTEAMENTO N", "ALVARÁ DE LOTEAMENTO"),
-             BODY, parse=_alvara_number),
-        Rule("alvara_loteamento_data", ("ALVARÁ DE LOTEAMENTO N", "ALVARÁ DE LOTEAMENTO"),
-             BODY, parse=_alvara_date),
+        Rule(
+            "alvara_loteamento_numero",
+            ("ALVARÁ DE LOTEAMENTO N", "ALVARÁ DE LOTEAMENTO"),
+            BODY,
+            parse=_alvara_number,
+        ),
+        Rule(
+            "alvara_loteamento_data",
+            ("ALVARÁ DE LOTEAMENTO N", "ALVARÁ DE LOTEAMENTO"),
+            BODY,
+            parse=_alvara_date,
+        ),
         Rule("condicoes_fixadas", ("CONDIÇÕES FIXADAS",), BODY, multiline=True),
         Rule("responsavel_cargo", section=BODY, pattern=r"^\s*O\s*\(A\)\s*(.+)$"),
         Rule("responsavel_registo", section=BODY, pattern=r"^\s*O\s*\(A\)", pattern_next=True),
         # Inscrição de aquisição: the second «AP.», after the conservatória again
-        Rule("conservatoria_registo_aquisicao", ("CONSERVATÓRIA DO REGISTO PREDIAL",), BODY,
-             parse=_of),
+        Rule(
+            "conservatoria_registo_aquisicao",
+            ("CONSERVATÓRIA DO REGISTO PREDIAL",),
+            BODY,
+            parse=_of,
+        ),
         Rule("aquisicao_ap", ("AP",), BODY, occurrence=1, parse=_ap_number),
         Rule("aquisicao_tipo", ("AP",), BODY, occurrence=1, parse=_ap_fact),
         Rule("data_registo_sistema", ("REGISTADO NO SISTEMA EM",), BODY),
@@ -116,7 +137,12 @@ RULES = DocumentRules(
         Rule("registos_pendentes", ("REGISTOS PENDENTES",), BODY),
         Rule("data_disponibilizacao_certidao", ("DISPONIBILIZADA EM",), BODY, parse=date),
         # «… disponibilizada em 19-09-2019 e válida até 31-03-2021»: the second date.
-        Rule("data_validade_certidao", ("VÁLIDA ATÉ",), BODY, parse=date,
-             pattern=r"\d{2}-\d{2}-\d{4}\D+\d?(\d{2}-\d{2}-\d{4})"),
+        Rule(
+            "data_validade_certidao",
+            ("VÁLIDA ATÉ",),
+            BODY,
+            parse=date,
+            pattern=r"\d{2}-\d{2}-\d{4}\D+\d?(\d{2}-\d{2}-\d{4})",
+        ),
     ),
 )

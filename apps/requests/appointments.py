@@ -53,12 +53,17 @@ class AppointmentForm(forms.Form):
     starts_at = forms.DateTimeField(
         label=gettext_lazy("Starts at"),
         input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local", "data-datetime-picker": "start"}, format="%Y-%m-%dT%H:%M"),
+        widget=forms.DateTimeInput(
+            attrs={"type": "datetime-local", "data-datetime-picker": "start"},
+            format="%Y-%m-%dT%H:%M",
+        ),
     )
     ends_at = forms.DateTimeField(
         label=gettext_lazy("Ends at"),
         input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(attrs={"type": "datetime-local", "data-datetime-picker": "end"}, format="%Y-%m-%dT%H:%M"),
+        widget=forms.DateTimeInput(
+            attrs={"type": "datetime-local", "data-datetime-picker": "end"}, format="%Y-%m-%dT%H:%M"
+        ),
     )
     location = forms.CharField(label=gettext_lazy("Location"), max_length=255, required=False)
     # «Local» picked from the attending service's buildings (see location_facilities);
@@ -380,7 +385,9 @@ def _edit(appointment, data):
         appointment.location = _text(data, "location")
         if appointment.facility_id and appointment.location != appointment.facility.name:
             appointment.facility = None  # the place was retyped
-        appointment.save(update_fields=["title", "description", "location", "facility", "updated_at"])
+        appointment.save(
+            update_fields=["title", "description", "location", "facility", "updated_at"]
+        )
         return
     values = data.copy()
     if not pending:  # approved: its dates change through «Reagendar»
@@ -403,7 +410,13 @@ def _edit(appointment, data):
         appointment.starts_at, appointment.ends_at = cleaned["starts_at"], cleaned["ends_at"]
     appointment.save(
         update_fields=[
-            "title", "description", "location", "facility", "starts_at", "ends_at", "updated_at"
+            "title",
+            "description",
+            "location",
+            "facility",
+            "starts_at",
+            "ends_at",
+            "updated_at",
         ]
     )
     if "ext_name" in data:

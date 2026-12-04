@@ -35,8 +35,10 @@ needs = {
 
 @pytest.fixture
 def make_pdf(tmp_path):
-    def _make(name="sample.pdf", pages=("Hello PDF page one, with a text layer",
-                                        "Second page text, also searchable")):
+    def _make(
+        name="sample.pdf",
+        pages=("Hello PDF page one, with a text layer", "Second page text, also searchable"),
+    ):
         import pymupdf
 
         doc = pymupdf.open()

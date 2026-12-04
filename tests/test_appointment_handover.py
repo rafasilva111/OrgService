@@ -52,13 +52,21 @@ def test_the_scheduling_step_hands_the_appointment_to_the_execute_step(  # noqa:
 
     now = timezone.localtime()
     fmt = "%Y-%m-%dT%H:%M"
-    response = client.post(url, {
-        "action": "create", "title": "Limpeza", "location": "Cemitério",
-        "starts_at": (now + timedelta(days=2)).strftime(fmt),
-        "ends_at": (now + timedelta(days=2, hours=3)).strftime(fmt),
-        "participant": [str(world["worker"].pk)],
-        "ext_name": [""], "ext_role": [""], "ext_email": [""], "ext_phone": [""],
-    })
+    response = client.post(
+        url,
+        {
+            "action": "create",
+            "title": "Limpeza",
+            "location": "Cemitério",
+            "starts_at": (now + timedelta(days=2)).strftime(fmt),
+            "ends_at": (now + timedelta(days=2, hours=3)).strftime(fmt),
+            "participant": [str(world["worker"].pk)],
+            "ext_name": [""],
+            "ext_role": [""],
+            "ext_email": [""],
+            "ext_phone": [""],
+        },
+    )
     assert response.status_code == 302, response.content.decode()[:500]
     appointment = Appointment.objects.get(subject_id=flow["request"].pk, title="Limpeza")
     plan.refresh_from_db()
@@ -83,22 +91,33 @@ def test_the_scheduling_step_hands_the_appointment_to_the_execute_step(  # noqa:
     assert "Waiting · Waiting for approval" in detail
     # «Guardar» with «Quem realiza» ticked saves the people, without approving.
     edit = reverse("requests:appointment_action", args=[appointment.pk, "edit"])
-    client.post(edit, {
-        "title": "Limpeza", "location": "Cemitério",
-        "starts_at": timezone.localtime(appointment.starts_at).strftime(fmt),
-        "ends_at": timezone.localtime(appointment.ends_at).strftime(fmt),
-        "participant": [str(world["worker"].pk)], "participants_posted": "1", "next": url,
-    })
+    client.post(
+        edit,
+        {
+            "title": "Limpeza",
+            "location": "Cemitério",
+            "starts_at": timezone.localtime(appointment.starts_at).strftime(fmt),
+            "ends_at": timezone.localtime(appointment.ends_at).strftime(fmt),
+            "participant": [str(world["worker"].pk)],
+            "participants_posted": "1",
+            "next": url,
+        },
+    )
     appointment.refresh_from_db()
     assert appointment.status == AppointmentStatus.PENDING_APPROVAL
     assert set(appointment.participants.values_list("person_id", flat=True)) >= {world["worker"].pk}
     # Unticking everyone and saving leaves nobody from the team (approval asks again).
-    client.post(edit, {
-        "title": "Limpeza", "location": "Cemitério",
-        "starts_at": timezone.localtime(appointment.starts_at).strftime(fmt),
-        "ends_at": timezone.localtime(appointment.ends_at).strftime(fmt),
-        "participants_posted": "1", "next": url,
-    })
+    client.post(
+        edit,
+        {
+            "title": "Limpeza",
+            "location": "Cemitério",
+            "starts_at": timezone.localtime(appointment.starts_at).strftime(fmt),
+            "ends_at": timezone.localtime(appointment.ends_at).strftime(fmt),
+            "participants_posted": "1",
+            "next": url,
+        },
+    )
     assert not appointment.participants.filter(person__isnull=False).exists()
     approve = reverse("requests:appointment_action", args=[appointment.pk, "approve"])
     client.post(approve, {"participant": [str(world["worker"].pk)], "next": url})
@@ -135,8 +154,9 @@ def test_the_scheduling_step_hands_the_appointment_to_the_execute_step(  # noqa:
     # «Iniciar» then «Terminar» on the appointment: finishing it finishes the step
     # (green, no «Confirmar» needed).
     def act(action):
-        return client.post(reverse("requests:appointment_action", args=[appointment.pk, action]),
-                           {"next": page})
+        return client.post(
+            reverse("requests:appointment_action", args=[appointment.pk, action]), {"next": page}
+        )
 
     act("start")
     work.refresh_from_db()
@@ -173,9 +193,13 @@ def test_scheduling_without_an_execute_step_waits_for_the_date(  # noqa: F811
     execution = start(world, flow, django_capture_on_commit_callbacks)
     plan = execution.tasks.get(step=flow["auto"])
     now = timezone.now()
-    Appointment.objects.create(subject=flow["request"], task=plan, title="Exumação",
-                               starts_at=now + timedelta(days=1),
-                               ends_at=now + timedelta(days=1, hours=1))
+    Appointment.objects.create(
+        subject=flow["request"],
+        task=plan,
+        title="Exumação",
+        starts_at=now + timedelta(days=1),
+        ends_at=now + timedelta(days=1, hours=1),
+    )
     problems = get_function("create_appointment").ready_to_complete(plan)
     assert problems == ["Confirm only after the appointment has taken place."]
 
@@ -229,14 +253,23 @@ def test_schedule_page_shows_the_appointment_and_approve_links_there(  # noqa: F
     execution = start(world, flow, django_capture_on_commit_callbacks)
     plan = execution.tasks.get(step=flow["auto"])
     now = timezone.now()
-    old = Appointment.objects.create(subject=flow["request"], task=plan, title="Antiga",
-                                     starts_at=now, ends_at=now + timedelta(hours=1),
-                                     status=AppointmentStatus.CANCELLED,
-                                     cancellation_text="Chuva")
-    pending = Appointment.objects.create(subject=flow["request"], task=plan, title="Limpeza",
-                                         starts_at=now + timedelta(days=1),
-                                         ends_at=now + timedelta(days=1, hours=2),
-                                         status=AppointmentStatus.PENDING_APPROVAL)
+    old = Appointment.objects.create(
+        subject=flow["request"],
+        task=plan,
+        title="Antiga",
+        starts_at=now,
+        ends_at=now + timedelta(hours=1),
+        status=AppointmentStatus.CANCELLED,
+        cancellation_text="Chuva",
+    )
+    pending = Appointment.objects.create(
+        subject=flow["request"],
+        task=plan,
+        title="Limpeza",
+        starts_at=now + timedelta(days=1),
+        ends_at=now + timedelta(days=1, hours=2),
+        status=AppointmentStatus.PENDING_APPROVAL,
+    )
     url = reverse("requests:task_schedule", args=[flow["request"].pk, plan.pk])
     client.force_login(world["user"])  # a manager of the service
     body = client.get(url).content.decode()
@@ -246,5 +279,7 @@ def test_schedule_page_shows_the_appointment_and_approve_links_there(  # noqa: F
     assert "Approve" in detail and 'name="starts_at"' in detail  # dates and people
     assert f'data-appointment-detail="{old.pk}"' in body and "Chuva" in body  # cancelled too
 
-    request_page = client.get(reverse("requests:detail", args=[flow["request"].pk])).content.decode()
+    request_page = client.get(
+        reverse("requests:detail", args=[flow["request"].pk])
+    ).content.decode()
     assert f'href="{url}"' in request_page  # «Aprovar» goes to «Agendar»

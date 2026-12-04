@@ -50,7 +50,11 @@ class DocumentProcessor:
                 f"Unsupported format{f' ({fmt})' if fmt else ''}: send a PDF or an image."
             )
         warnings = []
-        by_name = mime.format_for_extension(filename.rsplit(".", 1)[-1].lower()) if "." in filename else None
+        by_name = (
+            mime.format_for_extension(filename.rsplit(".", 1)[-1].lower())
+            if "." in filename
+            else None
+        )
         if by_name and by_name != fmt:
             warnings.append(f"The name says {by_name} but the content is {fmt}.")
         images = self._pdf_pages(data, warnings) if fmt == "pdf" else [self._photo(data)]
@@ -85,7 +89,8 @@ class DocumentProcessor:
                 warnings.append(
                     f"Only the first {self.max_pages} of {doc.page_count} pages are read."
                 )
-            return [pdf_page_image(doc[i], self.dpi)
-                    for i in range(min(doc.page_count, self.max_pages))]
+            return [
+                pdf_page_image(doc[i], self.dpi) for i in range(min(doc.page_count, self.max_pages))
+            ]
         finally:
             doc.close()

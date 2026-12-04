@@ -190,7 +190,6 @@ def test_citizen_portal_lists_own_notifications(
     assert reverse("citizen:notifications") in home
 
 
-
 # ------------------------------------------------------------ live (WebSocket)
 def test_notification_socket_only_hears_its_own_user(make_user, make_person):
     import json
@@ -294,9 +293,10 @@ def test_delete_follows_a_same_site_next_only(team, client):
     client.force_login(team["manager"].user)
     first = _note(team["manager"], read=True)
     second = _note(team["manager"], read=True)
-    assert client.post(
-        reverse("notifications:delete", args=[first.pk]), {"next": "/requests/"}
-    ).url == "/requests/"
+    assert (
+        client.post(reverse("notifications:delete", args=[first.pk]), {"next": "/requests/"}).url
+        == "/requests/"
+    )
     assert client.post(
         reverse("notifications:delete", args=[second.pk]), {"next": "https://evil.example/"}
     ).url == reverse("notifications:list")
@@ -369,7 +369,9 @@ def test_the_model_and_its_old_urls_live_in_the_notifications_app():
     from django.apps import apps
 
     assert apps.get_model("notifications", "Notification")
-    assert not [m for m in apps.get_app_config("offerings").get_models() if m.__name__ == "Notification"]
+    assert not [
+        m for m in apps.get_app_config("offerings").get_models() if m.__name__ == "Notification"
+    ]
     assert reverse("notifications:list") == "/notifications/"
     assert reverse("notifications:count") == "/notifications/count/"
 
@@ -396,7 +398,9 @@ def test_the_move_to_the_notifications_app_keeps_existing_notifications():
         OldNotification = old_apps.get_model("offerings", "Notification")
         person = Person.objects.create(full_name="Old Timer", email="old@example.org")
         OldNotification.objects.create(id=41, recipient=person, message="from before", url="/x/")
-        OldNotification.objects.create(id=42, recipient=person, message="read", read_at=person.created_at)
+        OldNotification.objects.create(
+            id=42, recipient=person, message="read", read_at=person.created_at
+        )
 
         new_apps = migrate(after)
         Notification = new_apps.get_model("notifications", "Notification")

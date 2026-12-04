@@ -5,21 +5,28 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('offerings', '0026_taskactivity_pause_reason_nullable'),
-        ('requests', '0013_alter_request_status'),
+        ("offerings", "0026_taskactivity_pause_reason_nullable"),
+        ("requests", "0013_alter_request_status"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='scheduledoccurrence',
-            name='request',
-            field=models.OneToOneField(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='scheduled_occurrence', to='requests.request'),
+            model_name="scheduledoccurrence",
+            name="request",
+            field=models.OneToOneField(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="scheduled_occurrence",
+                to="requests.request",
+            ),
         ),
         migrations.AddField(
-            model_name='serviceoffering',
-            name='recurrence_lead_days',
-            field=models.PositiveSmallIntegerField(default=30, verbose_name='create the request in advance (days)'),
+            model_name="serviceoffering",
+            name="recurrence_lead_days",
+            field=models.PositiveSmallIntegerField(
+                default=30, verbose_name="create the request in advance (days)"
+            ),
         ),
     ]

@@ -26,6 +26,7 @@ class Line:
         part: ``"body"``, ``"header"`` or ``"footer"``.
         text: The paragraph's text, tags included.
     """
+
     part: str
     text: str
 

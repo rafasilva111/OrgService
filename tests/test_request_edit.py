@@ -27,8 +27,13 @@ def _login_as(client, make_user, make_person, make_role, make_membership, org_tr
 
 
 def _edit_data(**extra):
-    data = {"title": "Funeral do Sr. Silva (corrigido)", "description": "Nota",
-            "q_nome": "João Silva Santos", "q_data": "2026-11-11", "q_tipo": "Ossário"}
+    data = {
+        "title": "Funeral do Sr. Silva (corrigido)",
+        "description": "Nota",
+        "q_nome": "João Silva Santos",
+        "q_data": "2026-11-11",
+        "q_tipo": "Ossário",
+    }
     data.update(extra)
     return data
 
@@ -57,8 +62,15 @@ def test_a_new_file_replaces_the_current_one_as_a_new_version(world, req):
 def test_service_actors_may_edit_but_other_viewers_may_not(
     world, req, client, make_user, make_person, make_role, make_membership, org_tree
 ):
-    person = _login_as(client, make_user, make_person, make_role, make_membership, org_tree,
-                       ["service.view", "request.view", "offering.view"])
+    person = _login_as(
+        client,
+        make_user,
+        make_person,
+        make_role,
+        make_membership,
+        org_tree,
+        ["service.view", "request.view", "offering.view"],
+    )
     url = reverse("requests:edit", args=[req.pk])
     assert client.get(url).status_code == 403
     assert url not in client.get(reverse("requests:detail", args=[req.pk])).content.decode()
@@ -68,19 +80,34 @@ def test_service_actors_may_edit_but_other_viewers_may_not(
 
 
 def test_actors_of_a_delegated_step_service_may_edit(
-    world, req, client, make_user, make_person, make_role, make_membership, org_tree,
+    world,
+    req,
+    client,
+    make_user,
+    make_person,
+    make_role,
+    make_membership,
+    org_tree,
     make_service,
 ):
     from apps.offerings.models import OfferingStatus, OfferingStep, ServiceOffering
 
     other = make_service(org_tree["parish_a"], "Espaço Público")
-    handed = ServiceOffering.objects.create(service=other, name="Manutenção",
-                                            status=OfferingStatus.ACTIVE)
+    handed = ServiceOffering.objects.create(
+        service=other, name="Manutenção", status=OfferingStatus.ACTIVE
+    )
     OfferingStep.objects.filter(offering=world["funeral"], code="work").update(
         service_offering=handed
     )
-    person = _login_as(client, make_user, make_person, make_role, make_membership, org_tree,
-                       ["service.view", "request.view", "offering.view"])
+    person = _login_as(
+        client,
+        make_user,
+        make_person,
+        make_role,
+        make_membership,
+        org_tree,
+        ["service.view", "request.view", "offering.view"],
+    )
     ServiceActor.objects.create(service=other, role=make_role(), person=person)
     assert client.get(reverse("requests:edit", args=[req.pk])).status_code == 200
 
@@ -92,9 +119,11 @@ def test_finished_requests_are_frozen(world, req):
 
 def test_a_failed_edit_keeps_the_new_file(world, req):
     new = SimpleUploadedFile("nova.pdf", b"%PDF-n", content_type="application/pdf")
-    body = world["client"].post(
-        reverse("requests:edit", args=[req.pk]), _edit_data(title="", q_certidao=new)
-    ).content.decode()
+    body = (
+        world["client"]
+        .post(reverse("requests:edit", args=[req.pk]), _edit_data(title="", q_certidao=new))
+        .content.decode()
+    )
     assert "nova.pdf" in body and "q_certidao__pending" in body
 
 
@@ -136,7 +165,7 @@ def test_holder_moves_the_request_and_its_steps_start_over(
     detail = client.get(reverse("requests:detail", args=[req.pk])).content.decode()
     assert reverse("requests:edit", args=[req.pk]) in detail  # «Edit» for the picker alone
     page = client.get(reverse("requests:edit", args=[req.pk])).content.decode()
-    assert 'id="offering-tree"' in page and "data-confirm-variant=\"warning\"" in page
+    assert 'id="offering-tree"' in page and 'data-confirm-variant="warning"' in page
     assert 'name="title"' not in page  # not a person of the offering: no fields form
     assert client.post(reverse("requests:edit", args=[req.pk]), _edit_data()).status_code == 403
 
@@ -149,7 +178,9 @@ def test_holder_moves_the_request_and_its_steps_start_over(
     from apps.requests.models import Appointment, AppointmentStatus
 
     appointment = Appointment.objects.create(
-        subject=req, task=old.tasks.first(), title="Exumação",
+        subject=req,
+        task=old.tasks.first(),
+        title="Exumação",
         starts_at=timezone.now() + timedelta(days=3),
         ends_at=timezone.now() + timedelta(days=3, hours=1),
     )
@@ -221,7 +252,6 @@ def test_change_offering_refuses_inactive_versions(
     client.post(reverse("requests:change_offering", args=[req.pk]), {"offering": v3.pk})
     req.refresh_from_db()
     assert req.offering == v3
-
 
 
 def test_edit_page_shows_the_service_district_municipality_and_parish(world, req):

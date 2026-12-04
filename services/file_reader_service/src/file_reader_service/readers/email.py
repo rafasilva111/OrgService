@@ -13,15 +13,17 @@ from file_reader_service.core.registry import register_reader
 from file_reader_service.readers.html import html_to_text
 
 
-def attach(result: FileResult, name: str, data: bytes, mime_type: str,
-           context: ReadContext) -> None:
+def attach(
+    result: FileResult, name: str, data: bytes, mime_type: str, context: ReadContext
+) -> None:
     """Add an attachment; read it too when ``recurse`` (depth-limited)."""
     limits = context.limits
     keep = data if len(data) <= limits.max_member_bytes else None
     item = Attachment(name=name, size=len(data), mime_type=mime_type, data=keep)
     if keep is None:
-        result.warnings.append(f"{name}: {len(data)} bytes, larger than max_member_bytes; "
-                               "its content was not kept.")
+        result.warnings.append(
+            f"{name}: {len(data)} bytes, larger than max_member_bytes; its content was not kept."
+        )
     elif context.recurse:
         if context.depth + 1 > limits.max_depth:
             result.warnings.append(f"{name}: not read, nesting deeper than {limits.max_depth}.")
@@ -29,8 +31,9 @@ def attach(result: FileResult, name: str, data: bytes, mime_type: str,
             from file_reader_service.facade import FileReader
 
             try:
-                item.result = FileReader.read_bytes(keep, name or "attachment",
-                                                    context=context.nested())
+                item.result = FileReader.read_bytes(
+                    keep, name or "attachment", context=context.nested()
+                )
             except FileReaderError as exc:
                 item.error = str(exc)
     result.attachments.append(item)
@@ -50,9 +53,11 @@ class EmlReader(BaseReader):
                 raise CorruptedFile(f"Cannot parse the email: {exc}") from exc
         if not message.keys():
             raise CorruptedFile(f"{path.name} has no email headers.")
-        headers = {k.lower(): str(message.get(k, "")) for k in
-                   ("Subject", "From", "To", "Cc", "Bcc", "Date", "Message-ID", "Reply-To")
-                   if message.get(k) is not None}
+        headers = {
+            k.lower(): str(message.get(k, ""))
+            for k in ("Subject", "From", "To", "Cc", "Bcc", "Date", "Message-ID", "Reply-To")
+            if message.get(k) is not None
+        }
         result.metadata.update(headers)
 
         body = message.get_body(preferencelist=("plain", "html"))
@@ -82,14 +87,20 @@ class MsgReader(BaseReader):
         except Exception as exc:
             raise CorruptedFile(f"Cannot open the Outlook message: {exc}") from exc
         try:
-            meta = {"subject": message.subject, "from": message.sender, "to": message.to,
-                    "cc": message.cc, "date": str(message.date) if message.date else None}
+            meta = {
+                "subject": message.subject,
+                "from": message.sender,
+                "to": message.to,
+                "cc": message.cc,
+                "date": str(message.date) if message.date else None,
+            }
             result.metadata.update({k: v for k, v in meta.items() if v})
             text = message.body or ""
             if not text.strip() and getattr(message, "htmlBody", None):
                 html = message.htmlBody
-                text = html_to_text(html.decode("utf-8", "replace") if isinstance(html, bytes)
-                                    else html)
+                text = html_to_text(
+                    html.decode("utf-8", "replace") if isinstance(html, bytes) else html
+                )
             result.content = text.strip()[: context.limits.max_text_chars]
             for item in message.attachments:
                 data = item.data if isinstance(item.data, bytes) else b""

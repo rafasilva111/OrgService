@@ -41,8 +41,11 @@ def validate(field: ReconciledField, validator: Validator, mrz: MRZResult | None
     elif validator is Validator.PT_CC_NUMBER:
         if cc_number_valid(value):
             field.verified_by = "Cartão de Cidadão number check digits"
-        elif mrz and mrz.document_number_valid and mrz.document_number and (
-            compact(value).startswith(compact(mrz.document_number))
+        elif (
+            mrz
+            and mrz.document_number_valid
+            and mrz.document_number
+            and (compact(value).startswith(compact(mrz.document_number)))
         ):
             field.verified_by = f"MRZ ({mrz.kind}) document number check digit"
         else:
@@ -64,8 +67,9 @@ def validate(field: ReconciledField, validator: Validator, mrz: MRZResult | None
 
 
 class DecisionEngine:
-    def decide(self, schema: DocumentSchema, fields: list[ReconciledField],
-               mrz: MRZResult | None) -> Decision:
+    def decide(
+        self, schema: DocumentSchema, fields: list[ReconciledField], mrz: MRZResult | None
+    ) -> Decision:
         for field in fields:
             spec = schema.field(field.name)
             validate(field, spec.validator, mrz)
@@ -83,7 +87,9 @@ class DecisionEngine:
                     field.confidence = round(field.confidence * 0.5, 3)
                 elif proven:
                     field.confidence = round(1 - (1 - field.confidence) * 0.1, 3)
-            accepted = field.status is FieldStatus.AGREEMENT and proven and field.group is not Group.C
+            accepted = (
+                field.status is FieldStatus.AGREEMENT and proven and field.group is not Group.C
+            )
             field.decision = Decision.AUTO_ACCEPTED if accepted else Decision.REVIEW_REQUIRED
             field.requires_human_confirmation = not accepted
             field.reasons = list(dict.fromkeys(reasons)) if not accepted else []

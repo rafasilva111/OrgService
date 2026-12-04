@@ -33,10 +33,27 @@ def test_activity_pills_use_no_blue_or_purple_and_cover_every_action():
 
     labelled = TaskActivity(action="x")  # the labels live on the model
     actions = [
-        "created", "assigned", "claimed", "started", "completed", "failed", "retry", "branch",
-        "notified", "resumed", "paused", "pause_edited", "function_started",
-        "function_succeeded", "function_failed", "awaiting_validation", "validated", "rejected",
-        "form_saved", "queue_failed", "offering_changed",
+        "created",
+        "assigned",
+        "claimed",
+        "started",
+        "completed",
+        "failed",
+        "retry",
+        "branch",
+        "notified",
+        "resumed",
+        "paused",
+        "pause_edited",
+        "function_started",
+        "function_succeeded",
+        "function_failed",
+        "awaiting_validation",
+        "validated",
+        "rejected",
+        "form_saved",
+        "queue_failed",
+        "offering_changed",
     ]
     for action in actions:
         classes = activity_pill(action)
@@ -45,7 +62,9 @@ def test_activity_pills_use_no_blue_or_purple_and_cover_every_action():
     assert activity_pill("function_started") == activity_pill("started")  # in motion
     assert "emerald" in activity_pill("function_succeeded")
     assert "red" in activity_pill("function_failed") and "red" in activity_pill("queue_failed")
-    assert "amber" in activity_pill("awaiting_validation") and "amber" in activity_pill("pause_edited")
+    assert "amber" in activity_pill("awaiting_validation") and "amber" in activity_pill(
+        "pause_edited"
+    )
     assert activity_pill("created") == _DEFAULT_PILL == activity_pill("something new")
 
 

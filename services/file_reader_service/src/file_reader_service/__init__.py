@@ -1,8 +1,8 @@
 """file_reader_service: read many file formats through one interface.
 
-    from file_reader_service import FileReader
-    result = FileReader.read("document.pdf")
-    result.content, result.pages, result.tables, result.metadata
+from file_reader_service import FileReader
+result = FileReader.read("document.pdf")
+result.content, result.pages, result.tables, result.metadata
 """
 
 from file_reader_service.core.base import BaseReader, ReadContext

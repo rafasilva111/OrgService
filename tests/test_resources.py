@@ -170,7 +170,9 @@ def test_vehicle_plate_must_be_valid_and_unique(admin_client, org_tree):
     data = {"organization": org_tree["parish_a"].pk, "name": "Van", "status": "AVAILABLE"}
     resp = _create(admin_client, "vehicle", {**data, "license_plate": "ABC-123"})
     assert resp.status_code == 200 and "license_plate" in resp.context["form"].errors
-    assert _create(admin_client, "vehicle", {**data, "license_plate": "AA-00-AA"}).status_code == 302
+    assert (
+        _create(admin_client, "vehicle", {**data, "license_plate": "AA-00-AA"}).status_code == 302
+    )
     resp = _create(admin_client, "vehicle", {**data, "name": "Other", "license_plate": "aa00aa"})
     assert "license_plate" in resp.context["form"].errors
     # Several vehicles without a plate are fine.
@@ -180,13 +182,21 @@ def test_vehicle_plate_must_be_valid_and_unique(admin_client, org_tree):
 
 def test_supplier_nif_and_facility_postal_code_are_validated(admin_client, org_tree):
     org = org_tree["parish_a"].pk
-    resp = _create(admin_client, "supplier", {"organization": org, "name": "S", "vat_number": "123456780"})
+    resp = _create(
+        admin_client, "supplier", {"organization": org, "name": "S", "vat_number": "123456780"}
+    )
     assert "vat_number" in resp.context["form"].errors
-    resp = _create(admin_client, "supplier", {"organization": org, "name": "S", "vat_number": "123456789"})
+    resp = _create(
+        admin_client, "supplier", {"organization": org, "name": "S", "vat_number": "123456789"}
+    )
     assert resp.status_code == 302 and Supplier.objects.get(name="S").resource_type == "SUPPLIER"
-    resp = _create(admin_client, "facility", {"organization": org, "name": "F", "postal_code": "2560"})
+    resp = _create(
+        admin_client, "facility", {"organization": org, "name": "F", "postal_code": "2560"}
+    )
     assert "postal_code" in resp.context["form"].errors
-    resp = _create(admin_client, "facility", {"organization": org, "name": "F", "postal_code": "2560-300"})
+    resp = _create(
+        admin_client, "facility", {"organization": org, "name": "F", "postal_code": "2560-300"}
+    )
     assert resp.status_code == 302 and Facility.objects.filter(name="F").exists()
 
 

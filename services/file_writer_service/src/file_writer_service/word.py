@@ -29,6 +29,7 @@ class Written:
         filled: Variables that got a value (their paths).
         missing: Variables left «…» (``a | b`` when neither alternative had one).
     """
+
     content: bytes
     filled: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
@@ -83,6 +84,7 @@ def write_docx(template: str | Path | bytes, context: dict) -> Written:
 
 def paragraphs(document):
     """Every paragraph of the body, its tables, headers and footers."""
+
     def walk(container):
         yield from container.paragraphs
         for table in getattr(container, "tables", []):

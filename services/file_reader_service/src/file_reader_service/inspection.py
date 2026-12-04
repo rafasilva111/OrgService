@@ -50,8 +50,12 @@ class Check:
     params: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {"code": self.code, "state": self.state, "message": self.message,
-                "params": dict(self.params)}
+        return {
+            "code": self.code,
+            "state": self.state,
+            "message": self.message,
+            "params": dict(self.params),
+        }
 
 
 @dataclass
@@ -129,13 +133,17 @@ class Inspection:
             if self.ocr or ocr_available:
                 self.add("text", UNVERIFIED, "No readable text found.")
             else:
-                self.add("text", UNVERIFIED,
-                         "No text layer and no OCR available to read the file.")
+                self.add("text", UNVERIFIED, "No text layer and no OCR available to read the file.")
 
     def to_dict(self) -> dict:
-        return {"filename": self.filename, "format": self.format, "state": self.state,
-                "text": self.text, "ocr": self.ocr,
-                "checks": [c.to_dict() for c in self.checks]}
+        return {
+            "filename": self.filename,
+            "format": self.format,
+            "state": self.state,
+            "text": self.text,
+            "ocr": self.ocr,
+            "checks": [c.to_dict() for c in self.checks],
+        }
 
 
 def inspect_bytes(
@@ -168,12 +176,10 @@ def inspect_bytes(
     try:
         result = FileReader.read_bytes(data, filename, **options)
     except MissingDependency as exc:
-        inspection.add("readable", UNVERIFIED, "Could not be read here: %(error)s",
-                       error=str(exc))
+        inspection.add("readable", UNVERIFIED, "Could not be read here: %(error)s", error=str(exc))
         return inspection
     except FileReaderError as exc:
-        inspection.add("readable", PROBLEM, "The file cannot be read: %(error)s",
-                       error=str(exc))
+        inspection.add("readable", PROBLEM, "The file cannot be read: %(error)s", error=str(exc))
         return inspection
     inspection.result = result
     inspection.text = result.text
@@ -181,17 +187,18 @@ def inspect_bytes(
 
     inspection.accepted = accepted_formats is None or result.format in accepted_formats
     if not inspection.accepted:
-        inspection.add("format", PROBLEM, "Format not accepted: %(format)s.",
-                       format=result.format)
+        inspection.add("format", PROBLEM, "Format not accepted: %(format)s.", format=result.format)
     elif format_for_extension(result.extension) not in (None, result.format):
-        inspection.add("format", PROBLEM,
-                       "The file name says one format but the content is %(format)s.",
-                       format=result.format)
+        inspection.add(
+            "format",
+            PROBLEM,
+            "The file name says one format but the content is %(format)s.",
+            format=result.format,
+        )
     else:
         inspection.add("format", OK, "Real format: %(format)s.", format=result.format)
 
     if result.format == "pdf" and not inspection.has_text and not result.images:
         inspection.blank = True
-        inspection.add("content", PROBLEM,
-                       "The document is blank: it has no text and no images.")
+        inspection.add("content", PROBLEM, "The document is blank: it has no text and no images.")
     return inspection

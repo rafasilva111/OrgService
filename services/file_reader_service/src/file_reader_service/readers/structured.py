@@ -51,10 +51,13 @@ class JsonReader(BaseReader):
         if isinstance(data, list) and data and all(isinstance(r, dict) for r in data):
             header = list(dict.fromkeys(k for row in data for k in row))
             rows = data[: context.limits.max_rows]
-            result.tables.append(Table(
-                rows=[[row.get(k) for k in header] for row in rows], header=header,
-                truncated=len(data) > len(rows),
-            ))
+            result.tables.append(
+                Table(
+                    rows=[[row.get(k) for k in header] for row in rows],
+                    header=header,
+                    truncated=len(data) > len(rows),
+                )
+            )
         return result
 
 
@@ -72,8 +75,9 @@ class YamlReader(BaseReader):
             raise CorruptedFile(f"Invalid YAML: {exc}") from exc
         result.data = documents[0] if len(documents) == 1 else documents
         result.content = text
-        result.metadata.update({"encoding": encoding, "documents": len(documents),
-                                **_summary(result.data)})
+        result.metadata.update(
+            {"encoding": encoding, "documents": len(documents), **_summary(result.data)}
+        )
         return result
 
 
@@ -87,7 +91,10 @@ class XmlReader(BaseReader):
         result = self.new_result(path, context)
         # No entity expansion, DTD loading or network: no XXE / billion laughs.
         parser = etree.XMLParser(
-            resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False,
+            resolve_entities=False,
+            no_network=True,
+            load_dtd=False,
+            huge_tree=False,
             remove_comments=True,
         )
         try:
@@ -101,12 +108,14 @@ class XmlReader(BaseReader):
         if len(text) > limit:
             result.warnings.append(f"Text truncated to {limit} characters.")
         result.data = root
-        result.metadata.update({
-            "root": etree.QName(root).localname,
-            "namespaces": {k or "": v for k, v in (root.nsmap or {}).items()},
-            "elements": sum(1 for _ in root.iter()),
-            "encoding": tree.docinfo.encoding,
-        })
+        result.metadata.update(
+            {
+                "root": etree.QName(root).localname,
+                "namespaces": {k or "": v for k, v in (root.nsmap or {}).items()},
+                "elements": sum(1 for _ in root.iter()),
+                "encoding": tree.docinfo.encoding,
+            }
+        )
         return result
 
 
@@ -141,10 +150,15 @@ class CsvReader(BaseReader):
         body = rows[1:] if header is not None else rows
         result.tables.append(Table(rows=body, header=header, name=path.stem, truncated=cut))
         result.content = text
-        result.metadata.update({
-            "encoding": encoding, "delimiter": dialect.delimiter, "rows": len(body),
-            "columns": max((len(r) for r in rows), default=0), "has_header": header is not None,
-        })
+        result.metadata.update(
+            {
+                "encoding": encoding,
+                "delimiter": dialect.delimiter,
+                "rows": len(body),
+                "columns": max((len(r) for r in rows), default=0),
+                "has_header": header is not None,
+            }
+        )
         if cut:
             result.warnings.append(f"Only the first {len(body)} rows were read.")
         return result

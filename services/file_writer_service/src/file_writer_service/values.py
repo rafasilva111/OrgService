@@ -63,7 +63,7 @@ def scoped(value, path: str = ""):
 
 def path_of(value) -> str:
     """The variable a value or a missing value stands for (``?`` when unknown)."""
-    return (getattr(value, "path", None) or getattr(value, "_undefined_name", None) or "?")
+    return getattr(value, "path", None) or getattr(value, "_undefined_name", None) or "?"
 
 
 def is_missing(value) -> bool:

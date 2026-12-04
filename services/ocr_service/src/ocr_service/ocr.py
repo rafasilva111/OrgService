@@ -19,13 +19,15 @@ class OCRExtractor:
         for page, image in enumerate(images, start=1):
             found, _elapsed = _engine()(image)
             for box, text, score in found or []:
-                observations.append(OCRObservation(
-                    id=f"ocr_{len(observations) + 1:03d}",
-                    page=page,
-                    text=str(text),
-                    confidence=max(0.0, min(1.0, float(score))),
-                    bbox=[[float(x), float(y)] for x, y in box],
-                ))
+                observations.append(
+                    OCRObservation(
+                        id=f"ocr_{len(observations) + 1:03d}",
+                        page=page,
+                        text=str(text),
+                        confidence=max(0.0, min(1.0, float(score))),
+                        bbox=[[float(x), float(y)] for x, y in box],
+                    )
+                )
         return OCRResult(engine=self.engine, observations=observations)
 
 

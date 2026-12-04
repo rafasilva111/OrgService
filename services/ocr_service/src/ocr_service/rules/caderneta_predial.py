@@ -16,8 +16,18 @@ from ocr_service.layout import Read
 from ocr_service.rules.base import DocumentRules, Rule, area, date, money, number, year
 
 ID, ORIGEM, LOC, CONF, DESC, AREAS, FRACAO, LOC_FR, ELEM, AREAS_FR, AVAL = (
-    "identificacao", "origem", "localizacao", "confrontacoes", "descricao", "areas",
-    "fracao", "localizacao_fracao", "elementos_fracao", "areas_fracao", "avaliacao")
+    "identificacao",
+    "origem",
+    "localizacao",
+    "confrontacoes",
+    "descricao",
+    "areas",
+    "fracao",
+    "localizacao_fracao",
+    "elementos_fracao",
+    "areas_fracao",
+    "avaliacao",
+)
 
 SECTIONS = (
     ("cabecalho", ()),
@@ -46,8 +56,11 @@ def _vpt(document, rule: Rule) -> Read | None:
     formula's (mangled) headings, read left to right."""
     i = VPT_ORDER.index(rule.code)
     for line in document.lines_in(AVAL):
-        numbers = [b for b in line.boxes if re.fullmatch(r"[\d.,\s]+", b.obs.text.strip())
-                   and re.search(r"\d", b.obs.text)]
+        numbers = [
+            b
+            for b in line.boxes
+            if re.fullmatch(r"[\d.,\s]+", b.obs.text.strip()) and re.search(r"\d", b.obs.text)
+        ]
         if len(numbers) == len(VPT_ORDER):
             box = numbers[i]
             value = box.obs.text.strip()
@@ -70,8 +83,9 @@ RULES = DocumentRules(
         Rule("distrito", ("DISTRITO",), ID),
         Rule("concelho", ("CONCELHO",), ID),
         Rule("freguesia", ("FREGUESIA",), ID),
-        Rule("artigo_matricial", ("ARTIGO MATRICIAL",), ID, parse=number,
-             pattern=ARTIGO_IN_REFERENCE),
+        Rule(
+            "artigo_matricial", ("ARTIGO MATRICIAL",), ID, parse=number, pattern=ARTIGO_IN_REFERENCE
+        ),
         Rule("nip", ("NIP",), ID, parse=number),
         Rule("crp", ("DESCRITO NA C.R.P. DE", "DESCRITO NA CRP DE"), ID),
         Rule("numero_registo", ("SOB O REGISTO N", "SOB O REGISTO Nº"), ID),
@@ -94,17 +108,28 @@ RULES = DocumentRules(
         # Descrição do prédio
         Rule("tipo_predio", ("TIPO DE PRÉDIO",), DESC),
         Rule("descricao_predio", ("DESCRIÇÃO",), DESC, multiline=True),
-        Rule("numero_pisos_artigo", ("Nº DE PISOS DO ARTIGO", "N DE PISOS DO ARTIGO"), DESC,
-             parse=number),
+        Rule(
+            "numero_pisos_artigo",
+            ("Nº DE PISOS DO ARTIGO", "N DE PISOS DO ARTIGO"),
+            DESC,
+            parse=number,
+        ),
         # Áreas do prédio
         Rule("area_total_terreno", ("ÁREA TOTAL DO TERRENO",), AREAS, parse=area),
-        Rule("area_implantacao_edificio", ("ÁREA DE IMPLANTAÇÃO DO EDIFÍCIO",), AREAS,
-             parse=area),
-        Rule("area_bruta_privativa_total", ("ÁREA BRUTA PRIVATIVA TOTAL",), AREAS,
-             below="line", parse=area),
-        Rule("area_terreno_integrante_fraccoes",
-             ("ÁREA DE TERRENO INTEGRANTE DAS FRACÇÕES", "ÁREA DE TERRENO INTEGRANTE DAS FRAÇÕES"),
-             AREAS, parse=area),
+        Rule("area_implantacao_edificio", ("ÁREA DE IMPLANTAÇÃO DO EDIFÍCIO",), AREAS, parse=area),
+        Rule(
+            "area_bruta_privativa_total",
+            ("ÁREA BRUTA PRIVATIVA TOTAL",),
+            AREAS,
+            below="line",
+            parse=area,
+        ),
+        Rule(
+            "area_terreno_integrante_fraccoes",
+            ("ÁREA DE TERRENO INTEGRANTE DAS FRACÇÕES", "ÁREA DE TERRENO INTEGRANTE DAS FRAÇÕES"),
+            AREAS,
+            parse=area,
+        ),
         # Fracção autónoma (the heading carries the letter: «FRACÇÃO AUTÓNOMA: M»)
         Rule("fracao_autonoma", ("FRACÇÃO AUTÓNOMA", "FRAÇÃO AUTÓNOMA"), FRACAO, parse=_letter),
         # Localização da fracção
@@ -117,16 +142,24 @@ RULES = DocumentRules(
         Rule("afectacao", ("AFECTAÇÃO", "AFETAÇÃO"), ELEM),
         Rule("tipologia_divisoes", ("TIPOLOGIA/DIVISÕES",), ELEM),
         Rule("permilagem", ("PERMILAGEM",), ELEM, parse=number),
-        Rule("numero_pisos_fracao", ("Nº DE PISOS DA FRACÇÃO", "N DE PISOS DA FRACCAO",
-                                     "N DE PISOS DA FRAÇÃO"), ELEM, parse=number),
+        Rule(
+            "numero_pisos_fracao",
+            ("Nº DE PISOS DA FRACÇÃO", "N DE PISOS DA FRACCAO", "N DE PISOS DA FRAÇÃO"),
+            ELEM,
+            parse=number,
+        ),
         # Áreas da fracção
         Rule("area_terreno_integrante", ("ÁREA DO TERRENO INTEGRANTE",), AREAS_FR, parse=area),
         Rule("area_bruta_privativa", ("ÁREA BRUTA PRIVATIVA",), AREAS_FR, parse=area),
         Rule("area_bruta_dependente", ("ÁREA BRUTA DEPENDENTE",), AREAS_FR, parse=area),
         # Dados de avaliação
         Rule("ano_inscricao_matriz", ("ANO DE INSCRIÇÃO NA MATRIZ",), AVAL, parse=year),
-        Rule("valor_patrimonial_actual", ("VALOR PATRIMONIAL ACTUAL (CIMI)",
-                                          "VALOR PATRIMONIAL ATUAL (CIMI)"), AVAL, parse=money),
+        Rule(
+            "valor_patrimonial_actual",
+            ("VALOR PATRIMONIAL ACTUAL (CIMI)", "VALOR PATRIMONIAL ATUAL (CIMI)"),
+            AVAL,
+            parse=money,
+        ),
         Rule("ano_determinacao", ("DETERMINADO NO ANO",), AVAL, parse=year),
         Rule("tipo_coeficiente_localizacao", ("TIPO DE COEFICIENTE DE LOCALIZAÇÃO",), AVAL),
         Rule("coordenada_x", ("COORDENADA X",), AVAL),

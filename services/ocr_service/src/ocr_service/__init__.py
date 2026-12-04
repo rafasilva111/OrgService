@@ -15,5 +15,11 @@ from ocr_service.pipeline import ExtractionPipeline, extract  # noqa: E402
 from ocr_service.preprocess import UnsupportedDocument  # noqa: E402
 from ocr_service.schemas import DocumentSchema  # noqa: E402
 
-__all__ = ["DocumentSchema", "ExtractionPipeline", "ExtractionReport", "UnsupportedDocument",
-           "__version__", "extract"]
+__all__ = [
+    "DocumentSchema",
+    "ExtractionPipeline",
+    "ExtractionReport",
+    "UnsupportedDocument",
+    "__version__",
+    "extract",
+]

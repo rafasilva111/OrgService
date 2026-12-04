@@ -46,8 +46,11 @@ def _pdf(lines):
 
 def test_seed_catalogue_has_templates_and_is_idempotent(catalogue):
     assert set(catalogue) == {
-        "certidao_de_obito", "autorizacao_transladacao", "certidao_de_nascimento",
-        "certidao_de_casamento", "documento_identificacao",
+        "certidao_de_obito",
+        "autorizacao_transladacao",
+        "certidao_de_nascimento",
+        "certidao_de_casamento",
+        "documento_identificacao",
     }
     local = DocumentField.objects.get(document_type__code="certidao_de_obito", code="local_obito")
     assert "Local de falecimento" in local.labels and local.position == ValuePosition.BELOW
@@ -80,10 +83,18 @@ def test_try_a_sample_reads_without_saving(catalogue, viewer, client):
     from apps.requests.models import FileReading
 
     doc = catalogue["certidao_de_obito"]
-    sample = SimpleUploadedFile("amostra.pdf", _pdf([
-        "CERTIDAO DE OBITO", "Nome do falecido: Joaquim Silva", "Data do obito: 03/02/2025",
-        "Local do obito: Torres Vedras",
-    ]), content_type="application/pdf")
+    sample = SimpleUploadedFile(
+        "amostra.pdf",
+        _pdf(
+            [
+                "CERTIDAO DE OBITO",
+                "Nome do falecido: Joaquim Silva",
+                "Data do obito: 03/02/2025",
+                "Local do obito: Torres Vedras",
+            ]
+        ),
+        content_type="application/pdf",
+    )
     response = client.post(reverse("documents:detail", args=[doc.pk]), {"sample": sample})
     body = response.content.decode()
     assert "data-sample-result" in body
@@ -94,18 +105,35 @@ def test_try_a_sample_reads_without_saving(catalogue, viewer, client):
 
 def test_create_a_type_with_its_reading_template(manager, client):
     data = {
-        "label": "Requerimento", "code": "requerimento", "description": "",
-        "machine_readable": "on", "keywords": "requerimento\nexmo. senhor",
-        "fields-TOTAL_FORMS": "2", "fields-INITIAL_FORMS": "0",
-        "fields-MIN_NUM_FORMS": "0", "fields-MAX_NUM_FORMS": "1000",
-        "fields-0-label": "Requerente", "fields-0-code": "requerente",
-        "fields-0-labels": "Nome do requerente\nRequerente", "fields-0-position": "after",
-        "fields-0-anchor": "", "fields-0-value_format": "text", "fields-0-validator": "",
-        "fields-0-description": "", "fields-0-order": "1", "fields-0-occurrence": "1",
-        "fields-1-label": "Assunto", "fields-1-code": "assunto", "fields-1-labels": "",
-        "fields-1-position": "after_text", "fields-1-anchor": "",
-        "fields-1-value_format": "text", "fields-1-validator": "", "fields-1-description": "",
-        "fields-1-order": "2", "fields-1-occurrence": "1",
+        "label": "Requerimento",
+        "code": "requerimento",
+        "description": "",
+        "machine_readable": "on",
+        "keywords": "requerimento\nexmo. senhor",
+        "fields-TOTAL_FORMS": "2",
+        "fields-INITIAL_FORMS": "0",
+        "fields-MIN_NUM_FORMS": "0",
+        "fields-MAX_NUM_FORMS": "1000",
+        "fields-0-label": "Requerente",
+        "fields-0-code": "requerente",
+        "fields-0-labels": "Nome do requerente\nRequerente",
+        "fields-0-position": "after",
+        "fields-0-anchor": "",
+        "fields-0-value_format": "text",
+        "fields-0-validator": "",
+        "fields-0-description": "",
+        "fields-0-order": "1",
+        "fields-0-occurrence": "1",
+        "fields-1-label": "Assunto",
+        "fields-1-code": "assunto",
+        "fields-1-labels": "",
+        "fields-1-position": "after_text",
+        "fields-1-anchor": "",
+        "fields-1-value_format": "text",
+        "fields-1-validator": "",
+        "fields-1-description": "",
+        "fields-1-order": "2",
+        "fields-1-occurrence": "1",
     }
     response = client.post(reverse("documents:create"), data)
     assert response.status_code == 400  # «after a text» needs the text
@@ -125,13 +153,20 @@ def test_create_a_type_with_its_reading_template(manager, client):
 def test_a_new_configured_type_is_read_without_code(manager, client):
     import ocr_service
 
-    doc = DocumentType.objects.create(code="licenca_obras", label="Licença de obras",
-                                      machine_readable=True)
-    DocumentField.objects.create(document_type=doc, code="titular", label="Titular",
-                                 labels=["Titular da licença"], order=1)
-    DocumentField.objects.create(document_type=doc, code="numero", label="Número",
-                                 position=ValuePosition.AFTER_TEXT, anchor="LICENÇA DE OBRAS",
-                                 order=2)
+    doc = DocumentType.objects.create(
+        code="licenca_obras", label="Licença de obras", machine_readable=True
+    )
+    DocumentField.objects.create(
+        document_type=doc, code="titular", label="Titular", labels=["Titular da licença"], order=1
+    )
+    DocumentField.objects.create(
+        document_type=doc,
+        code="numero",
+        label="Número",
+        position=ValuePosition.AFTER_TEXT,
+        anchor="LICENÇA DE OBRAS",
+        order=2,
+    )
     pdf = _pdf(["LICENCA DE OBRAS", "123/2026", "Titular da licença: Ana Costa"])
     report = ocr_service.extract(pdf, "licenca.pdf", doc.extraction_schema())
     values = {f["name"]: (f["value"] or "").replace(" ", "") for f in report["fields"]}
@@ -170,16 +205,24 @@ def test_full_death_certificate_template_reads_a_registry_certificate(catalogue)
     for y, cells in rows:
         for x, text in cells:
             page.insert_text((x, y), text, fontsize=11)
-    report = ocr_service.extract(doc.tobytes(), "certidao.pdf",
-                                 catalogue["certidao_de_obito"].extraction_schema())
+    report = ocr_service.extract(
+        doc.tobytes(), "certidao.pdf", catalogue["certidao_de_obito"].extraction_schema()
+    )
     got = {f["name"]: (f["value"] or "").replace(" ", "").upper() for f in report["fields"]}
     expected = {
-        "nome_falecido": "MARIAHELENACOSTA", "sexo": "FEMININO", "cor": "PARDA",
-        "estado_civil_idade": "VIUVA,78ANOS", "naturalidade": "CAMPINAS",
-        "documento_identificacao": "RG12345678", "filiacao": "JOAOCOSTAEANACOSTA",
-        "residencia": "RUADASACACIAS,125BAIRROJARDIMCENTRAL", "data_obito": "14/08/2024",
-        "hora_obito": "06:45", "causa_morte": "PNEUMONIA",
-        "sepultamento": "CEMITERIOPARQUEDAPAZ", "declarante": "CARLOSCOSTA",
+        "nome_falecido": "MARIAHELENACOSTA",
+        "sexo": "FEMININO",
+        "cor": "PARDA",
+        "estado_civil_idade": "VIUVA,78ANOS",
+        "naturalidade": "CAMPINAS",
+        "documento_identificacao": "RG12345678",
+        "filiacao": "JOAOCOSTAEANACOSTA",
+        "residencia": "RUADASACACIAS,125BAIRROJARDIMCENTRAL",
+        "data_obito": "14/08/2024",
+        "hora_obito": "06:45",
+        "causa_morte": "PNEUMONIA",
+        "sepultamento": "CEMITERIOPARQUEDAPAZ",
+        "declarante": "CARLOSCOSTA",
         "observacoes": "DECLARACAODEOBITON.20001",
     }
     assert {k: got[k] for k in expected} == expected

@@ -10,8 +10,28 @@ from file_reader_service.core.registry import register_reader
 from file_reader_service.readers.text import read_text_file
 
 _INVISIBLE = ("script", "style", "noscript", "template", "head", "svg", "iframe")
-_BLOCKS = ("p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section",
-           "article", "header", "footer", "blockquote", "pre", "table", "ul", "ol")
+_BLOCKS = (
+    "p",
+    "div",
+    "br",
+    "li",
+    "tr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "section",
+    "article",
+    "header",
+    "footer",
+    "blockquote",
+    "pre",
+    "table",
+    "ul",
+    "ol",
+)
 
 
 def html_to_text(html: str) -> str:
@@ -64,15 +84,22 @@ class HtmlReader(BaseReader):
             first = table.find("tr")
             if first is not None and first.find("th") and not first.find("td"):
                 header, rows = rows[0], rows[1:]
-            result.tables.append(Table(rows=rows[: context.limits.max_rows], header=header,
-                                       name=f"Table {index}"))
+            result.tables.append(
+                Table(rows=rows[: context.limits.max_rows], header=header, name=f"Table {index}")
+            )
         lang = soup.html.get("lang", "") if soup.html else ""
         result.content = _visible_text(soup)
-        result.metadata.update({
-            "encoding": encoding, "title": title, "description": description,
-            "language": lang, "links": links[:1000], "link_count": len(links),
-            "truncated": truncated,
-        })
+        result.metadata.update(
+            {
+                "encoding": encoding,
+                "title": title,
+                "description": description,
+                "language": lang,
+                "links": links[:1000],
+                "link_count": len(links),
+                "truncated": truncated,
+            }
+        )
         if truncated:
             result.warnings.append("HTML truncated at max_text_chars before parsing.")
         return result

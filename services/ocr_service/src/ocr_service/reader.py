@@ -50,7 +50,7 @@ from ocr_service.schemas import DocumentSchema, FieldSpec
 
 READER_VERSION = "ocr-rules/2026-11-20.1"
 
-LOOSE_FORM = 0.6           # confidence factor when the value has an unexpected form
+LOOSE_FORM = 0.6  # confidence factor when the value has an unexpected form
 
 __all__ = ["READER_VERSION", "OCRFieldReader", "card_field_for", "label_score"]
 
@@ -58,27 +58,37 @@ __all__ = ["READER_VERSION", "OCRFieldReader", "card_field_for", "label_score"]
 class OCRFieldReader:
     """Reads the schema's fields from OCR observations (and the MRZ), no AI."""
 
-    def read(self, schema: DocumentSchema, ocr: OCRResult, mrz: MRZResult | None
-             ) -> tuple[ExtractionResult, ExtractionResult, list[ReconciledField]]:
+    def read(
+        self, schema: DocumentSchema, ocr: OCRResult, mrz: MRZResult | None
+    ) -> tuple[ExtractionResult, ExtractionResult, list[ReconciledField]]:
         if schema.code in CC_DOCUMENT_TYPES:
             return self._read_card(schema, ocr, mrz)
         return self._read_inline(schema, ocr)
 
     # -- every other document: «Label: value» -----------------------------------------
 
-    def _read_inline(self, schema: DocumentSchema, ocr: OCRResult
-                     ) -> tuple[ExtractionResult, ExtractionResult, list[ReconciledField]]:
+    def _read_inline(
+        self, schema: DocumentSchema, ocr: OCRResult
+    ) -> tuple[ExtractionResult, ExtractionResult, list[ReconciledField]]:
         doc_rules = rules_for(schema.code)
-        rules = {spec.code: (doc_rules.rule(spec.code) if doc_rules else None) or rule_for(spec)
-                 for spec in schema.fields}
-        known = {spec.code for spec in schema.fields
-                 if doc_rules is not None and doc_rules.rule(spec.code)}
+        rules = {
+            spec.code: (doc_rules.rule(spec.code) if doc_rules else None) or rule_for(spec)
+            for spec in schema.fields
+        }
+        known = {
+            spec.code
+            for spec in schema.fields
+            if doc_rules is not None and doc_rules.rule(spec.code)
+        }
         # Every label of the document delimits values, even of fields not asked for.
         all_rules = list(doc_rules.rules if doc_rules else []) + [
-            rules[c] for c in rules if c not in known]
-        document = Document(ocr.observations,
-                            doc_rules.layout_sections() if doc_rules else [],
-                            labels_by_section(all_rules))
+            rules[c] for c in rules if c not in known
+        ]
+        document = Document(
+            ocr.observations,
+            doc_rules.layout_sections() if doc_rules else [],
+            labels_by_section(all_rules),
+        )
         fields, out = [], []
         for spec in schema.fields:
             rule = rules[spec.code]
@@ -87,15 +97,22 @@ class OCRFieldReader:
             extracted = self._field(spec, got, why, region)
             fields.append(extracted)
             out.append(self._reconcile(spec, None, extracted, None))
-        return (ExtractionResult(source=ExtractionSource.OCR, fields=fields),
-                ExtractionResult(source=ExtractionSource.MRZ, fields=[],
-                                 error="this document has no machine-readable zone"),
-                out)
+        return (
+            ExtractionResult(source=ExtractionSource.OCR, fields=fields),
+            ExtractionResult(
+                source=ExtractionSource.MRZ,
+                fields=[],
+                error="this document has no machine-readable zone",
+            ),
+            out,
+        )
 
     @staticmethod
     def _field(spec: FieldSpec, got: Read | None, why: str, region: str) -> ExtractedField:
         return ExtractedField(
-            name=spec.code, value=got.value if got else None, source=ExtractionSource.OCR,
+            name=spec.code,
+            value=got.value if got else None,
+            source=ExtractionSource.OCR,
             confidence=got.confidence if got else None,
             evidence=FieldEvidence(observation_ids=got.ids if got else [], region=region),
             warnings=got.warnings if got else ([why] if why else []),
@@ -103,8 +120,9 @@ class OCRFieldReader:
 
     # -- Cartão de Cidadão: value below the label, and the MRZ ---------------------------
 
-    def _read_card(self, schema: DocumentSchema, ocr: OCRResult, mrz: MRZResult | None
-                   ) -> tuple[ExtractionResult, ExtractionResult, list[ReconciledField]]:
+    def _read_card(
+        self, schema: DocumentSchema, ocr: OCRResult, mrz: MRZResult | None
+    ) -> tuple[ExtractionResult, ExtractionResult, list[ReconciledField]]:
         cards = {spec.code: card_field_for(spec) or generic_card(spec) for spec in schema.fields}
         label_sets = [c.labels for c in CC_FIELDS] + [c.labels for c in cards.values()]
         pages: dict[int, list[Box]] = {}
@@ -127,13 +145,17 @@ class OCRFieldReader:
             if card.mrz and mrz:
                 warnings = []
                 confidence = conf
-                if mrz_value is not None and card.key in (
-                        "birth_date", "expiry_date", "document_number", "civil_id"
-                ) and not protected:
+                if (
+                    mrz_value is not None
+                    and card.key in ("birth_date", "expiry_date", "document_number", "civil_id")
+                    and not protected
+                ):
                     warnings.append("the MRZ check digit does not match")
                     confidence *= 0.5
                 mrz_field = ExtractedField(
-                    name=spec.code, value=mrz_value, source=ExtractionSource.MRZ,
+                    name=spec.code,
+                    value=mrz_value,
+                    source=ExtractionSource.MRZ,
                     confidence=round(confidence, 3) if mrz_value is not None else None,
                     evidence=FieldEvidence(observation_ids=ids, region="mrz"),
                     warnings=warnings,
@@ -141,10 +163,15 @@ class OCRFieldReader:
                 mrz_fields.append(mrz_field)
             out.append(self._reconcile(spec, card, viz_field, mrz_field))
 
-        return (ExtractionResult(source=ExtractionSource.OCR, fields=viz_fields),
-                ExtractionResult(source=ExtractionSource.MRZ, fields=mrz_fields,
-                                 error="" if mrz else "no machine-readable zone found"),
-                out)
+        return (
+            ExtractionResult(source=ExtractionSource.OCR, fields=viz_fields),
+            ExtractionResult(
+                source=ExtractionSource.MRZ,
+                fields=mrz_fields,
+                error="" if mrz else "no machine-readable zone found",
+            ),
+            out,
+        )
 
     @staticmethod
     def _read_viz(card: CardField, pages: list[Page]) -> tuple[Read | None, str]:
@@ -160,17 +187,25 @@ class OCRFieldReader:
                 if got:
                     parsed = card.parse(got.value)
                     if parsed:
-                        return Read(parsed[0], got.confidence, got.ids,
-                                    [f"read from the {source.key.replace('_', ' ')}"]), ""
+                        return Read(
+                            parsed[0],
+                            got.confidence,
+                            got.ids,
+                            [f"read from the {source.key.replace('_', ' ')}"],
+                        ), ""
         return None, why
 
     @staticmethod
-    def _reconcile(spec: FieldSpec, card: CardField | None, viz: ExtractedField,
-                   mrz: ExtractedField | None) -> ReconciledField:
+    def _reconcile(
+        spec: FieldSpec, card: CardField | None, viz: ExtractedField, mrz: ExtractedField | None
+    ) -> ReconciledField:
         va, vb = viz.value, mrz.value if mrz else None
         a, b = viz.confidence or 0.0, (mrz.confidence or 0.0) if mrz else 0.0
-        note = "" if card is not None and card.mrz else (
-            "the MRZ does not carry this field: one reading only")
+        note = (
+            ""
+            if card is not None and card.mrz
+            else ("the MRZ does not carry this field: one reading only")
+        )
         if va is None and vb is None:
             status, value, confidence = FieldStatus.MISSING, None, None
         elif va is None or vb is None:
@@ -186,7 +221,11 @@ class OCRFieldReader:
             else:
                 status, value, confidence = FieldStatus.CONFLICT, None, None
         return ReconciledField(
-            name=spec.code, label=spec.label, group=spec.group, value=value, status=status,
+            name=spec.code,
+            label=spec.label,
+            group=spec.group,
+            value=value,
+            status=status,
             candidates=list(dict.fromkeys(v for v in (va, vb) if v is not None)),
             reconciler_note=note,
             confidence=round(confidence, 3) if confidence is not None else None,

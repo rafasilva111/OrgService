@@ -20,15 +20,29 @@ from decimal import Decimal, InvalidOperation
 
 from file_writer_service.values import Missing, Value, is_missing, path_of
 
-MONTHS = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
-          "setembro", "outubro", "novembro", "dezembro")
+MONTHS = (
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+)
 
 
 def parse_date(text: str) -> date | None:
     """A date written ``AAAA-MM-DD``/``AAAA/MM/DD`` or ``DD-MM-AAAA``/``DD MM AAAA``."""
     text = text.strip()
-    for rx, order in ((r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", "ymd"),
-                      (r"(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4})", "dmy")):
+    for rx, order in (
+        (r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", "ymd"),
+        (r"(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4})", "dmy"),
+    ):
         m = re.search(rx, text)
         if m:
             a, b, c = (int(g) for g in m.groups())
@@ -42,6 +56,7 @@ def parse_date(text: str) -> date | None:
 
 def _passthrough(fn):
     """A filter keeps a missing value missing, and keeps a value's path."""
+
     def wrapped(value, *args):
         if is_missing(value):
             return value if isinstance(value, Missing) else Missing(path_of(value))
@@ -49,6 +64,7 @@ def _passthrough(fn):
         if out is None:
             return Missing(path_of(value))
         return Value(out, path_of(value))
+
     wrapped.__name__ = fn.__name__
     wrapped.__doc__ = fn.__doc__
     return wrapped
@@ -66,13 +82,52 @@ def data_extenso(text: str) -> str | None:
     return f"{d.day} de {MONTHS[d.month - 1]} de {d.year}" if d else text
 
 
-UNITS = ("zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove",
-         "dez", "onze", "doze", "treze", "catorze", "quinze", "dezasseis", "dezassete",
-         "dezoito", "dezanove")
-TENS = ("", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta",
-        "noventa")
-HUNDREDS = ("", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos",
-            "setecentos", "oitocentos", "novecentos")
+UNITS = (
+    "zero",
+    "um",
+    "dois",
+    "três",
+    "quatro",
+    "cinco",
+    "seis",
+    "sete",
+    "oito",
+    "nove",
+    "dez",
+    "onze",
+    "doze",
+    "treze",
+    "catorze",
+    "quinze",
+    "dezasseis",
+    "dezassete",
+    "dezoito",
+    "dezanove",
+)
+TENS = (
+    "",
+    "",
+    "vinte",
+    "trinta",
+    "quarenta",
+    "cinquenta",
+    "sessenta",
+    "setenta",
+    "oitenta",
+    "noventa",
+)
+HUNDREDS = (
+    "",
+    "cento",
+    "duzentos",
+    "trezentos",
+    "quatrocentos",
+    "quinhentos",
+    "seiscentos",
+    "setecentos",
+    "oitocentos",
+    "novecentos",
+)
 
 
 def _below_1000(n: int) -> str:
@@ -97,8 +152,9 @@ def por_extenso(n: int) -> str:
     millions, rest = divmod(n, 1_000_000)
     thousands, units = divmod(rest, 1000)
     if millions:
-        groups.append((millions, "um milhão" if millions == 1
-                       else f"{por_extenso(millions)} milhões"))
+        groups.append(
+            (millions, "um milhão" if millions == 1 else f"{por_extenso(millions)} milhões")
+        )
     if thousands:
         groups.append((thousands, "mil" if thousands == 1 else f"{_below_1000(thousands)} mil"))
     if units:
@@ -140,10 +196,21 @@ def montante(text: str) -> str | None:
 
 
 #: ICAO nationality codes on the Cartão de Cidadão → as written in a deed.
-NATIONALITIES = {"PRT": "portuguesa", "BRA": "brasileira", "ESP": "espanhola", "FRA": "francesa",
-                 "GBR": "britânica", "DEU": "alemã", "ITA": "italiana", "AGO": "angolana",
-                 "CPV": "cabo-verdiana", "MOZ": "moçambicana", "CHN": "chinesa",
-                 "UKR": "ucraniana", "USA": "norte-americana"}
+NATIONALITIES = {
+    "PRT": "portuguesa",
+    "BRA": "brasileira",
+    "ESP": "espanhola",
+    "FRA": "francesa",
+    "GBR": "britânica",
+    "DEU": "alemã",
+    "ITA": "italiana",
+    "AGO": "angolana",
+    "CPV": "cabo-verdiana",
+    "MOZ": "moçambicana",
+    "CHN": "chinesa",
+    "UKR": "ucraniana",
+    "USA": "norte-americana",
+}
 
 
 @_passthrough
@@ -166,5 +233,11 @@ def ou(value, fallback):
     return fallback
 
 
-FILTERS = {"ou": ou, "data": data, "data_extenso": data_extenso, "montante": montante,
-           "nacionalidade": nacionalidade, "numero_descricao": numero_descricao}
+FILTERS = {
+    "ou": ou,
+    "data": data,
+    "data_extenso": data_extenso,
+    "montante": montante,
+    "nacionalidade": nacionalidade,
+    "numero_descricao": numero_descricao,
+}

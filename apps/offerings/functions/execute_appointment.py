@@ -107,7 +107,11 @@ class ExecuteAppointment(StepFunction):
         )
         # «1 de 1»: those still in force, of all it received (cancelled ones too).
         total = task.appointments.filter(kind=Appointment.Kind.STEP).count()
-        count = gettext("%(done)s of %(total)s") % {"done": live.count(), "total": total} if total else ""
+        count = (
+            gettext("%(done)s of %(total)s") % {"done": live.count(), "total": total}
+            if total
+            else ""
+        )
         if not awaiting_validation(task):
             return CardAction(
                 "✓ " + gettext("Carried out"),
@@ -126,7 +130,12 @@ class ExecuteAppointment(StepFunction):
             )
         if live.filter(status=AppointmentStatus.IN_PROGRESS).exists():
             return CardAction(
-                gettext("In progress"), url, "blue", count, gettext("Appointment in progress."), "blue"
+                gettext("In progress"),
+                url,
+                "blue",
+                count,
+                gettext("Appointment in progress."),
+                "blue",
             )
         if self.ready_to_complete(task):
             # Short: the date is in the list right under it.

@@ -72,7 +72,10 @@ def _local(moment):
 def test_only_people_who_manage_appointments_get_the_menu(world):
     appointment = _appointment(world)
     assert appointments.available_actions(appointment, world["manager"].user) == [
-        "edit", "reschedule", "start", "cancel",
+        "edit",
+        "reschedule",
+        "start",
+        "cancel",
     ]
     assert appointments.available_actions(appointment, world["viewer"].user) == []
 
@@ -139,9 +142,15 @@ def test_edit_changes_the_text_and_never_the_date(world):
     appointment = _appointment(world)
     starts = appointment.starts_at
     appointments.apply(
-        appointment, world["manager"].user, "edit",
-        {"title": "  Exumação (nova hora) ", "description": "", "location": "Capela",
-         "starts_at": _local(starts + timedelta(days=9))},
+        appointment,
+        world["manager"].user,
+        "edit",
+        {
+            "title": "  Exumação (nova hora) ",
+            "description": "",
+            "location": "Capela",
+            "starts_at": _local(starts + timedelta(days=9)),
+        },
     )
     appointment.refresh_from_db()
     assert appointment.title == "Exumação (nova hora)"
@@ -156,7 +165,9 @@ def test_reschedule_keeps_the_old_one_as_history_and_copies_the_people(world):
     old_start, duration = appointment.starts_at, appointment.ends_at - appointment.starts_at
     new_start = old_start + timedelta(days=3)
     replacement = appointments.apply(
-        appointment, world["manager"].user, "reschedule",
+        appointment,
+        world["manager"].user,
+        "reschedule",
         {"starts_at": _local(new_start), "reason": "A família pediu outro dia"},
     )
     appointment.refresh_from_db()
@@ -168,7 +179,9 @@ def test_reschedule_keeps_the_old_one_as_history_and_copies_the_people(world):
     )
     assert replacement.ends_at - replacement.starts_at == duration  # same length
     assert (replacement.title, replacement.location, replacement.task_id) == (
-        appointment.title, appointment.location, appointment.task_id,
+        appointment.title,
+        appointment.location,
+        appointment.task_id,
     )
     assert sorted(replacement.participants.values_list("name", "is_creator")) == sorted(
         appointment.participants.values_list("name", "is_creator")
@@ -178,8 +191,12 @@ def test_reschedule_keeps_the_old_one_as_history_and_copies_the_people(world):
 
 @pytest.mark.parametrize(
     "data",
-    [{"starts_at": "2030-01-01T10:00"}, {"reason": "x"}, {"starts_at": "ontem", "reason": "x"},
-     {"starts_at": "2030-01-02T10:00", "ends_at": "2030-01-02T09:00", "reason": "x"}],
+    [
+        {"starts_at": "2030-01-01T10:00"},
+        {"reason": "x"},
+        {"starts_at": "ontem", "reason": "x"},
+        {"starts_at": "2030-01-02T10:00", "ends_at": "2030-01-02T09:00", "reason": "x"},
+    ],
 )
 def test_reschedule_needs_a_reason_a_date_and_a_sane_end(world, data):
     appointment = _appointment(world)
@@ -228,14 +245,18 @@ def test_the_menu_posts_to_the_action_view(world, client):
     assert response.status_code == 302 and response.url == page
     appointment.refresh_from_db()
     assert appointment.status == AppointmentStatus.IN_PROGRESS
-    assert client.get(
-        reverse("requests:appointment_action", args=[appointment.pk, "stop"])
-    ).status_code == 405  # a link cannot act
+    assert (
+        client.get(
+            reverse("requests:appointment_action", args=[appointment.pk, "stop"])
+        ).status_code
+        == 405
+    )  # a link cannot act
 
     # An action that does not apply is explained, not a crash.
     response = client.post(
         reverse("requests:appointment_action", args=[appointment.pk, "start"]),
-        {"next": page}, follow=True,
+        {"next": page},
+        follow=True,
     )
     assert "cannot be changed that way now" in response.content.decode()
 
@@ -253,9 +274,10 @@ def test_a_stranger_gets_a_403_and_nothing_changes(world, client):
     assert response.status_code == 403
     appointment.refresh_from_db()
     assert appointment.status == AppointmentStatus.SCHEDULED
-    assert client.post(
-        reverse("requests:appointment_action", args=[999999, "start"])
-    ).status_code == 404
+    assert (
+        client.post(reverse("requests:appointment_action", args=[999999, "start"])).status_code
+        == 404
+    )
 
 
 # ------------------------------------------------------------------ the page
@@ -354,9 +376,13 @@ def test_location_takes_a_building_of_the_service_or_plain_text(org_tree, make_s
     assert form.is_valid(), form.errors
     assert form.cleaned_data["facility"] == mine and form.cleaned_data["location"] == "Capela"
 
-    form = AppointmentForm({**base, "location": "Noutro lado", "facility": other.pk}, facilities=facilities)
+    form = AppointmentForm(
+        {**base, "location": "Noutro lado", "facility": other.pk}, facilities=facilities
+    )
     assert not form.is_valid() and "facility" in form.errors  # not this service's
 
-    form = AppointmentForm({**base, "location": "Portão norte", "facility": mine.pk}, facilities=facilities)
+    form = AppointmentForm(
+        {**base, "location": "Portão norte", "facility": mine.pk}, facilities=facilities
+    )
     assert form.is_valid() and form.cleaned_data["facility"] is None  # retyped: free text
     assert form.cleaned_data["location"] == "Portão norte"

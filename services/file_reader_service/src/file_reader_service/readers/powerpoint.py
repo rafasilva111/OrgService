@@ -35,30 +35,44 @@ class PptxReader(BaseReader):
                     text = shape.text_frame.text.strip()
                     if text:
                         lines.append(text)
-                        if not title and getattr(shape, "is_placeholder", False) and \
-                                shape.placeholder_format.type is not None and \
-                                "TITLE" in str(shape.placeholder_format.type):
+                        if (
+                            not title
+                            and getattr(shape, "is_placeholder", False)
+                            and shape.placeholder_format.type is not None
+                            and "TITLE" in str(shape.placeholder_format.type)
+                        ):
                             title = text
                 if getattr(shape, "has_table", False) and shape.has_table:
                     rows = [[c.text.strip() for c in row.cells] for row in shape.table.rows]
                     result.tables.append(Table(rows=rows, name=shape.name, page=number))
                 if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
                     size = getattr(shape.image, "size", None) or (0, 0)
-                    result.images.append(ImageInfo(width=size[0], height=size[1],
-                                                   format=shape.image.ext, page=number))
+                    result.images.append(
+                        ImageInfo(
+                            width=size[0], height=size[1], format=shape.image.ext, page=number
+                        )
+                    )
             notes = ""
             if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None:
                 notes = slide.notes_slide.notes_text_frame.text.strip()
             text = "\n".join(lines)
-            result.pages.append(Page(number=number, text=text,
-                                     metadata={"title": title, "notes": notes}))
+            result.pages.append(
+                Page(number=number, text=text, metadata={"title": title, "notes": notes})
+            )
             texts.append(text)
         result.content = "\n\n".join(t for t in texts if t)[: context.limits.max_text_chars]
         props = presentation.core_properties
-        result.metadata.update({k: v for k, v in {
-            "title": props.title, "author": props.author,
-            "slides": len(presentation.slides),
-        }.items() if v not in (None, "")})
+        result.metadata.update(
+            {
+                k: v
+                for k, v in {
+                    "title": props.title,
+                    "author": props.author,
+                    "slides": len(presentation.slides),
+                }.items()
+                if v not in (None, "")
+            }
+        )
         return result
 
 

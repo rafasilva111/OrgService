@@ -47,13 +47,25 @@ def text_of(content: bytes) -> list[str]:
 # -- filters -----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("n, words", [
-    (0, "zero"), (1, "um"), (15, "quinze"), (21, "vinte e um"), (100, "cem"),
-    (101, "cento e um"), (1000, "mil"), (1500, "mil e quinhentos"),
-    (1520, "mil quinhentos e vinte"), (80970, "oitenta mil novecentos e setenta"),
-    (185000, "cento e oitenta e cinco mil"), (1_000_000, "um milhão"),
-    (2_000_001, "dois milhões e um"), (2_350_000, "dois milhões trezentos e cinquenta mil"),
-])
+@pytest.mark.parametrize(
+    "n, words",
+    [
+        (0, "zero"),
+        (1, "um"),
+        (15, "quinze"),
+        (21, "vinte e um"),
+        (100, "cem"),
+        (101, "cento e um"),
+        (1000, "mil"),
+        (1500, "mil e quinhentos"),
+        (1520, "mil quinhentos e vinte"),
+        (80970, "oitenta mil novecentos e setenta"),
+        (185000, "cento e oitenta e cinco mil"),
+        (1_000_000, "um milhão"),
+        (2_000_001, "dois milhões e um"),
+        (2_350_000, "dois milhões trezentos e cinquenta mil"),
+    ],
+)
 def test_por_extenso(n, words):
     assert por_extenso(n) == words
 
@@ -65,7 +77,7 @@ def test_filters_keep_the_path_and_pass_missing_through():
     assert montante(Value("€80.970,00", "x")) == "80.970,00 (oitenta mil novecentos e setenta)"
     assert montante(Value("10,50", "x")) == "10,50 (dez euros e cinquenta cêntimos)"
     assert data_extenso(Value("2000-12-12", "x")) == "12 de dezembro de 2000"
-    assert data(Value("01 04 2034", "x")) == "01/04/2034"      # as the CC prints it
+    assert data(Value("01 04 2034", "x")) == "01/04/2034"  # as the CC prints it
     assert data(Value("2018/11/30", "x")) == "30/11/2018"
     assert numero_descricao(Value("3084/20011111", "x")) == "3084"
     assert nacionalidade(Value("PRT", "x")) == "portuguesa"
@@ -84,12 +96,18 @@ def test_ou_takes_the_first_value_and_names_both_when_neither():
 
 
 def test_write_fills_values_and_reports_what_is_missing():
-    tpl = template("Pelo preço de {{ escritura.valor|montante }} euros.",
-                   "Fração {{ imovel.fracao }}, artigo {{ imovel.artigo|ou(imovel.matriz) }}.",
-                   "Em {{ escritura.data|data_extenso }}.")
-    context = {"escritura": {"valor": Value("185000", "escritura.valor"),
-                             "data": Missing("escritura.data")},
-               "imovel": {"fracao": Value("M", "imovel.fracao")}}
+    tpl = template(
+        "Pelo preço de {{ escritura.valor|montante }} euros.",
+        "Fração {{ imovel.fracao }}, artigo {{ imovel.artigo|ou(imovel.matriz) }}.",
+        "Em {{ escritura.data|data_extenso }}.",
+    )
+    context = {
+        "escritura": {
+            "valor": Value("185000", "escritura.valor"),
+            "data": Missing("escritura.data"),
+        },
+        "imovel": {"fracao": Value("M", "imovel.fracao")},
+    }
     written = write_docx(tpl, context)
     assert text_of(written.content) == [
         "Pelo preço de 185.000,00 (cento e oitenta e cinco mil) euros.",
@@ -102,10 +120,11 @@ def test_write_fills_values_and_reports_what_is_missing():
 
 
 def test_missing_values_are_highlighted_and_keep_the_formatting():
-    written = write_docx(template("Letra {{ a.b }} e {{ a.c }}."),
-                         {"a": {"b": Value("A & B <x>", "a.b")}})
+    written = write_docx(
+        template("Letra {{ a.b }} e {{ a.c }}."), {"a": {"b": Value("A & B <x>", "a.b")}}
+    )
     paragraph = Document(io.BytesIO(written.content)).paragraphs[0]
-    assert paragraph.text == "Letra A & B <x> e …."      # escaped, not broken XML
+    assert paragraph.text == "Letra A & B <x> e …."  # escaped, not broken XML
     marked = [r for r in paragraph.runs if r.font.highlight_color is not None]
     assert [r.text for r in marked] == ["…"]
     assert {(r.font.name, r.font.size) for r in paragraph.runs} == {("Verdana", Pt(8))}
@@ -128,17 +147,26 @@ def test_template_from_a_path(tmp_path):
 
 
 def test_template_source_and_variables():
-    tpl = template("Pelo preço de {{ escritura.valor|montante }} euros,",
-                   "",
-                   "artigo {{ imovel.artigo|ou(imovel.certidao.matriz) }}.",
-                   header="Ref. {{ pedido.numero }}")
+    tpl = template(
+        "Pelo preço de {{ escritura.valor|montante }} euros,",
+        "",
+        "artigo {{ imovel.artigo|ou(imovel.certidao.matriz) }}.",
+        header="Ref. {{ pedido.numero }}",
+    )
     lines = template_lines(tpl)
     assert [line.part for line in lines][0] == "header"
     assert "Pelo preço de {{ escritura.valor|montante }} euros," in template_source(tpl)
     assert lines[-1].segments() == [
-        ("artigo ", False), ("{{ imovel.artigo|ou(imovel.certidao.matriz) }}", True), (".", False)]
+        ("artigo ", False),
+        ("{{ imovel.artigo|ou(imovel.certidao.matriz) }}", True),
+        (".", False),
+    ]
     assert template_variables(tpl) == [
-        "pedido.numero", "escritura.valor", "imovel.artigo", "imovel.certidao.matriz"]
+        "pedido.numero",
+        "escritura.valor",
+        "imovel.artigo",
+        "imovel.certidao.matriz",
+    ]
 
 
 def test_command_line_prints_the_source(tmp_path, capsys):
@@ -176,6 +204,6 @@ def test_preview_keeps_the_text_marks_what_is_missing_and_escapes():
     written = write_docx(tpl, {"a": {"b": Value("A & <B>", "a.b")}})
     html = docx_to_html(written.content)
     assert '<header class="doc-header">' in html and "Ref. 1/2011" in html
-    assert "Letra A &amp; &lt;B&gt; e " in html               # escaped, never raw HTML
-    assert '<mark class="to-complete">…</mark>' in html       # what is still to complete
+    assert "Letra A &amp; &lt;B&gt; e " in html  # escaped, never raw HTML
+    assert '<mark class="to-complete">…</mark>' in html  # what is still to complete
     assert "<script" not in html

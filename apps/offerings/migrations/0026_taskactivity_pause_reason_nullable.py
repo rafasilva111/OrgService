@@ -4,15 +4,26 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('offerings', '0025_delete_notification'),
+        ("offerings", "0025_delete_notification"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='taskactivity',
-            name='pause_reason',
-            field=models.CharField(blank=True, choices=[('VENDOR', 'Waiting for vendor'), ('REQUESTER', 'Waiting for requester'), ('APPROVAL', 'Waiting for approval'), ('SCHEDULED', 'Waiting for a scheduled date'), ('COMMENT', 'Mentioned in the comments')], max_length=16, null=True, verbose_name='pause reason'),
+            model_name="taskactivity",
+            name="pause_reason",
+            field=models.CharField(
+                blank=True,
+                choices=[
+                    ("VENDOR", "Waiting for vendor"),
+                    ("REQUESTER", "Waiting for requester"),
+                    ("APPROVAL", "Waiting for approval"),
+                    ("SCHEDULED", "Waiting for a scheduled date"),
+                    ("COMMENT", "Mentioned in the comments"),
+                ],
+                max_length=16,
+                null=True,
+                verbose_name="pause reason",
+            ),
         ),
     ]

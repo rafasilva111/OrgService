@@ -20,10 +20,14 @@ def test_service_manager_creates_a_team_of_people_of_the_service(world, client, 
 
     directory = client.get(reverse("people:directory")).content.decode()
     assert reverse("people:teams") in directory  # «Equipas» on /people/
-    response = client.post(reverse("people:team_create"), {
-        "service": world["service"].pk, "name": "Equipa A",
-        "members": [world["worker"].pk],
-    })
+    response = client.post(
+        reverse("people:team_create"),
+        {
+            "service": world["service"].pk,
+            "name": "Equipa A",
+            "members": [world["worker"].pk],
+        },
+    )
     assert response.status_code == 302, response.content.decode()[:400]
     team = Team.objects.get(name="Equipa A")
     assert list(team.members.all()) == [world["worker"]]
@@ -33,9 +37,14 @@ def test_service_manager_creates_a_team_of_people_of_the_service(world, client, 
     from apps.people.models import Person
 
     stranger = Person.objects.create(user=outsider, full_name="Fora")
-    response = client.post(reverse("people:team_create"), {
-        "service": world["service"].pk, "name": "Equipa B", "members": [stranger.pk],
-    })
+    response = client.post(
+        reverse("people:team_create"),
+        {
+            "service": world["service"].pk,
+            "name": "Equipa B",
+            "members": [stranger.pk],
+        },
+    )
     assert response.status_code == 200 and not Team.objects.filter(name="Equipa B").exists()
 
     page = client.get(reverse("people:teams")).content.decode()

@@ -50,8 +50,11 @@ def template_path(code: str) -> Path:
 
 def template_choices() -> list[tuple[str, str]]:
     """``(code, title)`` of the templates that are actually shipped."""
-    return [(code, str(title)) for code, title in TEMPLATES.items()
-            if (FOLDER / f"{code}.docx").is_file()]
+    return [
+        (code, str(title))
+        for code, title in TEMPLATES.items()
+        if (FOLDER / f"{code}.docx").is_file()
+    ]
 
 
 def ident(key: str) -> str:
@@ -121,10 +124,8 @@ def request_context(request) -> dict:
             "titulo": value(request.title, "pedido.titulo"),
             "data": value(timezone.localdate(request.created_at).isoformat(), "pedido.data"),
             "requerente": value(getattr(requester, "full_name", ""), "pedido.requerente"),
-            "servico": value(request.service.name if request.service_id else "",
-                             "pedido.servico"),
-            "oferta": value(request.offering.name if request.offering_id else "",
-                            "pedido.oferta"),
+            "servico": value(request.service.name if request.service_id else "", "pedido.servico"),
+            "oferta": value(request.offering.name if request.offering_id else "", "pedido.oferta"),
         },
         "entidade": value(organization.name if organization else "", "entidade"),
         "hoje": Value(timezone.localdate().isoformat(), "hoje"),

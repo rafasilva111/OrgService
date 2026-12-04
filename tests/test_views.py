@@ -428,7 +428,9 @@ def test_dashboard_query_count_stable(client, make_user, make_member, org_tree, 
     assert len(ctx.captured_queries) <= 55, f"query count grew: {len(ctx.captured_queries)}"
 
 
-def test_incident_problem_and_change_show_their_appointments(client, staff_user, org_tree, make_service):
+def test_incident_problem_and_change_show_their_appointments(
+    client, staff_user, org_tree, make_service
+):
     """One Appointment model for every record: shown in its own scheduled-dates card."""
     from datetime import timedelta
 
@@ -442,8 +444,12 @@ def test_incident_problem_and_change_show_their_appointments(client, staff_user,
     client.force_login(staff_user)
     service = make_service(org_tree["parish_a"], name="SvcDates")
     incident = Incident.objects.create(
-        service=service, title="Inc", status=IncidentStatus.OPEN, impact=Impact.MEDIUM,
-        urgency=Urgency.MEDIUM, priority=Priority.HIGH,
+        service=service,
+        title="Inc",
+        status=IncidentStatus.OPEN,
+        impact=Impact.MEDIUM,
+        urgency=Urgency.MEDIUM,
+        priority=Priority.HIGH,
     )
     problem = Problem.objects.create(service=service, title="Prob", status=ProblemStatus.OPEN)
     change = Change.objects.create(
@@ -453,8 +459,9 @@ def test_incident_problem_and_change_show_their_appointments(client, staff_user,
     for subject, name in ((incident, "incidents"), (problem, "problems"), (change, "changes")):
         url = reverse(f"{name}:detail", args=[subject.pk])
         assert "data-scheduled-dates" not in client.get(url).content.decode()
-        Appointment.objects.create(subject=subject, title=f"Visita {name}", starts_at=when,
-                                   kind=Appointment.Kind.PAUSE)
+        Appointment.objects.create(
+            subject=subject, title=f"Visita {name}", starts_at=when, kind=Appointment.Kind.PAUSE
+        )
         body = client.get(url).content.decode()
         assert "data-scheduled-dates" in body and f"Visita {name}" in body
         assert "Dates recorded while the process is running." in body

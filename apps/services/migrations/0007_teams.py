@@ -5,30 +5,51 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('people', '0004_person_home_organization'),
-        ('services', '0006_service_path_service_service_path_gin_idx'),
+        ("people", "0004_person_home_organization"),
+        ("services", "0006_service_path_service_service_path_gin_idx"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Team',
+            name="Team",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('active', models.BooleanField(db_index=True, default=True)),
-                ('name', models.CharField(max_length=120, verbose_name='name')),
-                ('description', models.TextField(blank=True, default='', verbose_name='description')),
-                ('members', models.ManyToManyField(blank=True, related_name='teams', to='people.person', verbose_name='members')),
-                ('service', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='teams', to='services.service')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("active", models.BooleanField(db_index=True, default=True)),
+                ("name", models.CharField(max_length=120, verbose_name="name")),
+                (
+                    "description",
+                    models.TextField(blank=True, default="", verbose_name="description"),
+                ),
+                (
+                    "members",
+                    models.ManyToManyField(
+                        blank=True, related_name="teams", to="people.person", verbose_name="members"
+                    ),
+                ),
+                (
+                    "service",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="teams",
+                        to="services.service",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'team',
-                'verbose_name_plural': 'teams',
-                'ordering': ('service__name', 'name'),
-                'constraints': [models.UniqueConstraint(fields=('service', 'name'), name='u_team_service_name')],
+                "verbose_name": "team",
+                "verbose_name_plural": "teams",
+                "ordering": ("service__name", "name"),
+                "constraints": [
+                    models.UniqueConstraint(fields=("service", "name"), name="u_team_service_name")
+                ],
             },
         ),
     ]

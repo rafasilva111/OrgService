@@ -43,16 +43,24 @@ class PdfReader(BaseReader):
                 if len(text) > budget:
                     text, truncated = text[:budget], True
                 budget -= len(text)
-                info = {"width": page.rect.width, "height": page.rect.height,
-                        "rotation": page.rotation}
+                info = {
+                    "width": page.rect.width,
+                    "height": page.rect.height,
+                    "rotation": page.rotation,
+                }
                 result.pages.append(Page(number=index + 1, text=text, metadata=info))
                 texts.append(text)
                 self._tables(page, index + 1, result)
                 for image in page.get_images(full=True):
-                    result.images.append(ImageInfo(
-                        width=image[2], height=image[3], format=str(image[8] or ""),
-                        page=index + 1, metadata={"xref": image[0]},
-                    ))
+                    result.images.append(
+                        ImageInfo(
+                            width=image[2],
+                            height=image[3],
+                            format=str(image[8] or ""),
+                            page=index + 1,
+                            metadata={"xref": image[0]},
+                        )
+                    )
                 if ocr is not None and len(text.strip()) < MIN_TEXT_CHARS:
                     from file_reader_service.processors.image import pdf_page_image
 

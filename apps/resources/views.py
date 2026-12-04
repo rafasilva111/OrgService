@@ -144,7 +144,12 @@ class ResourceTypeChoiceView(BreadcrumbsMixin, CreatePermissionMixin, TemplateVi
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["type_cards"] = [
-            (rtype.label, icon, description, reverse("resources:create_type", args=[rtype.value.lower()]))
+            (
+                rtype.label,
+                icon,
+                description,
+                reverse("resources:create_type", args=[rtype.value.lower()]),
+            )
             for rtype, icon, description in RESOURCE_TYPE_CARDS
         ]
         return ctx

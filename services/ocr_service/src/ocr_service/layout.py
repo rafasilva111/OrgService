@@ -24,7 +24,7 @@ from difflib import SequenceMatcher
 from ocr_service.contracts import OCRObservation
 from ocr_service.validators import compact
 
-LABEL_THRESHOLD = 0.8      # fuzzy score for an observation to be a printed label (below)
+LABEL_THRESHOLD = 0.8  # fuzzy score for an observation to be a printed label (below)
 
 
 def label_score(text: str, label: str) -> float:
@@ -40,7 +40,7 @@ def label_score(text: str, label: str) -> float:
     best = 0.0
     for size in {len(label) - 1, len(label), len(label) + 1}:
         for i in range(max(1, len(text) - size + 1)):
-            best = max(best, SequenceMatcher(None, text[i:i + size], label).ratio())
+            best = max(best, SequenceMatcher(None, text[i : i + size], label).ratio())
     return best
 
 
@@ -77,8 +77,7 @@ class Box:
 
     def cut(self, left: float, right: float) -> str:
         """The characters whose estimated centre lies in [left, right)."""
-        return "".join(c for i, c in enumerate(self.obs.text)
-                       if left <= self.char_x(i) < right)
+        return "".join(c for i, c in enumerate(self.obs.text) if left <= self.char_x(i) < right)
 
 
 # -- below: the value under its label ------------------------------------------------
@@ -101,8 +100,11 @@ class Page:
     def __init__(self, boxes: list[Box], label_sets: list[tuple[str, ...]]):
         self.boxes = boxes
         self.is_label = {
-            id(b): any(label_score(b.key, lbl) >= LABEL_THRESHOLD
-                       for labels in label_sets for lbl in labels)
+            id(b): any(
+                label_score(b.key, lbl) >= LABEL_THRESHOLD
+                for labels in label_sets
+                for lbl in labels
+            )
             for b in boxes
         }
 
@@ -117,14 +119,21 @@ class Page:
         for _s, b in sorted(scored, key=lambda sb: sb[1].y0):
             if b is best:
                 continue
-            near = (abs(b.y0 - max(g.y1 for g in group)) < best.h
-                    or abs(min(g.y0 for g in group) - b.y1) < best.h)
+            near = (
+                abs(b.y0 - max(g.y1 for g in group)) < best.h
+                or abs(min(g.y0 for g in group) - b.y1) < best.h
+            )
             if near and b.x0 < best.x1 and best.x0 < b.x1:
                 group.append(b)
         return group, score
 
-    def read(self, labels: tuple[str, ...], parse: Callable[[str], Parsed],
-             multiline: bool = False, loose_form: float = 0.6) -> tuple[Read | None, str]:
+    def read(
+        self,
+        labels: tuple[str, ...],
+        parse: Callable[[str], Parsed],
+        multiline: bool = False,
+        loose_form: float = 0.6,
+    ) -> tuple[Read | None, str]:
         found = self.anchor(labels)
         if not found:
             return None, "label not found"
@@ -133,13 +142,21 @@ class Page:
         line_h = primary.h
         top = max(b.y1 for b in group) - 0.5 * line_h
         left = min(b.x0 for b in group) - line_h
-        right = min((b.x0 for b in self.boxes
-                     if self.is_label[id(b)] and b.x0 > primary.x0 + line_h
-                     and b.same_row(primary)), default=float("inf"))
+        right = min(
+            (
+                b.x0
+                for b in self.boxes
+                if self.is_label[id(b)] and b.x0 > primary.x0 + line_h and b.same_row(primary)
+            ),
+            default=float("inf"),
+        )
 
         below = sorted(
-            (b for b in self.boxes
-             if b.y0 >= top and b.x1 > left and b.x0 < right and b not in group),
+            (
+                b
+                for b in self.boxes
+                if b.y0 >= top and b.x1 > left and b.x0 < right and b not in group
+            ),
             key=lambda b: b.y0,
         )
         lines: list[list[Box]] = []
@@ -163,8 +180,7 @@ class Page:
 
         used = [b for line in lines for b in line]
         text = "\n".join(
-            " ".join(t for t in (b.cut(left, right) for b in sorted(line, key=lambda b: b.x0))
-                     if t)
+            " ".join(t for t in (b.cut(left, right) for b in sorted(line, key=lambda b: b.x0)) if t)
             for line in lines
         )
         parsed = parse(text.replace("\n", " "))
@@ -172,8 +188,9 @@ class Page:
             return None, "the text below the label has not the expected form"
         value, well_formed = parsed
         warnings = [] if well_formed else ["the value has not the expected form"]
-        confidence = (min(b.obs.confidence for b in used) * score
-                      * (1.0 if well_formed else loose_form))
+        confidence = (
+            min(b.obs.confidence for b in used) * score * (1.0 if well_formed else loose_form)
+        )
         return Read(value, round(confidence, 3), [b.obs.id for b in used], warnings), ""
 
 
@@ -192,15 +209,15 @@ def _edit_window(text: str, label: str, max_err: int) -> tuple[int, int, int] | 
     """Best approximate occurrence of ``label`` in ``text`` (Sellers' algorithm):
     ``(start, end, edits)`` or ``None`` above ``max_err`` edits."""
     n = len(text)
-    prev = [0] * (n + 1)          # edits, empty label matches anywhere
+    prev = [0] * (n + 1)  # edits, empty label matches anywhere
     prev_start = list(range(n + 1))
     for i, lc in enumerate(label, start=1):
         cur = [i] + [0] * n
         cur_start = [0] + [0] * n
         for j in range(1, n + 1):
             sub = prev[j - 1] + (text[j - 1] != lc)
-            dele = prev[j] + 1        # label char missing in text
-            ins = cur[j - 1] + 1      # extra char in text
+            dele = prev[j] + 1  # label char missing in text
+            ins = cur[j - 1] + 1  # extra char in text
             if sub <= dele and sub <= ins:
                 cur[j], cur_start[j] = sub, prev_start[j - 1]
             elif dele <= ins:
@@ -209,8 +226,7 @@ def _edit_window(text: str, label: str, max_err: int) -> tuple[int, int, int] | 
                 cur[j], cur_start[j] = ins, cur_start[j - 1]
         prev, prev_start = cur, cur_start
     m = len(label)
-    best = min(range(1, n + 1), key=lambda j: (prev[j], abs(j - prev_start[j] - m)),
-               default=None)
+    best = min(range(1, n + 1), key=lambda j: (prev[j], abs(j - prev_start[j] - m)), default=None)
     if best is None or prev[best] > max_err:
         return None
     return prev_start[best], best, prev[best]
@@ -232,8 +248,8 @@ def _max_edits(n: int, at_box_start: bool = True) -> int:
 
 @dataclass
 class Hit:
-    key: str            # the rule's label key (or «§section» for a section heading)
-    start: int          # offsets in the line's text
+    key: str  # the rule's label key (or «§section» for a section heading)
+    start: int  # offsets in the line's text
     end: int
     score: float
     exact: bool
@@ -244,7 +260,7 @@ class Line:
     page: int
     boxes: list[Box]
     text: str
-    char_box: list[int]          # index in ``boxes`` of each character (-1: separator)
+    char_box: list[int]  # index in ``boxes`` of each character (-1: separator)
     section: str | None = None
     hits: list[Hit] = field(default_factory=list)
 
@@ -278,14 +294,19 @@ class Line:
 
     @property
     def box_starts(self) -> frozenset[int]:
-        return frozenset(i for i, k in enumerate(self.char_box)
-                         if k >= 0 and (i == 0 or self.char_box[i - 1] != k))
+        return frozenset(
+            i
+            for i, k in enumerate(self.char_box)
+            if k >= 0 and (i == 0 or self.char_box[i - 1] != k)
+        )
 
     def next_hit(self, after: int, skip: str = "") -> int:
         """Offset of the first label starting at or after ``after`` (else the
         end); labels with key ``skip`` don't count."""
-        return min((h.start for h in self.hits if h.start >= after and h.key != skip),
-                   default=len(self.text))
+        return min(
+            (h.start for h in self.hits if h.start >= after and h.key != skip),
+            default=len(self.text),
+        )
 
     def box_has_label_before(self, i: int) -> bool:
         """Character ``i`` is in a box that has a label before it: it belongs to
@@ -322,8 +343,9 @@ def build_lines(observations: Iterable[OCRObservation]) -> list[Line]:
     return lines
 
 
-def locate(text: str, labels: dict[str, tuple[str, ...]],
-           box_starts: frozenset[int] = frozenset({0})) -> list[Hit]:
+def locate(
+    text: str, labels: dict[str, tuple[str, ...]], box_starts: frozenset[int] = frozenset({0})
+) -> list[Hit]:
     """Every label of ``labels`` ({key: compacted variants}) found in ``text``,
     without overlaps: the longest match first (a short label inside a longer
     one gives way). ``box_starts``: offsets where an OCR box begins."""
@@ -336,7 +358,7 @@ def locate(text: str, labels: dict[str, tuple[str, ...]],
     cmp = "".join(cmp_chars)
     if not cmp:
         return []
-    grams = {cmp[i:i + 3] for i in range(len(cmp) - 2)}
+    grams = {cmp[i : i + 3] for i in range(len(cmp) - 2)}
     found: list[tuple[Hit, int, int]] = []
     for key, variants in labels.items():
         for label in variants:
@@ -348,7 +370,7 @@ def locate(text: str, labels: dict[str, tuple[str, ...]],
                 if n >= 5 or _bounded(folded, s, e):
                     found.append((Hit(key, s, e, 1.0, True), start, start + n))
                 start = cmp.find(label, start + 1)
-            if exact or n < 5 or not any(label[i:i + 3] in grams for i in range(n - 2)):
+            if exact or n < 5 or not any(label[i : i + 3] in grams for i in range(n - 2)):
                 continue
             window = _edit_window(cmp, label, _max_edits(n))
             if window:
@@ -356,17 +378,24 @@ def locate(text: str, labels: dict[str, tuple[str, ...]],
                 at_start = any(index[cs] - 2 <= b <= index[cs] for b in box_starts)
                 # A short label only read approximately must end in «:» («Morada:»,
                 # not «Moradia»).
-                colon = folded[index[ce - 1] + 1:].lstrip()[:1] == ":"
+                colon = folded[index[ce - 1] + 1 :].lstrip()[:1] == ":"
                 if ce > cs and edits <= _max_edits(n, at_start) and (n >= 8 or colon):
-                    found.append((Hit(key, index[cs], index[ce - 1] + 1, 1 - edits / n, False),
-                                  cs, ce))
+                    found.append(
+                        (Hit(key, index[cs], index[ce - 1] + 1, 1 - edits / n, False), cs, ce)
+                    )
     # An approximate reading never cuts through another label printed as is
     # («SEPULTAMENTO/CREMAÇÃO» read over «SEPULTAMENTO DECLARAN|TE»); a short
     # label lying wholly inside it still gives way, as below.
     exact = [(h.key, cs, ce) for h, cs, ce in found if h.exact]
-    found = [f for f in found if f[0].exact or not any(
-        key != f[0].key and cs < f[2] and f[1] < ce and not (f[1] <= cs and ce <= f[2])
-        for key, cs, ce in exact)]
+    found = [
+        f
+        for f in found
+        if f[0].exact
+        or not any(
+            key != f[0].key and cs < f[2] and f[1] < ce and not (f[1] <= cs and ce <= f[2])
+            for key, cs, ce in exact
+        )
+    ]
     found.sort(key=lambda f: ((f[2] - f[1]) * f[0].score, f[0].exact), reverse=True)
     taken: list[tuple[int, int]] = []
     hits = []
@@ -413,8 +442,12 @@ class Document:
     """Every page of a document as lines, split into its sections, with the
     labels of each section located on each line."""
 
-    def __init__(self, observations: Iterable[OCRObservation], sections: list[Section],
-                 labels: dict[str | None, dict[str, tuple[str, ...]]]):
+    def __init__(
+        self,
+        observations: Iterable[OCRObservation],
+        sections: list[Section],
+        labels: dict[str | None, dict[str, tuple[str, ...]]],
+    ):
         """
         Args:
             observations: The OCR output.
@@ -432,8 +465,8 @@ class Document:
             # printed twice, «ÁREAS (em m²)», opens the next section each time).
             for i in range(pos + 1, len(sections)):
                 if sections[i].headings and any(
-                        h.start <= 2 for h in locate(line.text, {"h": sections[i].headings},
-                                                     starts)):
+                    h.start <= 2 for h in locate(line.text, {"h": sections[i].headings}, starts)
+                ):
                     pos, current = i, sections[i].name
                     break
             line.section = current
@@ -485,8 +518,12 @@ class Document:
     def _read_labelled(self, rule) -> tuple[Read | None, str]:
         """The label printed as is wins over one only similar (OCR noise) that
         comes earlier: «Moradia» is not «Morada:»."""
-        hits = [(line, hit) for line in self.lines_in(rule.section) for hit in line.hits
-                if hit.key == rule.key]
+        hits = [
+            (line, hit)
+            for line in self.lines_in(rule.section)
+            for hit in line.hits
+            if hit.key == rule.key
+        ]
         exact = [lh for lh in hits if lh[1].exact]
         for group in (exact, [lh for lh in hits if not lh[1].exact]):
             if len(group) > rule.occurrence:
@@ -495,9 +532,9 @@ class Document:
         return None, "label not found"
 
     def _value_at(self, rule, line: Line, hit: Hit) -> tuple[Read | None, str]:
-        after_n = bool(re.search(r"N$", compact(line.text[hit.start:hit.end])))
+        after_n = bool(re.search(r"N$", compact(line.text[hit.start : hit.end])))
         end = line.next_hit(hit.end, rule.key)
-        raw = line.text[hit.end:end]
+        raw = line.text[hit.end : end]
         used: list[Box] = line.ids(hit.start, end)
         value = clean(raw, after_n)
         last = line
@@ -537,8 +574,11 @@ class Document:
             # Half a line height short of the next label: a value printed right
             # under it belongs to its column, not to this one.
             right = line.x_of(following[0].start) - line.h / 2 if following else float("inf")
-            inside = [i for i in range(len(nxt.text))
-                      if nxt.char_box[i] >= 0 and left <= nxt.x_of(i) < right]
+            inside = [
+                i
+                for i in range(len(nxt.text))
+                if nxt.char_box[i] >= 0 and left <= nxt.x_of(i) < right
+            ]
             if not inside:
                 return "", []
             start, stop = inside[0], inside[-1] + 1
@@ -582,8 +622,12 @@ class Document:
         if parsed is None:
             return None
         value, well_formed = parsed
-        confidence = (min((b.obs.confidence for b in used), default=0.0) * score
-                      * (1.0 if well_formed else 0.6))
+        confidence = (
+            min((b.obs.confidence for b in used), default=0.0)
+            * score
+            * (1.0 if well_formed else 0.6)
+        )
         warnings = [] if well_formed else ["the value has not the expected form"]
-        return Read(value, round(confidence, 3), list(dict.fromkeys(b.obs.id for b in used)),
-                    warnings)
+        return Read(
+            value, round(confidence, 3), list(dict.fromkeys(b.obs.id for b in used)), warnings
+        )

@@ -614,8 +614,12 @@ def test_calendar_shows_recurring_requests_not_schedule_dates(
     _recurring_request(ctx["cleaning"].service, "Other service", date(2026, 12, 2))
     _recurring_request(ctx["outside"], "Outside", date(2026, 12, 2))
     ServiceOffering.objects.create(  # a schedule without requests: not shown
-        name="No request yet", service=ctx["cemetery"], status=OfferingStatus.ACTIVE,
-        on_schedule=True, recurrence_start=date(2000, 1, 1), recurrence_frequency="DAILY",
+        name="No request yet",
+        service=ctx["cemetery"],
+        status=OfferingStatus.ACTIVE,
+        on_schedule=True,
+        recurrence_start=date(2000, 1, 1),
+        recurrence_frequency="DAILY",
     )
     url = reverse("offerings:calendar_events")
     params = {"start": "2026-12-01T00:00:00+00:00", "end": "2026-12-04T00:00:00+00:00"}
@@ -657,8 +661,12 @@ def test_calendar_appointments_are_scoped_and_filtered(ctx, make_role, make_memb
 
     mine = appointment(subject, "Mine")
     AppointmentParticipant.objects.create(appointment=mine, person=person)
-    appointment(subject, "Team", starts_at=datetime(2026, 11, 30, 12, tzinfo=UTC),
-                ends_at=datetime(2026, 12, 2, 12, tzinfo=UTC))
+    appointment(
+        subject,
+        "Team",
+        starts_at=datetime(2026, 11, 30, 12, tzinfo=UTC),
+        ends_at=datetime(2026, 12, 2, 12, tzinfo=UTC),
+    )
     appointment(subject, "Created", created_by=person)
     appointment(subject, "At end", starts_at=datetime(2026, 12, 4, tzinfo=UTC))
     appointment(other_service, "Other service")
@@ -681,7 +689,8 @@ def test_calendar_appointments_are_scoped_and_filtered(ctx, make_role, make_memb
     recurring = next(event for event in team if event["title"] == "Recurring")
     assert recurring["extendedProps"]["pill"] == pill_class("RECURRING")
     assert {event["title"] for event in client.get(url, {**params, "scope": "mine"}).json()} == {
-        "Mine", "Created"
+        "Mine",
+        "Created",
     }
     assert client.get(url, {**params, "scope": "invalid"}).status_code == 400
     page = client.get(reverse("offerings:calendar")).content.decode()
@@ -704,7 +713,8 @@ def test_calendar_shows_only_request_appointments_and_task_assignment(
     client = ctx["client"]
     person = Person.objects.get(user_id=client.session["_auth_user_id"])
     make_membership(
-        person, org_tree["parish_a"],
+        person,
+        org_tree["parish_a"],
         make_role(permissions=["request.view", "incident.view", "problem.view", "change.view"]),
     )
     service = ctx["cemetery"]
@@ -715,14 +725,21 @@ def test_calendar_shows_only_request_appointments_and_task_assignment(
         (Change.objects.create(service=service, title="Change"), "changes:detail"),
     )
     for subject, _route in subjects:
-        Appointment.objects.create(subject=subject, title=subject.title,
-                                   starts_at=datetime(2026, 12, 2, 10, tzinfo=UTC))
+        Appointment.objects.create(
+            subject=subject, title=subject.title, starts_at=datetime(2026, 12, 2, 10, tzinfo=UTC)
+        )
     offering = ServiceOffering.objects.create(service=service, name="Assigned offering")
     step = OfferingStep.objects.create(offering=offering, code="work", name="Work", order=1)
     execution = OfferingExecution.objects.create(offering=offering, subject=subjects[0][0])
-    task = OfferingTask.objects.create(execution=execution, step=step, title="Work", assigned_to=person)
-    Appointment.objects.create(subject=subjects[0][0], task=task, title="Assigned",
-                               starts_at=datetime(2026, 12, 2, 11, tzinfo=UTC))
+    task = OfferingTask.objects.create(
+        execution=execution, step=step, title="Work", assigned_to=person
+    )
+    Appointment.objects.create(
+        subject=subjects[0][0],
+        task=task,
+        title="Assigned",
+        starts_at=datetime(2026, 12, 2, 11, tzinfo=UTC),
+    )
     session = client.session
     session["service_context"] = {"pk": service.pk, "role": ctx["role"].code}
     session.save()
@@ -738,9 +755,7 @@ def test_calendar_shows_only_request_appointments_and_task_assignment(
     ]
 
 
-def test_calendar_event_sla_duration_and_range_overlap(
-    ctx, make_role, make_membership, org_tree
-):
+def test_calendar_event_sla_duration_and_range_overlap(ctx, make_role, make_membership, org_tree):
     from datetime import date
 
     _grant_request_view(ctx, make_role, make_membership, org_tree)

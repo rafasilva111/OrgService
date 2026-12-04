@@ -69,9 +69,25 @@ def cc_number_valid(value: str | None) -> bool:
 # -- dates ----------------------------------------------------------------------
 
 _MONTHS = {
-    "JAN": 1, "FEV": 2, "FEB": 2, "MAR": 3, "ABR": 4, "APR": 4, "MAI": 5, "MAY": 5,
-    "JUN": 6, "JUL": 7, "AGO": 8, "AUG": 8, "SET": 9, "SEP": 9, "OUT": 10, "OCT": 10,
-    "NOV": 11, "DEZ": 12, "DEC": 12,
+    "JAN": 1,
+    "FEV": 2,
+    "FEB": 2,
+    "MAR": 3,
+    "ABR": 4,
+    "APR": 4,
+    "MAI": 5,
+    "MAY": 5,
+    "JUN": 6,
+    "JUL": 7,
+    "AGO": 8,
+    "AUG": 8,
+    "SET": 9,
+    "SEP": 9,
+    "OUT": 10,
+    "OCT": 10,
+    "NOV": 11,
+    "DEZ": 12,
+    "DEC": 12,
 }
 
 
@@ -152,7 +168,7 @@ def parse_mrz(text: str, *, today: date | None = None) -> MRZResult | None:
             surname, given = _mrz_names(names)
             return MRZResult(
                 kind="TD1",
-                lines=td1[i:i + 3],
+                lines=td1[i : i + 3],
                 document_number=number.replace("<", "") or None,
                 document_number_valid=_check(number, number_check),
                 birth_date=_iso(_mrz_date(birth, expiry=False, today=today)),

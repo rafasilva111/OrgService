@@ -5,26 +5,43 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('people', '0004_person_home_organization'),
-        ('requests', '0014_status_follow_task'),
+        ("people", "0004_person_home_organization"),
+        ("requests", "0014_status_follow_task"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='appointment',
-            name='approved_at',
-            field=models.DateTimeField(blank=True, null=True, verbose_name='approved at'),
+            model_name="appointment",
+            name="approved_at",
+            field=models.DateTimeField(blank=True, null=True, verbose_name="approved at"),
         ),
         migrations.AddField(
-            model_name='appointment',
-            name='approved_by',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='people.person', verbose_name='approved by'),
+            model_name="appointment",
+            name="approved_by",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="+",
+                to="people.person",
+                verbose_name="approved by",
+            ),
         ),
         migrations.AlterField(
-            model_name='appointment',
-            name='status',
-            field=models.CharField(choices=[('PENDING_APPROVAL', 'Awaiting approval'), ('SCHEDULED', 'Scheduled'), ('IN_PROGRESS', 'In progress'), ('DONE', 'Done'), ('CANCELLED', 'Cancelled')], default='SCHEDULED', max_length=16, verbose_name='status'),
+            model_name="appointment",
+            name="status",
+            field=models.CharField(
+                choices=[
+                    ("PENDING_APPROVAL", "Awaiting approval"),
+                    ("SCHEDULED", "Scheduled"),
+                    ("IN_PROGRESS", "In progress"),
+                    ("DONE", "Done"),
+                    ("CANCELLED", "Cancelled"),
+                ],
+                default="SCHEDULED",
+                max_length=16,
+                verbose_name="status",
+            ),
         ),
     ]

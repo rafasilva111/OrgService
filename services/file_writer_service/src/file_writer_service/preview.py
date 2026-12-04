@@ -14,8 +14,13 @@ from pathlib import Path
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
-_ALIGN = {"center": "center", "right": "right", "end": "right", "both": "justify",
-          "distribute": "justify"}
+_ALIGN = {
+    "center": "center",
+    "right": "right",
+    "end": "right",
+    "both": "justify",
+    "distribute": "justify",
+}
 
 
 def docx_to_html(source: str | Path | bytes) -> str:

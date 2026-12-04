@@ -15,8 +15,17 @@ HEAD_BYTES = 8192
 # Text formats that may legitimately be read as one another (a ``.log`` that
 # is plain text, a ``.md`` without markup…): no mismatch warning between them.
 _TEXT_FAMILY = {"text", "markdown", "log", "csv"}
-_EMAIL_HEADERS = (b"from:", b"received:", b"return-path:", b"message-id:", b"mime-version:",
-                  b"delivered-to:", b"subject:", b"to:", b"date:")
+_EMAIL_HEADERS = (
+    b"from:",
+    b"received:",
+    b"return-path:",
+    b"message-id:",
+    b"mime-version:",
+    b"delivered-to:",
+    b"subject:",
+    b"to:",
+    b"date:",
+)
 
 
 @dataclass
@@ -131,7 +140,9 @@ class FileDetector:
         lower = stripped[:200].lower()
         if lower.startswith(("<!doctype html", "<html")):
             return "html"
-        if lower.startswith("<?xml") or (stripped.startswith("<") and stripped.rstrip().endswith(">")):
+        if lower.startswith("<?xml") or (
+            stripped.startswith("<") and stripped.rstrip().endswith(">")
+        ):
             return "html" if "<html" in lower else "xml"
         if stripped.startswith(("{", "[")):
             import json
@@ -142,7 +153,9 @@ class FileDetector:
             except ValueError:
                 pass  # may be truncated at HEAD_BYTES; still JSON-looking
             return "json"
-        first_lines = [ln.strip().lower().encode() for ln in stripped.splitlines()[:5] if ln.strip()]
+        first_lines = [
+            ln.strip().lower().encode() for ln in stripped.splitlines()[:5] if ln.strip()
+        ]
         if first_lines and sum(ln.startswith(_EMAIL_HEADERS) for ln in first_lines) >= 2:
             return "eml"
         if stripped.startswith("---") or stripped.startswith("%YAML"):

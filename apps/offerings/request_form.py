@@ -57,9 +57,7 @@ def parse_form_definition(raw):
     if not isinstance(data, list):
         return [], {-1: [_("The request form could not be read.")]}
     if len(data) > MAX_FORM_QUESTIONS:
-        return [], {
-            -1: [_("A form can have at most %(n)d questions.") % {"n": MAX_FORM_QUESTIONS}]
-        }
+        return [], {-1: [_("A form can have at most %(n)d questions.") % {"n": MAX_FORM_QUESTIONS}]}
     specs, errors, taken = [], {}, set()
     for index, item in enumerate(data):
         item = item if isinstance(item, dict) else {}

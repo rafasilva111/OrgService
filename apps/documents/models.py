@@ -104,9 +104,7 @@ class FieldValidator(models.TextChoices):
 class DocumentField(models.Model):
     """A field to read from a document type («Nome do falecido»)."""
 
-    document_type = models.ForeignKey(
-        DocumentType, on_delete=models.CASCADE, related_name="fields"
-    )
+    document_type = models.ForeignKey(DocumentType, on_delete=models.CASCADE, related_name="fields")
     code = models.SlugField(_("code"), max_length=64)
     label = models.CharField(
         _("label"), max_length=128, help_text=_("As printed on the document, before its value.")
@@ -126,26 +124,37 @@ class DocumentField(models.Model):
         _("printed labels"),
         default=list,
         blank=True,
-        help_text=_("Every way the label is printed, e.g. «Local do óbito», «Local de falecimento»."),
+        help_text=_(
+            "Every way the label is printed, e.g. «Local do óbito», «Local de falecimento»."
+        ),
     )
     position = models.CharField(
-        _("value position"), max_length=16, choices=ValuePosition.choices,
+        _("value position"),
+        max_length=16,
+        choices=ValuePosition.choices,
         default=ValuePosition.AFTER,
     )
     anchor = models.CharField(
-        _("text before the value"), max_length=128, blank=True, default="",
+        _("text before the value"),
+        max_length=128,
+        blank=True,
+        default="",
         help_text=_("For values with no label: the text printed on the line before them."),
     )
     value_format = models.CharField(
         _("format"), max_length=16, choices=ValueFormat.choices, default=ValueFormat.TEXT
     )
     occurrence = models.PositiveSmallIntegerField(
-        _("occurrence of the label"), default=1,
-        help_text=_("Which printed occurrence holds the value: 2 when the label is also "
-                    "printed in a heading before it."),
+        _("occurrence of the label"),
+        default=1,
+        help_text=_(
+            "Which printed occurrence holds the value: 2 when the label is also "
+            "printed in a heading before it."
+        ),
     )
     multiline = models.BooleanField(
-        _("continues on the next lines"), default=False,
+        _("continues on the next lines"),
+        default=False,
         help_text=_("The value goes on over the following lines (an address, notes)."),
     )
 

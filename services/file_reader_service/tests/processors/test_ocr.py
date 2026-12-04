@@ -13,8 +13,9 @@ def test_ocr_reads_rendered_text(tmp_path):
     from PIL import Image, ImageDraw, ImageFont
 
     image = Image.new("RGB", (900, 200), "white")
-    ImageDraw.Draw(image).text((20, 60), "FILE READER 2026", fill="black",
-                               font=ImageFont.load_default(size=60))
+    ImageDraw.Draw(image).text(
+        (20, 60), "FILE READER 2026", fill="black", font=ImageFont.load_default(size=60)
+    )
     path = tmp_path / "t.png"
     image.save(path)
     result = FileReader.read(path, ocr=True)

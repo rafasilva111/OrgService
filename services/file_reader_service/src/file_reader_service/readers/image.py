@@ -37,20 +37,34 @@ class ImageReader(BaseReader):
         image = open_image(path, context.limits)
         with image:
             frames = getattr(image, "n_frames", 1)
-            meta = {k: v for k, v in image.info.items()
-                    if isinstance(v, (int, float, str, tuple)) and k not in ("exif", "icc_profile")}
+            meta = {
+                k: v
+                for k, v in image.info.items()
+                if isinstance(v, (int, float, str, tuple)) and k not in ("exif", "icc_profile")
+            }
             if "dpi" in meta:
                 meta["dpi"] = tuple(round(float(d), 1) for d in meta["dpi"])
             exif = _exif(image)
-            result.images.append(ImageInfo(
-                width=image.width, height=image.height, mode=image.mode,
-                format=image.format or "", frames=frames,
-                metadata={**meta, **({"exif": exif} if exif else {})},
-            ))
-            result.metadata.update({
-                "width": image.width, "height": image.height, "mode": image.mode,
-                "format": image.format, "frames": frames, "animated": frames > 1,
-            })
+            result.images.append(
+                ImageInfo(
+                    width=image.width,
+                    height=image.height,
+                    mode=image.mode,
+                    format=image.format or "",
+                    frames=frames,
+                    metadata={**meta, **({"exif": exif} if exif else {})},
+                )
+            )
+            result.metadata.update(
+                {
+                    "width": image.width,
+                    "height": image.height,
+                    "mode": image.mode,
+                    "format": image.format,
+                    "frames": frames,
+                    "animated": frames > 1,
+                }
+            )
             if context.ocr:
                 from file_reader_service.processors.ocr import OcrProcessor
 

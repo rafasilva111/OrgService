@@ -733,13 +733,15 @@ def pause_form(context, task):
 
 #: Explanations from ocr_service that are always true with OCR only (no vision
 #: reading, no MRZ outside identity cards): not shown.
-OCR_NOISE = frozenset({
-    "only one reading found a value",
-    "this document has no machine-readable zone",
-    "no machine-readable zone found",
-    "no machine-readable zone to prove the date",
-    "the MRZ does not carry this field: one reading only",
-})
+OCR_NOISE = frozenset(
+    {
+        "only one reading found a value",
+        "this document has no machine-readable zone",
+        "no machine-readable zone found",
+        "no machine-readable zone to prove the date",
+        "the MRZ does not carry this field: one reading only",
+    }
+)
 
 
 @register.filter
@@ -765,17 +767,24 @@ def current_reading(doc) -> dict:
     ]
     attachment = (
         RequestAttachment.objects.filter(pk=doc.get("attachment"))
-        .select_related("current_version").first()
-        if doc.get("attachment") else None
+        .select_related("current_version")
+        .first()
+        if doc.get("attachment")
+        else None
     )
     version = attachment.current_version if attachment else None
     reading = (
         version.readings.exclude(fields=[]).order_by("-created_at", "-pk").first()
-        if version else None
+        if version
+        else None
     )
     if reading is not None and reading.pk != doc.get("reading"):
-        doc.update(reading=reading.pk, fields=reading.fields, ocr=reading.ocr,
-                   ocr_confidence=reading.ocr_confidence)
+        doc.update(
+            reading=reading.pk,
+            fields=reading.fields,
+            ocr=reading.ocr,
+            ocr_confidence=reading.ocr_confidence,
+        )
     return doc
 
 
@@ -785,7 +794,8 @@ def step_form_rows(task) -> list[dict]:
     from apps.offerings.functions.fill_form import value_rows
 
     return (
-        value_rows(task, include_empty=True) if task is not None and getattr(task, "pk", None)
+        value_rows(task, include_empty=True)
+        if task is not None and getattr(task, "pk", None)
         else []
     )
 
@@ -805,8 +815,13 @@ def task_result(task) -> dict:
     if function is None or not function.manual:
         return result
     if awaiting_validation(task):
-        return {**result, "function": task.step.function, "ok": True, "awaits_person": True,
-                "summary": str(function.waiting_summary)}
+        return {
+            **result,
+            "function": task.step.function,
+            "ok": True,
+            "awaits_person": True,
+            "summary": str(function.waiting_summary),
+        }
     if result.get("values") is not None:  # filled in before results carried ``function``
         from apps.offerings.functions.fill_form import FILLED_SUMMARY
 

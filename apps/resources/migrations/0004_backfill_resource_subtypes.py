@@ -19,16 +19,20 @@ def backfill(apps, schema_editor):
     for rtype, model_name in DIRECT_TYPES.items():
         model = apps.get_model("resources", model_name)
         have = model.objects.values("pk")
-        for pk in Resource.objects.filter(resource_type=rtype).exclude(pk__in=have).values_list(
-            "pk", flat=True
+        for pk in (
+            Resource.objects.filter(resource_type=rtype)
+            .exclude(pk__in=have)
+            .values_list("pk", flat=True)
         ):
             model(resource_ptr_id=pk).save_base(raw=True)
 
     for rtype, model_name in ASSET_TYPES.items():
         model = apps.get_model("resources", model_name)
         have = model.objects.values("pk")
-        for pk in Resource.objects.filter(resource_type=rtype).exclude(pk__in=have).values_list(
-            "pk", flat=True
+        for pk in (
+            Resource.objects.filter(resource_type=rtype)
+            .exclude(pk__in=have)
+            .values_list("pk", flat=True)
         ):
             if not Asset.objects.filter(pk=pk).exists():
                 Asset(resource_ptr_id=pk).save_base(raw=True)

@@ -33,7 +33,6 @@ class DocumentTemplateView(LoginRequiredMixin, View):
         return FileResponse(path.open("rb"), as_attachment=True, filename=f"{code}.docx")
 
 
-
 # ----------------------------------------------------------------- catalogue
 VIEW, MANAGE = "offering.view", "document.manage"
 
@@ -58,9 +57,7 @@ class DocumentTypeListView(BreadcrumbsMixin, PermissionRequiredMixin, TableView)
                 "machine_readable",
                 _("Read automatically"),
                 sortable=True,
-                filter=Filter(
-                    FilterKind.CHOICE, choices=[("True", _("Yes")), ("False", _("No"))]
-                ),
+                filter=Filter(FilterKind.CHOICE, choices=[("True", _("Yes")), ("False", _("No"))]),
                 template="partials/bool.html",
             ),
             Column("field_count", _("Fields"), sortable=True),
@@ -134,7 +131,9 @@ class DocumentTypeDetailView(BreadcrumbsMixin, PermissionRequiredMixin, Template
             questions=OfferingFormField.objects.filter(
                 document_type=doc_type,
                 offering__service__in=visible_services(self.request.user),
-            ).select_related("offering__service").order_by("offering__name", "-offering__version"),
+            )
+            .select_related("offering__service")
+            .order_by("offering__name", "-offering__version"),
             latest=latest,
             can_manage=can_manage(self.request.user),
             sample_form=kwargs.get("sample_form") or SampleForm(),
@@ -207,9 +206,7 @@ class DocumentTypeEditView(BreadcrumbsMixin, PermissionRequiredMixin, TemplateVi
     def post(self, request, *args, **kwargs):
         form, formset = self.forms(request.POST)
         if not (form.is_valid() and formset.is_valid()):
-            return self.render_to_response(
-                self.get_context_data(forms=(form, formset)), status=400
-            )
+            return self.render_to_response(self.get_context_data(forms=(form, formset)), status=400)
         with transaction.atomic():
             doc_type = form.save()
             formset.instance = doc_type

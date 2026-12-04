@@ -45,7 +45,10 @@ class RequestEditView(LoginRequiredMixin, View):
         from apps.requests.views import visible_requests
 
         self.req = get_object_or_404(
-            visible_requests(request.user).select_related("offering__service", "service__organization"), pk=pk
+            visible_requests(request.user).select_related(
+                "offering__service", "service__organization"
+            ),
+            pk=pk,
         )
         self.can_edit_fields = can_edit(request.user, self.req)
         self.can_change_offering = can_change_offering(request.user, self.req)

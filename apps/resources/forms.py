@@ -38,8 +38,7 @@ class ResourceBaseForm(forms.ModelForm):
 
     details_title = _("Details")
 
-    def __init__(self, *args, user=None, context_service=None, context_organization=None,
-                 **kwargs):
+    def __init__(self, *args, user=None, context_service=None, context_organization=None, **kwargs):
         super().__init__(*args, **kwargs)
         if getattr(user, "is_superuser", False):
             orgs = Organization.objects.all()
@@ -69,9 +68,7 @@ class ResourceBaseForm(forms.ModelForm):
                 pk=context_service.organization_id
             )
             self._lock("organization", context_service.organization, locked)
-        elif context_organization is not None and orgs.filter(
-            pk=context_organization.pk
-        ).exists():
+        elif context_organization is not None and orgs.filter(pk=context_organization.pk).exists():
             self._lock("organization", context_organization, locked)
             self.fields["service"].queryset = services.filter(organization=context_organization)
 

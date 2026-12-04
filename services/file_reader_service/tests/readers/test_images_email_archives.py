@@ -16,6 +16,7 @@ from file_reader_service import (
 
 # --- images -------------------------------------------------------------------
 
+
 @needs["PIL"]
 def test_image_metadata(make_image):
     result = FileReader.read(make_image("p.png", "PNG", (40, 30)))
@@ -63,6 +64,7 @@ def test_ocr_without_rapidocr_says_so(make_image, monkeypatch):
 
 # --- email --------------------------------------------------------------------
 
+
 def make_eml(tmp_path, *, html=False, attachments=()):
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = "a@x.pt", "b@y.pt", "Escritura"
@@ -97,6 +99,7 @@ def test_eml_html_body_and_recursive_attachment(tmp_path):
 
 
 # --- archives -----------------------------------------------------------------
+
 
 def make_zip(tmp_path, members, name="a.zip", compression=zipfile.ZIP_DEFLATED):
     path = tmp_path / name

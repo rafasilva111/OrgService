@@ -29,8 +29,11 @@ def test_the_card_follows_the_appointments(world, django_capture_on_commit_callb
 
     now = timezone.now()
     later = Appointment.objects.create(
-        subject=flow["request"], task=task, title="Visita",
-        starts_at=now + timedelta(days=2), ends_at=now + timedelta(days=2, hours=1),
+        subject=flow["request"],
+        task=task,
+        title="Visita",
+        starts_at=now + timedelta(days=2),
+        ends_at=now + timedelta(days=2, hours=1),
     )
     card = _card(task)
     assert card.summary.startswith("Scheduled for ") and card.count == "1"
@@ -67,13 +70,17 @@ def test_appointment_badges_use_the_status_colours_of_requests_and_tasks(world):
     now = timezone.now()
     rows = {
         status: Appointment.objects.create(
-            subject=flow["request"], title=status, status=status,
-            starts_at=now, ends_at=now + timedelta(hours=1),
+            subject=flow["request"],
+            title=status,
+            status=status,
+            starts_at=now,
+            ends_at=now + timedelta(hours=1),
         )
         for status in ("SCHEDULED", "IN_PROGRESS", "DONE", "CANCELLED")
     }
-    pause = Appointment.objects.create(subject=flow["request"], title="Pausa", starts_at=now,
-                                       kind=Appointment.Kind.PAUSE)
+    pause = Appointment.objects.create(
+        subject=flow["request"], title="Pausa", starts_at=now, kind=Appointment.Kind.PAUSE
+    )
     assert {s: a.colour_key for s, a in rows.items()} == {s: s for s in rows}
     assert pause.colour_key == "WAITING"
     html = render_to_string("requests/_appointments.html", {"appointments": list(rows.values())})

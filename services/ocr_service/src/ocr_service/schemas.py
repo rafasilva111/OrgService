@@ -44,18 +44,18 @@ GROUP_OF = {
 class Position(StrEnum):
     """Where a field's value is printed, relative to its label."""
 
-    AFTER = "after"            # after the label on its line, else under it (its column)
-    BELOW = "below"            # the whole line under the label
+    AFTER = "after"  # after the label on its line, else under it (its column)
+    BELOW = "below"  # the whole line under the label
     AFTER_TEXT = "after_text"  # no label: the line printed after a text («CERTIDÃO DE ÓBITO»)
 
 
 class ValueFormat(StrEnum):
     TEXT = "text"
-    DATE = "date"              # 14/08/2024, 2024-08-14
+    DATE = "date"  # 14/08/2024, 2024-08-14
     DATE_PARTS = "date_parts"  # day, month and year in separate cells after the label
     NUMBER = "number"
-    NIF = "nif"                # 9 digits
-    TIME = "time"              # 06:45, 6h45
+    NIF = "nif"  # 9 digits
+    TIME = "time"  # 06:45, 6h45
 
 
 class FieldLayout(BaseModel):

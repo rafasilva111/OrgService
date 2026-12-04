@@ -805,9 +805,7 @@ def test_request_detail_shows_steps_and_allows_current_task_action(flow, client)
     assert f'name="next" value="{url}"' in body
     # Nobody holds it yet: there is no «Start», and starting is refused.
     assert 'value="start"' not in body
-    client.post(
-        reverse("offerings:task_action", args=[task.pk]), {"action": "start", "next": url}
-    )
+    client.post(reverse("offerings:task_action", args=[task.pk]), {"action": "start", "next": url})
     task.refresh_from_db()
     assert task.status == TaskStatus.PENDING
     client.post(
@@ -1506,22 +1504,13 @@ def test_notification_read_is_person_scoped(flow, client, make_user, make_person
     other = make_user()
     make_person(other)
     client.force_login(other)
+    assert client.post(reverse("notifications:read", args=[notification.pk])).status_code == 404
     assert (
-        client.post(reverse("notifications:read", args=[notification.pk])).status_code
-        == 404
-    )
-    assert (
-        "Your request is ready."
-        not in client.get(reverse("notifications:list")).content.decode()
+        "Your request is ready." not in client.get(reverse("notifications:list")).content.decode()
     )
     client.force_login(flow["user"])
-    assert (
-        "Your request is ready." in client.get(reverse("notifications:list")).content.decode()
-    )
-    assert (
-        client.post(reverse("notifications:read", args=[notification.pk])).status_code
-        == 302
-    )
+    assert "Your request is ready." in client.get(reverse("notifications:list")).content.decode()
+    assert client.post(reverse("notifications:read", args=[notification.pk])).status_code == 302
     notification.refresh_from_db()
     assert notification.read_at is not None
 
@@ -2278,9 +2267,7 @@ def test_mark_read_from_dropdown_returns_the_refreshed_panel(flow, client):
         reverse("notifications:read", args=[notification.pk]), HTTP_HX_REQUEST="true"
     )
     assert response.status_code == 200
-    assert reverse("notifications:read", args=[notification.pk]) not in (
-        response.content.decode()
-    )
+    assert reverse("notifications:read", args=[notification.pk]) not in (response.content.decode())
     notification.refresh_from_db()
     assert notification.read_at is not None
 
@@ -2322,9 +2309,7 @@ def test_task_notification_links_to_the_request_or_falls_back_to_its_execution(f
 
 # ------------------------------------------------ status change → notifications
 def _status_notifications(person):
-    return list(
-        Notification.objects.filter(recipient=person, kind="STATUS").order_by("pk")
-    )
+    return list(Notification.objects.filter(recipient=person, kind="STATUS").order_by("pk"))
 
 
 def test_status_change_notifies_the_requester_and_the_people_assigned(

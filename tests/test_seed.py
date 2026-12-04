@@ -650,11 +650,15 @@ def test_reseeding_removes_the_obsolete_notification_step(seeded):
         message="x",
     )
     OfferingTransition.objects.create(
-        offering=validate.offering, from_step=validate, to_step=old,
+        offering=validate.offering,
+        from_step=validate,
+        to_step=old,
         outcome=TransitionOutcome.FAILURE,
     )
     OfferingTransition.objects.create(
-        offering=validate.offering, from_step=old, to_step=end,
+        offering=validate.offering,
+        from_step=old,
+        to_step=end,
         outcome=TransitionOutcome.SUCCESS,
     )
     apply_step_functions(service)

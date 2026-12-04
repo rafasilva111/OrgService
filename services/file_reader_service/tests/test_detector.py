@@ -8,29 +8,35 @@ def detect(path, **kw):
     return FileDetector(**kw).detect(path)
 
 
-@pytest.mark.parametrize("name,content,fmt", [
-    ("a.txt", b"hello", "text"),
-    ("a.md", b"# Title", "markdown"),
-    ("a.log", b"2026-01-01 INFO ok", "log"),
-    ("a.json", b'{"a": 1}', "json"),
-    ("a.xml", b"<?xml version='1.0'?><r/>", "xml"),
-    ("a.yaml", b"a: 1", "yaml"),
-    ("a.csv", b"a,b\n1,2", "csv"),
-    ("a.html", b"<html><body>x</body></html>", "html"),
-])
+@pytest.mark.parametrize(
+    "name,content,fmt",
+    [
+        ("a.txt", b"hello", "text"),
+        ("a.md", b"# Title", "markdown"),
+        ("a.log", b"2026-01-01 INFO ok", "log"),
+        ("a.json", b'{"a": 1}', "json"),
+        ("a.xml", b"<?xml version='1.0'?><r/>", "xml"),
+        ("a.yaml", b"a: 1", "yaml"),
+        ("a.csv", b"a,b\n1,2", "csv"),
+        ("a.html", b"<html><body>x</body></html>", "html"),
+    ],
+)
 def test_text_formats_by_extension(tmp_path, name, content, fmt):
     path = tmp_path / name
     path.write_bytes(content)
     assert detect(path).format == fmt
 
 
-@pytest.mark.parametrize("content,fmt", [
-    (b'{"a": [1, 2]}', "json"),
-    (b"<?xml version='1.0'?><root/>", "xml"),
-    (b"<!DOCTYPE html><html></html>", "html"),
-    (b"From: a@b.pt\nTo: c@d.pt\nSubject: hi\n\nbody", "eml"),
-    (b"just words", "text"),
-])
+@pytest.mark.parametrize(
+    "content,fmt",
+    [
+        (b'{"a": [1, 2]}', "json"),
+        (b"<?xml version='1.0'?><root/>", "xml"),
+        (b"<!DOCTYPE html><html></html>", "html"),
+        (b"From: a@b.pt\nTo: c@d.pt\nSubject: hi\n\nbody", "eml"),
+        (b"just words", "text"),
+    ],
+)
 def test_text_sniffed_without_extension(tmp_path, content, fmt):
     path = tmp_path / "noext"
     path.write_bytes(content)
@@ -64,10 +70,17 @@ def test_office_containers_are_told_apart(make_docx, make_xlsx, make_pptx, tmp_p
 
 
 @needs["PIL"]
-@pytest.mark.parametrize("ext,fmt,pil", [
-    ("png", "png", "PNG"), ("jpg", "jpeg", "JPEG"), ("gif", "gif", "GIF"),
-    ("tiff", "tiff", "TIFF"), ("bmp", "bmp", "BMP"), ("webp", "webp", "WEBP"),
-])
+@pytest.mark.parametrize(
+    "ext,fmt,pil",
+    [
+        ("png", "png", "PNG"),
+        ("jpg", "jpeg", "JPEG"),
+        ("gif", "gif", "GIF"),
+        ("tiff", "tiff", "TIFF"),
+        ("bmp", "bmp", "BMP"),
+        ("webp", "webp", "WEBP"),
+    ],
+)
 def test_image_signatures(make_image, ext, fmt, pil):
     assert detect(make_image(f"x.{ext}", pil)).format == fmt
 

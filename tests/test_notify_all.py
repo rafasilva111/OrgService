@@ -27,7 +27,9 @@ def _recipients():
     return set(Notification.objects.values_list("recipient__full_name", flat=True))
 
 
-def test_everybody_who_can_sign_in_is_notified(people, monkeypatch, django_capture_on_commit_callbacks):
+def test_everybody_who_can_sign_in_is_notified(
+    people, monkeypatch, django_capture_on_commit_callbacks
+):
     pushed = []
     monkeypatch.setattr(live, "_send_to_users", lambda ids: pushed.append(set(ids)))
     with django_capture_on_commit_callbacks(execute=True):
@@ -40,7 +42,8 @@ def test_everybody_who_can_sign_in_is_notified(people, monkeypatch, django_captu
 
 
 @pytest.mark.parametrize(
-    "audience,expected", [("staff", {"Staff"}), ("citizens", {"Citizen"}), ("all", {"Staff", "Citizen"})]
+    "audience,expected",
+    [("staff", {"Staff"}), ("citizens", {"Citizen"}), ("all", {"Staff", "Citizen"})],
 )
 def test_audience_narrows_the_recipients(people, audience, expected):
     call_command("notify_all", "Olá", "--audience", audience, verbosity=0)
@@ -54,7 +57,14 @@ def test_dry_run_sends_nothing(people, capsys):
 
 
 @pytest.mark.parametrize(
-    "args", [["  "], ["x" * 1001], ["Olá", "--url", "https://evil.example/"], ["Olá", "--url", "//evil.example"], ["Olá", "--url", "dashboard"]]
+    "args",
+    [
+        ["  "],
+        ["x" * 1001],
+        ["Olá", "--url", "https://evil.example/"],
+        ["Olá", "--url", "//evil.example"],
+        ["Olá", "--url", "dashboard"],
+    ],
 )
 def test_invalid_input_is_refused(people, args):
     with pytest.raises(CommandError):

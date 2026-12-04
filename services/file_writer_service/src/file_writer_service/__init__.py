@@ -27,6 +27,20 @@ from file_writer_service.source import (  # noqa: E402
 from file_writer_service.values import PLACEHOLDER, Missing, Value  # noqa: E402
 from file_writer_service.word import Written, write_docx  # noqa: E402
 
-__all__ = ["FILTERS", "PLACEHOLDER", "Line", "Missing", "Value", "Written", "__version__", "docx_to_html",
-           "por_extenso", "template_codes", "template_lines", "template_path", "template_source",
-           "template_variables", "write_docx"]
+__all__ = [
+    "FILTERS",
+    "PLACEHOLDER",
+    "Line",
+    "Missing",
+    "Value",
+    "Written",
+    "__version__",
+    "docx_to_html",
+    "por_extenso",
+    "template_codes",
+    "template_lines",
+    "template_path",
+    "template_source",
+    "template_variables",
+    "write_docx",
+]

@@ -25,21 +25,43 @@ from apps.services.models import ServiceActor
 pytestmark = pytest.mark.django_db
 
 QUESTIONS = [
-    {"key": "sepultura", "label": "Código da sepultura", "field_type": "TEXT",
-     "required": True, "help_text": "", "options": [], "document_type_id": None},
-    {"key": "planta", "label": "Planta", "field_type": "FILE", "required": False,
-     "help_text": "", "options": [], "document_type_id": None},
+    {
+        "key": "sepultura",
+        "label": "Código da sepultura",
+        "field_type": "TEXT",
+        "required": True,
+        "help_text": "",
+        "options": [],
+        "document_type_id": None,
+    },
+    {
+        "key": "planta",
+        "label": "Planta",
+        "field_type": "FILE",
+        "required": False,
+        "help_text": "",
+        "options": [],
+        "document_type_id": None,
+    },
 ]
 
 
 @pytest.fixture
-def world(make_user, make_person, make_role, make_membership, org_tree, make_service,
-          settings, tmp_path):
+def world(
+    make_user, make_person, make_role, make_membership, org_tree, make_service, settings, tmp_path
+):
     settings.MEDIA_ROOT = tmp_path
     user = make_user()
     actor = make_person(user, name="Gestora")
-    role = make_role(permissions=["service.view", "request.view", "offering.view",
-                                  "offering.execute", "offering.manage"])
+    role = make_role(
+        permissions=[
+            "service.view",
+            "request.view",
+            "offering.view",
+            "offering.execute",
+            "offering.manage",
+        ]
+    )
     make_membership(actor, org_tree["parish_a"], role)
     service = make_service(org_tree["parish_a"], "Cemitério")
     ServiceActor.objects.create(service=service, role=role, person=actor)
@@ -49,33 +71,56 @@ def world(make_user, make_person, make_role, make_membership, org_tree, make_ser
 
 
 def make_flow(world, *, public=False, decision=False, on_error=False):
-    offering = ServiceOffering.objects.create(service=world["service"], name="Funeral",
-                                              status=OfferingStatus.ACTIVE)
-    start = OfferingStep.objects.create(offering=offering, code="start", name="Início",
-                                        step_type=StepType.START, order=10)
+    offering = ServiceOffering.objects.create(
+        service=world["service"], name="Funeral", status=OfferingStatus.ACTIVE
+    )
+    start = OfferingStep.objects.create(
+        offering=offering, code="start", name="Início", step_type=StepType.START, order=10
+    )
     form = OfferingStep.objects.create(
-        offering=offering, code="assign_grave", name="Atribuir sepultura",
-        step_type=StepType.FUNCTION, function="fill_form", order=20,
+        offering=offering,
+        code="assign_grave",
+        name="Atribuir sepultura",
+        step_type=StepType.FUNCTION,
+        function="fill_form",
+        order=20,
         function_config={"fields": QUESTIONS, "public": public, "decision": decision},
     )
-    work = OfferingStep.objects.create(offering=offering, code="work", name="Trabalho",
-                                       step_type=StepType.TASK, order=30)
-    end = OfferingStep.objects.create(offering=offering, code="end", name="Fim",
-                                      step_type=StepType.END, order=50)
+    work = OfferingStep.objects.create(
+        offering=offering, code="work", name="Trabalho", step_type=StepType.TASK, order=30
+    )
+    end = OfferingStep.objects.create(
+        offering=offering, code="end", name="Fim", step_type=StepType.END, order=50
+    )
     for a, b in ((start, form), (form, work), (work, end)):
         OfferingTransition.objects.create(offering=offering, from_step=a, to_step=b)
     fix = None
     if on_error:
-        fix = OfferingStep.objects.create(offering=offering, code="fix", name="Corrigir",
-                                          step_type=StepType.TASK, order=40, is_error_step=True)
-        OfferingTransition.objects.create(offering=offering, from_step=form, to_step=fix,
-                                          outcome=TransitionOutcome.FAILURE)
+        fix = OfferingStep.objects.create(
+            offering=offering,
+            code="fix",
+            name="Corrigir",
+            step_type=StepType.TASK,
+            order=40,
+            is_error_step=True,
+        )
+        OfferingTransition.objects.create(
+            offering=offering, from_step=form, to_step=fix, outcome=TransitionOutcome.FAILURE
+        )
         OfferingTransition.objects.create(offering=offering, from_step=fix, to_step=end)
-    req = Request.objects.create(service=world["service"], offering=offering, title="Funeral X",
-                                 requester=world["citizen"])
+    req = Request.objects.create(
+        service=world["service"], offering=offering, title="Funeral X", requester=world["citizen"]
+    )
     execution = start_request_execution(req, world["actor"])
-    return {"offering": offering, "form": form, "work": work, "fix": fix, "req": req,
-            "execution": execution, "task": execution.tasks.get(step=form)}
+    return {
+        "offering": offering,
+        "form": form,
+        "work": work,
+        "fix": fix,
+        "req": req,
+        "execution": execution,
+        "task": execution.tasks.get(step=form),
+    }
 
 
 def test_the_step_waits_for_a_person_without_any_worker(world):
@@ -126,7 +171,9 @@ def test_internal_results_are_hidden_from_the_requester(world, client):
     body = client.get(reverse("citizen:request_detail", args=[flow["req"].pk])).content.decode()
     assert "B-12" not in body
     plan = RequestAttachment.objects.get(request=flow["req"])
-    assert client.get(reverse("citizen:attachment", args=[flow["req"].pk, plan.pk])).status_code == 404
+    assert (
+        client.get(reverse("citizen:attachment", args=[flow["req"].pk, plan.pk])).status_code == 404
+    )
     assert client.get(reverse("requests:attachment", args=[plan.pk])).status_code == 404
 
 
@@ -139,7 +186,9 @@ def test_public_results_are_shown_to_the_requester(world, client):
     body = client.get(reverse("citizen:request_detail", args=[flow["req"].pk])).content.decode()
     assert "Atribuir sepultura" in body and "B-12" in body
     plan = RequestAttachment.objects.get(request=flow["req"])
-    assert client.get(reverse("citizen:attachment", args=[flow["req"].pk, plan.pk])).status_code == 200
+    assert (
+        client.get(reverse("citizen:attachment", args=[flow["req"].pk, plan.pk])).status_code == 200
+    )
 
 
 def test_approve_or_reject(world, client):
@@ -163,7 +212,8 @@ def test_values_reach_the_document_templates(world, client):
     context = request_context(flow["req"])
     assert str(context["assign_grave"]["sepultura"]) == "B-12"
     assert form_variables(flow["offering"])["assign_grave.sepultura"] == (
-        "Atribuir sepultura › Código da sepultura")
+        "Atribuir sepultura › Código da sepultura"
+    )
 
 
 def test_a_task_from_before_the_step_became_a_form_still_waits(world):
@@ -182,19 +232,33 @@ def test_a_task_from_before_the_step_became_a_form_still_waits(world):
 def test_builder_saves_the_step_form(world):
     from apps.access.models import Role
 
-    plan = [{"key": "grave", "name": "Atribuir", "function": "fill_form",
-             "config": {"fields": [{"label": "Código", "field_type": "TEXT", "required": True}],
-                        "public": True, "decision": False}}]
-    result = builder.parse_definition(json.dumps(plan), roles=Role.objects.all(),
-                                      offerings=ServiceOffering.objects.none(),
-                                      own_service_id=world["service"].pk)
+    plan = [
+        {
+            "key": "grave",
+            "name": "Atribuir",
+            "function": "fill_form",
+            "config": {
+                "fields": [{"label": "Código", "field_type": "TEXT", "required": True}],
+                "public": True,
+                "decision": False,
+            },
+        }
+    ]
+    result = builder.parse_definition(
+        json.dumps(plan),
+        roles=Role.objects.all(),
+        offerings=ServiceOffering.objects.none(),
+        own_service_id=world["service"].pk,
+    )
     assert result.ok, result.step_errors
     config = result.steps[0].config
     assert config["public"] is True and config["fields"][0]["key"] == "codigo"
     empty = builder.parse_definition(
         json.dumps([{"key": "g", "name": "G", "function": "fill_form", "config": {}}]),
-        roles=Role.objects.all(), offerings=ServiceOffering.objects.none(),
-        own_service_id=world["service"].pk)
+        roles=Role.objects.all(),
+        offerings=ServiceOffering.objects.none(),
+        own_service_id=world["service"].pk,
+    )
     assert 0 in empty.step_errors  # a form needs at least one question
 
 
@@ -246,7 +310,7 @@ def test_help_text_sits_under_the_name_and_the_field_on_the_right(world, client)
     url = reverse("requests:task_validate", args=[flow["req"].pk, flow["task"].pk])
     body = client.get(url).content.decode()
     row = body.split("data-step-form-fields", 1)[1].split('name="q_sepultura"', 1)[0]
-    assert "Código da sepultura" in row and 'data-help>Ex.: Talhão B, n.º 12</p>' in row
+    assert "Código da sepultura" in row and "data-help>Ex.: Talhão B, n.º 12</p>" in row
     assert row.count("<label") == 1  # the field itself carries no second label
     detail = client.get(reverse("requests:detail", args=[flow["req"].pk])).content.decode()
     assert "Ex.: Talhão B, n.º 12" in detail  # also under the name on the task card

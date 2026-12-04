@@ -15,11 +15,11 @@ class ExtractionSource(StrEnum):
 
 
 class FieldStatus(StrEnum):
-    AGREEMENT = "agreement"    # both readings give the same value
-    CONFLICT = "conflict"      # different values
-    MISSING = "missing"        # neither found it
-    PARTIAL = "partial"        # only one found it
-    AMBIGUOUS = "ambiguous"    # same value but a reading flagged it
+    AGREEMENT = "agreement"  # both readings give the same value
+    CONFLICT = "conflict"  # different values
+    MISSING = "missing"  # neither found it
+    PARTIAL = "partial"  # only one found it
+    AMBIGUOUS = "ambiguous"  # same value but a reading flagged it
 
 
 class Decision(StrEnum):

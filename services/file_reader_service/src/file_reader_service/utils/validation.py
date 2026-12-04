@@ -71,8 +71,7 @@ def check_archive_totals(entries, limits: Limits) -> None:
     compressed = sum(e[2] or 0 for e in entries)
     if compressed and total / compressed > limits.max_compression_ratio and total > MB:
         raise SecurityError(
-            f"Archive compression ratio {total / compressed:.0f}:1 looks like a "
-            "decompression bomb."
+            f"Archive compression ratio {total / compressed:.0f}:1 looks like a decompression bomb."
         )
 
 

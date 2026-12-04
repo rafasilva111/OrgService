@@ -23,11 +23,13 @@ UNRAR_HINT = "install 'unrar' (or 'unar'/'bsdtar') to extract RAR members"
 
 def _listing(result: FileResult, entries) -> None:
     """``entries``: ``[(name, size, compressed)]`` of files (no folders)."""
-    result.metadata.update({
-        "entries": [{"name": n, "size": s, "compressed_size": c} for n, s, c in entries],
-        "file_count": len(entries),
-        "total_size": sum(e[1] for e in entries),
-    })
+    result.metadata.update(
+        {
+            "entries": [{"name": n, "size": s, "compressed_size": c} for n, s, c in entries],
+            "file_count": len(entries),
+            "total_size": sum(e[1] for e in entries),
+        }
+    )
     result.content = "\n".join(n for n, _s, _c in entries)
 
 
@@ -57,8 +59,7 @@ class ZipReader(BaseReader):
             raise CorruptedFile(f"Not a valid ZIP: {exc}") from exc
         with archive:
             infos = [i for i in archive.infolist() if not i.is_dir()]
-            entries = [(check_member_name(i.filename), i.file_size, i.compress_size)
-                       for i in infos]
+            entries = [(check_member_name(i.filename), i.file_size, i.compress_size) for i in infos]
             check_archive_totals(entries, context.limits)
             if any(i.flag_bits & 0x1 for i in infos):
                 result.metadata["encrypted"] = True
@@ -93,8 +94,9 @@ class SevenZipReader(BaseReader):
             raise CorruptedFile(f"Not a valid 7z archive: {exc}") from exc
         with archive:
             infos = [i for i in archive.list() if not i.is_directory]
-            entries = [(check_member_name(i.filename), i.uncompressed or 0, i.compressed)
-                       for i in infos]
+            entries = [
+                (check_member_name(i.filename), i.uncompressed or 0, i.compressed) for i in infos
+            ]
             check_archive_totals(entries, context.limits)
             if archive.needs_password():
                 result.metadata["encrypted"] = True
@@ -133,8 +135,7 @@ class RarReader(BaseReader):
             raise CorruptedFile(f"Not a valid RAR archive: {exc}") from exc
         with archive:
             infos = [i for i in archive.infolist() if not i.is_dir()]
-            entries = [(check_member_name(i.filename), i.file_size, i.compress_size)
-                       for i in infos]
+            entries = [(check_member_name(i.filename), i.file_size, i.compress_size) for i in infos]
             check_archive_totals(entries, context.limits)
             if archive.needs_password():
                 result.metadata["encrypted"] = True

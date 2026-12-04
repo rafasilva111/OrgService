@@ -35,7 +35,8 @@ def states(inspection):
 @needs["fitz"]
 def test_pdf_with_text_passes_every_check():
     inspection = FileReader.inspect_bytes(
-        pdf_bytes("A perfectly readable paragraph of text."), "a.pdf", accepted_formats=DOCS)
+        pdf_bytes("A perfectly readable paragraph of text."), "a.pdf", accepted_formats=DOCS
+    )
     inspection.finish_text(required=True, ocr_available=False)
     assert states(inspection) == {"readable": OK, "format": OK, "text": OK}
     assert inspection.state == OK and not inspection.needs_ocr
@@ -54,8 +55,7 @@ def test_blank_pdf_is_a_problem_and_needs_no_ocr():
 @needs["fitz"]
 @needs["PIL"]
 def test_scan_needs_ocr_then_takes_its_text():
-    inspection = FileReader.inspect_bytes(pdf_bytes(image=True), "scan.pdf",
-                                          accepted_formats=DOCS)
+    inspection = FileReader.inspect_bytes(pdf_bytes(image=True), "scan.pdf", accepted_formats=DOCS)
     assert inspection.needs_ocr and inspection.state == OK
     inspection.set_text("Text read by an OCR from the scanned page.", ocr=True)
     inspection.finish_text(required=True, ocr_available=True)
@@ -66,8 +66,9 @@ def test_scan_needs_ocr_then_takes_its_text():
 @needs["PIL"]
 def test_scan_without_text_cannot_be_confirmed_only_when_text_is_required():
     for required, expected in ((True, UNVERIFIED), (False, None)):
-        inspection = FileReader.inspect_bytes(pdf_bytes(image=True), "scan.pdf",
-                                              accepted_formats=DOCS)
+        inspection = FileReader.inspect_bytes(
+            pdf_bytes(image=True), "scan.pdf", accepted_formats=DOCS
+        )
         inspection.finish_text(required=required, ocr_available=False)
         assert states(inspection).get("text") == expected
 
@@ -75,8 +76,7 @@ def test_scan_without_text_cannot_be_confirmed_only_when_text_is_required():
 @needs["fitz"]
 @needs["PIL"]
 def test_ocr_failure_is_recorded_once():
-    inspection = FileReader.inspect_bytes(pdf_bytes(image=True), "scan.pdf",
-                                          accepted_formats=DOCS)
+    inspection = FileReader.inspect_bytes(pdf_bytes(image=True), "scan.pdf", accepted_formats=DOCS)
     inspection.ocr_failed("service down")
     inspection.finish_text(required=True, ocr_available=True)
     texts = [c for c in inspection.checks if c.code == "text"]
@@ -85,8 +85,9 @@ def test_ocr_failure_is_recorded_once():
 
 
 def test_format_not_accepted_and_extension_mismatch():
-    inspection = FileReader.inspect_bytes(b"just some plain text\n", "notes.txt",
-                                          accepted_formats=DOCS)
+    inspection = FileReader.inspect_bytes(
+        b"just some plain text\n", "notes.txt", accepted_formats=DOCS
+    )
     assert states(inspection)["format"] == PROBLEM
     assert inspection.checks[-1].params == {"format": inspection.format}
     assert not inspection.needs_ocr
@@ -94,8 +95,9 @@ def test_format_not_accepted_and_extension_mismatch():
 
 @needs["fitz"]
 def test_pdf_named_as_an_image_is_a_mismatch():
-    inspection = FileReader.inspect_bytes(pdf_bytes("Some readable text in here."), "photo.png",
-                                          accepted_formats=DOCS)
+    inspection = FileReader.inspect_bytes(
+        pdf_bytes("Some readable text in here."), "photo.png", accepted_formats=DOCS
+    )
     check = next(c for c in inspection.checks if c.code == "format")
     assert check.state == PROBLEM and "content is" in check.message
 
@@ -111,5 +113,8 @@ def test_callers_add_their_own_checks():
     inspection.add("type", PROBLEM, "Does not look like %(doc)s.", doc="an ID card")
     assert inspection.state == PROBLEM
     assert inspection.to_dict()["checks"][-1] == {
-        "code": "type", "state": PROBLEM, "message": "Does not look like %(doc)s.",
-        "params": {"doc": "an ID card"}}
+        "code": "type",
+        "state": PROBLEM,
+        "message": "Does not look like %(doc)s.",
+        "params": {"doc": "an ID card"},
+    }

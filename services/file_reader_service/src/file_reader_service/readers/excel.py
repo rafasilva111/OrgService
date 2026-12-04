@@ -44,9 +44,10 @@ def _sheets_to_result(result: FileResult, sheets, context: ReadContext) -> None:
         counts[name] = len(rows)
         if truncated:
             result.warnings.append(f"Sheet {name!r}: only the first {len(rows)} rows were read.")
-        texts.append(f"# {name}\n" + "\n".join(
-            "\t".join("" if v is None else str(v) for v in r) for r in rows
-        ))
+        texts.append(
+            f"# {name}\n"
+            + "\n".join("\t".join("" if v is None else str(v) for v in r) for r in rows)
+        )
     result.content = "\n\n".join(texts)[: context.limits.max_text_chars]
     result.metadata.update({"sheets": list(counts), "rows_per_sheet": counts})
 
@@ -73,9 +74,12 @@ class XlsxReader(BaseReader):
                 context,
             )
             props = workbook.properties
-            meta = {"title": props.title, "creator": props.creator,
-                    "created": props.created.isoformat() if props.created else None,
-                    "modified": props.modified.isoformat() if props.modified else None}
+            meta = {
+                "title": props.title,
+                "creator": props.creator,
+                "created": props.created.isoformat() if props.created else None,
+                "modified": props.modified.isoformat() if props.modified else None,
+            }
             result.metadata.update({k: v for k, v in meta.items() if v})
         finally:
             workbook.close()
@@ -112,8 +116,9 @@ class XlsReader(BaseReader):
 
         try:
             _sheets_to_result(
-                result, ((s.name, rows(s)) for s in (book.sheet_by_index(i)
-                                                     for i in range(book.nsheets))), context
+                result,
+                ((s.name, rows(s)) for s in (book.sheet_by_index(i) for i in range(book.nsheets))),
+                context,
             )
         finally:
             book.release_resources()

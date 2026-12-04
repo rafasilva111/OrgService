@@ -1,9 +1,9 @@
 """Print a ``.docx`` template's Jinja source, or its variables.
 
-    python -m file_writer_service                       # the templates shipped
-    python -m file_writer_service minuta_compra_venda   # its Jinja source
-    python -m file_writer_service --variables minuta_compra_venda
-    python -m file_writer_service path/to/other.docx
+python -m file_writer_service                       # the templates shipped
+python -m file_writer_service minuta_compra_venda   # its Jinja source
+python -m file_writer_service --variables minuta_compra_venda
+python -m file_writer_service path/to/other.docx
 """
 
 import argparse
@@ -14,7 +14,9 @@ from file_writer_service.source import template_lines, template_variables
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(prog="file_writer_service", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="file_writer_service", description=__doc__.splitlines()[0]
+    )
     parser.add_argument("template", nargs="?", help="a template code, or a .docx path")
     parser.add_argument("--variables", action="store_true", help="list the variables only")
     args = parser.parse_args(argv)

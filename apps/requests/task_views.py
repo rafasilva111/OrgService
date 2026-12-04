@@ -695,9 +695,7 @@ class AppointmentActionView(LoginRequiredMixin, View):
         from apps.requests import appointments
         from apps.requests.models import Appointment
 
-        appointment = get_object_or_404(
-            Appointment.objects.select_related("task__step"), pk=pk
-        )
+        appointment = get_object_or_404(Appointment.objects.select_related("task__step"), pk=pk)
         done = {
             "edit": _("Appointment updated."),
             "reschedule": _("Appointment rescheduled."),

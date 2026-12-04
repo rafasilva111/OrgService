@@ -45,8 +45,9 @@ def test_json(tmp_path):
 
 def test_structured_files_are_never_parsed_partially(tmp_path):
     with pytest.raises(FileTooLarge):
-        FileReader.read(write(tmp_path, "d.json", '{"a": "' + "x" * 50 + '"}'),
-                        limits=Limits(max_text_chars=10))
+        FileReader.read(
+            write(tmp_path, "d.json", '{"a": "' + "x" * 50 + '"}'), limits=Limits(max_text_chars=10)
+        )
 
 
 def test_yaml_is_safe_and_multi_document(tmp_path):
@@ -57,24 +58,26 @@ def test_yaml_is_safe_and_multi_document(tmp_path):
 
 
 def test_xml_text_and_root(tmp_path):
-    result = FileReader.read(write(tmp_path, "x.xml",
-                                   '<?xml version="1.0"?><r xmlns="urn:x"><a>one</a><b>two</b></r>'))
+    result = FileReader.read(
+        write(tmp_path, "x.xml", '<?xml version="1.0"?><r xmlns="urn:x"><a>one</a><b>two</b></r>')
+    )
     assert result.content == "one two"
     assert result.metadata["root"] == "r" and result.metadata["namespaces"] == {"": "urn:x"}
 
 
 def test_xml_external_entities_are_not_expanded(tmp_path):
     secret = write(tmp_path, "secret.txt", "TOP-SECRET")
-    xxe = (f'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file://{secret}">]>'
-           "<r>&x;</r>")
+    xxe = f'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY x SYSTEM "file://{secret}">]><r>&x;</r>'
     result = FileReader.read(write(tmp_path, "xxe.xml", xxe))
     assert "TOP-SECRET" not in result.content
 
 
 def test_xml_billion_laughs_is_harmless(tmp_path):
-    lol = ('<?xml version="1.0"?><!DOCTYPE l [<!ENTITY a "aaaaaaaaaa">'
-           '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">'
-           ']><l>&c;</l>')
+    lol = (
+        '<?xml version="1.0"?><!DOCTYPE l [<!ENTITY a "aaaaaaaaaa">'
+        '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">'
+        "]><l>&c;</l>"
+    )
     result = FileReader.read(write(tmp_path, "lol.xml", lol))
     assert len(result.content) < 1000
 

@@ -19,7 +19,7 @@ from ocr_service.schemas import FieldSpec
 from ocr_service.validators import compact, parse_date, plain
 
 CODE = "documento_identificacao"
-SCHEMA_THRESHOLD = 0.85    # fuzzy score for a schema label to name a card field
+SCHEMA_THRESHOLD = 0.85  # fuzzy score for a schema label to name a card field
 
 
 # -- value parsers: text under the label → (value, has the expected form) ------
@@ -41,6 +41,7 @@ def _digits(n: int) -> Callable[[str], Parsed]:
             return exact[0], True
         longest = max(runs, key=len, default="")
         return (longest, False) if len(longest) >= n - 2 else None
+
     return parse
 
 
@@ -92,45 +93,100 @@ def any_text(text: str) -> Parsed:
 @dataclass(frozen=True)
 class CardField:
     key: str
-    codes: tuple[str, ...]      # schema field codes that mean this field
-    labels: tuple[str, ...]     # printed labels, compacted (and synonyms for the schema)
+    codes: tuple[str, ...]  # schema field codes that mean this field
+    labels: tuple[str, ...]  # printed labels, compacted (and synonyms for the schema)
     parse: Callable[[str], Parsed]
-    compare: str = "text"       # text | name | date | code
+    compare: str = "text"  # text | name | date | code
     multiline: bool = False
-    mrz: str | None = None      # attribute of the MRZ reading
+    mrz: str | None = None  # attribute of the MRZ reading
     derive_from: str | None = None  # card field to fall back on when the label is missing
 
 
 CC_FIELDS: tuple[CardField, ...] = (
-    CardField("surname", ("apelidos", "apelido", "surname", "sobrenome"),
-              ("APELIDOS", "APELIDO", "SURNAME"), _name, "name", True, "surname"),
-    CardField("given_names", ("nomes", "nome_proprio", "nomes_proprios", "given_names"),
-              ("NOMES", "GIVENNAMES", "GIVENNAME", "NOMEPROPRIO"), _name, "name", True,
-              "given_names"),
+    CardField(
+        "surname",
+        ("apelidos", "apelido", "surname", "sobrenome"),
+        ("APELIDOS", "APELIDO", "SURNAME"),
+        _name,
+        "name",
+        True,
+        "surname",
+    ),
+    CardField(
+        "given_names",
+        ("nomes", "nome_proprio", "nomes_proprios", "given_names"),
+        ("NOMES", "GIVENNAMES", "GIVENNAME", "NOMEPROPRIO"),
+        _name,
+        "name",
+        True,
+        "given_names",
+    ),
     CardField("sex", ("sexo", "sex"), ("SEXO",), _sex, mrz="sex"),
     CardField("height", ("altura", "height"), ("ALTURA", "HEIGHT"), _height),
-    CardField("nationality", ("nacionalidade", "nationality"),
-              ("NACIONALIDADE", "NATIONALITY"), _country, mrz="nationality"),
-    CardField("birth_date", ("data_nascimento", "data_de_nascimento", "birth_date",
-                             "date_of_birth"),
-              ("DATADENASCIMENTO", "DATEOFBIRTH"), _date, "date", mrz="birth_date"),
-    CardField("document_number", ("n_identificacao", "numero_documento", "n_documento",
-                                  "document_number", "numero_cc"),
-              ("NDOCUMENTO", "DOCUMENTNO", "NUMERODODOCUMENTO", "NDODOCUMENTO"),
-              _cc_number, "code", mrz="document_number"),
-    CardField("expiry_date", ("validade", "data_validade", "data_de_validade", "expiry_date"),
-              ("DATADEVALIDADE", "EXPIRYDATE", "VALIDADE"), _date, "date", mrz="expiry_date"),
-    CardField("civil_id", ("n_id_civil", "numero_identificacao_civil", "civil_id"),
-              ("IDCIVIL", "CIVILIDNO", "IDENTIFICACAOCIVIL"), _civil_id, "code",
-              mrz="civil_id", derive_from="document_number"),
-    CardField("parents", ("filiacao", "parents"), ("FILIACAO", "PARENTS"), _parents,
-              multiline=True),
-    CardField("nif", ("nif", "n_identificacao_fiscal", "tax_id"),
-              ("IDENTIFICACAOFISCAL", "TAXID", "TAXNO"), _digits(9), "code"),
-    CardField("niss", ("niss", "n_seguranca_social", "social_security_number"),
-              ("SEGURANCASOCIAL", "SOCIALSECURITY"), _digits(11), "code"),
-    CardField("health_number", ("n_utente_saude", "utente_saude", "n_sns", "health_number"),
-              ("UTENTESAUDE", "UTENTEDESAUDE", "HEALTHID", "HEALTHNO"), _digits(9), "code"),
+    CardField(
+        "nationality",
+        ("nacionalidade", "nationality"),
+        ("NACIONALIDADE", "NATIONALITY"),
+        _country,
+        mrz="nationality",
+    ),
+    CardField(
+        "birth_date",
+        ("data_nascimento", "data_de_nascimento", "birth_date", "date_of_birth"),
+        ("DATADENASCIMENTO", "DATEOFBIRTH"),
+        _date,
+        "date",
+        mrz="birth_date",
+    ),
+    CardField(
+        "document_number",
+        ("n_identificacao", "numero_documento", "n_documento", "document_number", "numero_cc"),
+        ("NDOCUMENTO", "DOCUMENTNO", "NUMERODODOCUMENTO", "NDODOCUMENTO"),
+        _cc_number,
+        "code",
+        mrz="document_number",
+    ),
+    CardField(
+        "expiry_date",
+        ("validade", "data_validade", "data_de_validade", "expiry_date"),
+        ("DATADEVALIDADE", "EXPIRYDATE", "VALIDADE"),
+        _date,
+        "date",
+        mrz="expiry_date",
+    ),
+    CardField(
+        "civil_id",
+        ("n_id_civil", "numero_identificacao_civil", "civil_id"),
+        ("IDCIVIL", "CIVILIDNO", "IDENTIFICACAOCIVIL"),
+        _civil_id,
+        "code",
+        mrz="civil_id",
+        derive_from="document_number",
+    ),
+    CardField(
+        "parents", ("filiacao", "parents"), ("FILIACAO", "PARENTS"), _parents, multiline=True
+    ),
+    CardField(
+        "nif",
+        ("nif", "n_identificacao_fiscal", "tax_id"),
+        ("IDENTIFICACAOFISCAL", "TAXID", "TAXNO"),
+        _digits(9),
+        "code",
+    ),
+    CardField(
+        "niss",
+        ("niss", "n_seguranca_social", "social_security_number"),
+        ("SEGURANCASOCIAL", "SOCIALSECURITY"),
+        _digits(11),
+        "code",
+    ),
+    CardField(
+        "health_number",
+        ("n_utente_saude", "utente_saude", "n_sns", "health_number"),
+        ("UTENTESAUDE", "UTENTEDESAUDE", "HEALTHID", "HEALTHNO"),
+        _digits(9),
+        "code",
+    ),
 )
 BY_KEY = {f.key: f for f in CC_FIELDS}
 
@@ -161,6 +217,7 @@ def generic_card(spec: FieldSpec) -> CardField:
 
 def mrz_values(mrz: MRZResult) -> dict[str, tuple[str | None, bool]]:
     """{card key: (value in the VIZ format, protected by a valid check digit)}."""
+
     def dmy(iso):
         return f"{iso[8:10]} {iso[5:7]} {iso[0:4]}" if iso else None
 

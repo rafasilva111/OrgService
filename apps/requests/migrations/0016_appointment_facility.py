@@ -5,16 +5,22 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('requests', '0015_appointment_approval'),
-        ('resources', '0004_backfill_resource_subtypes'),
+        ("requests", "0015_appointment_approval"),
+        ("resources", "0004_backfill_resource_subtypes"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='appointment',
-            name='facility',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='appointments', to='resources.facility', verbose_name='building'),
+            model_name="appointment",
+            name="facility",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="appointments",
+                to="resources.facility",
+                verbose_name="building",
+            ),
         ),
     ]

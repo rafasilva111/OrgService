@@ -30,8 +30,11 @@ class ExtractorClient:
     def extract(self, data: bytes, filename: str, document_type=None) -> dict:
         """The report for one file. Without a document type (or with a type that
         has no fields) only the OCR runs."""
-        schema = (document_type.extraction_schema() if document_type is not None
-                  else {"code": "unknown", "fields": []})
+        schema = (
+            document_type.extraction_schema()
+            if document_type is not None
+            else {"code": "unknown", "fields": []}
+        )
         return self._extract(data, filename, schema)
 
     def ocr(self, data: bytes, filename: str) -> dict:

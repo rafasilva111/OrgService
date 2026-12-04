@@ -35,8 +35,12 @@ class TextReader(BaseReader):
         text, encoding, truncated = read_text_file(path, context)
         result.content = text
         result.metadata.update(
-            {"encoding": encoding, "lines": text.count("\n") + (1 if text else 0),
-             "characters": len(text), "truncated": truncated}
+            {
+                "encoding": encoding,
+                "lines": text.count("\n") + (1 if text else 0),
+                "characters": len(text),
+                "truncated": truncated,
+            }
         )
         if truncated:
             result.warnings.append(f"Text truncated to {len(text)} characters.")

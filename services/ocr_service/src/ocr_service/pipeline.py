@@ -22,8 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 class ExtractionPipeline:
-    def __init__(self, *, processor: DocumentProcessor | None = None,
-                 ocr: OCRExtractor | None = None):
+    def __init__(
+        self, *, processor: DocumentProcessor | None = None, ocr: OCRExtractor | None = None
+    ):
         self.processor = processor or DocumentProcessor()
         self.ocr = ocr or OCRExtractor()
 
@@ -36,8 +37,9 @@ class ExtractionPipeline:
             try:
                 yield
             finally:
-                timings.append(StageTiming(stage=name,
-                                           seconds=round(time.perf_counter() - started, 3)))
+                timings.append(
+                    StageTiming(stage=name, seconds=round(time.perf_counter() - started, 3))
+                )
 
         with stage(StageName.PREPROCESS):
             document = self.processor.prepare(data, filename)
@@ -59,13 +61,18 @@ class ExtractionPipeline:
         if not schema.fields:
             return report  # OCR only
         with stage(StageName.FIELD_READER):
-            report.ocr_extraction, report.mrz_extraction, report.fields = (
-                OCRFieldReader().read(schema, ocr, report.mrz))
+            report.ocr_extraction, report.mrz_extraction, report.fields = OCRFieldReader().read(
+                schema, ocr, report.mrz
+            )
         with stage(StageName.DECISION):
             report.decision = DecisionEngine().decide(schema, report.fields, report.mrz)
-        logger.info("document %s: %s (%d fields, %d accepted)", schema.code,
-                    report.decision.value, len(report.fields),
-                    sum(1 for f in report.fields if not f.requires_human_confirmation))
+        logger.info(
+            "document %s: %s (%d fields, %d accepted)",
+            schema.code,
+            report.decision.value,
+            len(report.fields),
+            sum(1 for f in report.fields if not f.requires_human_confirmation),
+        )
         return report
 
 

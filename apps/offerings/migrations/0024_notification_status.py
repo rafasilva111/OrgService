@@ -4,20 +4,30 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('offerings', '0023_alter_offeringtask_status'),
+        ("offerings", "0023_alter_offeringtask_status"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='notification',
-            name='status',
-            field=models.CharField(blank=True, default='', max_length=16, verbose_name='status'),
+            model_name="notification",
+            name="status",
+            field=models.CharField(blank=True, default="", max_length=16, verbose_name="status"),
         ),
         migrations.AlterField(
-            model_name='notification',
-            name='kind',
-            field=models.CharField(choices=[('MESSAGE', 'Message'), ('NEW', 'New item in your service'), ('ASSIGNED', 'Assigned to you'), ('RECEIVED', 'Received'), ('STATUS', 'Status changed')], default='MESSAGE', max_length=16, verbose_name='kind'),
+            model_name="notification",
+            name="kind",
+            field=models.CharField(
+                choices=[
+                    ("MESSAGE", "Message"),
+                    ("NEW", "New item in your service"),
+                    ("ASSIGNED", "Assigned to you"),
+                    ("RECEIVED", "Received"),
+                    ("STATUS", "Status changed"),
+                ],
+                default="MESSAGE",
+                max_length=16,
+                verbose_name="kind",
+            ),
         ),
     ]

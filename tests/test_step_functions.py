@@ -166,8 +166,7 @@ def make_flow(world, function, *, on_error=True, role=None):
     request = Request.objects.create(
         service=world["service"], offering=offering, title="Example", requester=world["actor"]
     )
-    return {"offering": offering, "auto": auto, "work": work, "review": review,
-            "request": request}
+    return {"offering": offering, "auto": auto, "work": work, "review": review, "request": request}
 
 
 def start(world, flow, capture):
@@ -199,8 +198,9 @@ def test_failure_follows_the_error_branch(world, django_capture_on_commit_callba
     assert execution.tasks.get(step=flow["auto"]).result["ok"] is False
 
 
-@pytest.mark.parametrize("function,on_error", [("test_fail", False), ("test_blocked", True),
-                                               ("test_crash", False)])
+@pytest.mark.parametrize(
+    "function,on_error", [("test_fail", False), ("test_blocked", True), ("test_crash", False)]
+)
 def test_failure_without_branch_or_blocked_waits_for_a_manager(
     world, function, on_error, django_capture_on_commit_callbacks
 ):
@@ -238,9 +238,7 @@ def test_running_twice_is_harmless(world, django_capture_on_commit_callbacks):
     assert len(CALLS) == before
 
 
-def test_awaiting_a_person_then_completed_by_the_group(
-    world, django_capture_on_commit_callbacks
-):
+def test_awaiting_a_person_then_completed_by_the_group(world, django_capture_on_commit_callbacks):
     flow = make_flow(world, "test_awaits")
     execution = start(world, flow, django_capture_on_commit_callbacks)
     task = execution.tasks.get(step=flow["auto"])
@@ -269,9 +267,7 @@ def test_outsiders_cannot_complete_a_waiting_function(
         complete_validation(task.pk, make_user())
 
 
-def test_restart_an_earlier_step_resets_what_came_after(
-    world, django_capture_on_commit_callbacks
-):
+def test_restart_an_earlier_step_resets_what_came_after(world, django_capture_on_commit_callbacks):
     flow = make_flow(world, "test_ok")
     execution = start(world, flow, django_capture_on_commit_callbacks)
     first = execution.tasks.get(step=flow["auto"])
@@ -338,9 +334,7 @@ def test_error_steps_live_outside_the_main_flow(world):
     assert check.next == "work"  # the error step in between is skipped
     assert fix.next == builder.END
     assert builder.validate_graph(result.steps) == []
-    loop = _parse(
-        [{"key": "a", "name": "A"}, {"key": "b", "name": "B", "on_error": "a"}], world
-    )
+    loop = _parse([{"key": "a", "name": "A"}, {"key": "b", "name": "B", "on_error": "a"}], world)
     assert loop.ok  # rework loops back to a main step stay allowed (ADR-015)
 
 
@@ -385,20 +379,25 @@ def test_execution_page_shows_the_function_result_and_restart(
     flow = make_flow(world, "test_blocked", on_error=False)
     execution = start(world, flow, django_capture_on_commit_callbacks)
     client.force_login(world["user"])
-    body = client.get(reverse("offerings:execution_detail", args=[execution.pk]), follow=True).content.decode()
+    body = client.get(
+        reverse("offerings:execution_detail", args=[execution.pk]), follow=True
+    ).content.decode()
     assert 'data-function-result="test_blocked"' in body
     assert "Down." in body
     assert "⚙ Service down" in body
     assert 'value="restart"' in body
     assert 'value="retry"' not in body
     client.force_login(world["worker_user"])
-    body = client.get(reverse("offerings:execution_detail", args=[execution.pk]), follow=True).content.decode()
+    body = client.get(
+        reverse("offerings:execution_detail", args=[execution.pk]), follow=True
+    ).content.decode()
     assert 'value="restart"' not in body
     assert 'value="start"' not in body
 
 
-def test_queue_failure_is_recorded_and_shown(world, client, monkeypatch,
-                                             django_capture_on_commit_callbacks):
+def test_queue_failure_is_recorded_and_shown(
+    world, client, monkeypatch, django_capture_on_commit_callbacks
+):
     from django.urls import reverse
     from kombu.exceptions import OperationalError
 
@@ -414,7 +413,9 @@ def test_queue_failure_is_recorded_and_shown(world, client, monkeypatch,
     assert task.status == TaskStatus.IN_PROGRESS  # never run inline
     assert task.activities.filter(action="queue_failed").exists()
     client.force_login(world["user"])
-    body = client.get(reverse("offerings:execution_detail", args=[execution.pk]), follow=True).content.decode()
+    body = client.get(
+        reverse("offerings:execution_detail", args=[execution.pk]), follow=True
+    ).content.decode()
     assert "Not sent to the worker" in body
 
 
@@ -426,8 +427,13 @@ def test_builder_lists_functions_and_saves_a_function_step(world, client):
     assert "data-function-picker" in body
     assert '"test_awaits"' in body  # in the editor options JSON
     plan = [
-        {"key": "auto", "name": "Automático", "function": "test_awaits",
-         "config": {"title": "Olá"}, "on_error": "fix"},
+        {
+            "key": "auto",
+            "name": "Automático",
+            "function": "test_awaits",
+            "config": {"title": "Olá"},
+            "on_error": "fix",
+        },
         {"key": "fix", "name": "Corrigir", "error": True},
     ]
     response = client.post(
@@ -510,7 +516,12 @@ def _with_certificate(world, flow, doc_type, lines, settings, tmp_path):
 
 
 def test_extract_reads_the_certificate_and_waits_for_validation(
-    world, death_certificate, settings, tmp_path, client, make_user,
+    world,
+    death_certificate,
+    settings,
+    tmp_path,
+    client,
+    make_user,
     django_capture_on_commit_callbacks,
 ):
     from django.urls import reverse
@@ -519,10 +530,16 @@ def test_extract_reads_the_certificate_and_waits_for_validation(
 
     flow = make_flow(world, "extract_document_data")
     attachment = _with_certificate(
-        world, flow, death_certificate,
-        ["CERTIDÃO DE ÓBITO", "Nome do falecido: Manuel Joaquim Ferreira",
-         "Data do óbito: 12/11/2026"],
-        settings, tmp_path,
+        world,
+        flow,
+        death_certificate,
+        [
+            "CERTIDÃO DE ÓBITO",
+            "Nome do falecido: Manuel Joaquim Ferreira",
+            "Data do óbito: 12/11/2026",
+        ],
+        settings,
+        tmp_path,
     )
     execution = start(world, flow, django_capture_on_commit_callbacks)
     task = execution.tasks.get(step=flow["auto"])
@@ -542,11 +559,15 @@ def test_extract_reads_the_certificate_and_waits_for_validation(
     # Not everything validated yet: completing is refused.
     with pytest.raises(ValidationError):
         complete_validation(task.pk, world["user"])
-    answer = client.post(url, {
-        "action": "validate_all", "attachment": attachment.pk,
-        "field": ["nome_falecido", "data_obito"],
-        "value": ["Manuel Joaquim Ferreira", "12/11/2026"],
-    }).json()
+    answer = client.post(
+        url,
+        {
+            "action": "validate_all",
+            "attachment": attachment.pk,
+            "field": ["nome_falecido", "data_obito"],
+            "value": ["Manuel Joaquim Ferreira", "12/11/2026"],
+        },
+    ).json()
     assert answer["ok"] and answer["stage"] == FileStage.VALIDATED and answer["can_complete"]
     response = client.post(url, {"action": "complete"})
     assert response.status_code == 302
@@ -554,8 +575,18 @@ def test_extract_reads_the_certificate_and_waits_for_validation(
     assert execution.current_step == flow["work"]
     # Outsiders cannot see the page at all.
     client.force_login(make_user())
-    assert client.post(url, {"action": "validate", "attachment": attachment.pk,
-                             "field": "nome_falecido", "value": "X"}).status_code == 404
+    assert (
+        client.post(
+            url,
+            {
+                "action": "validate",
+                "attachment": attachment.pk,
+                "field": "nome_falecido",
+                "value": "X",
+            },
+        ).status_code
+        == 404
+    )
 
 
 def test_extract_sends_an_unreadable_document_to_the_error_branch(
@@ -593,15 +624,24 @@ def test_fill_document_writes_the_auto_and_waits_for_missing_values(
     flow["auto"].function_config = {"template": "auto_inumacao"}
     flow["auto"].save()
     attachment = _with_certificate(
-        world, flow, death_certificate,
-        ["CERTIDÃO DE ÓBITO", "Nome do falecido: Manuel Joaquim Ferreira",
-         "Data do óbito: 12/11/2026"],
-        settings, tmp_path,
+        world,
+        flow,
+        death_certificate,
+        [
+            "CERTIDÃO DE ÓBITO",
+            "Nome do falecido: Manuel Joaquim Ferreira",
+            "Data do óbito: 12/11/2026",
+        ],
+        settings,
+        tmp_path,
     )
     read_version(attachment.current_version)
     attachment.refresh_from_db()
-    validate_fields(attachment, [("nome_falecido", "Manuel Joaquim Ferreira"),
-                                 ("data_obito", "12/11/2026")], world["actor"])
+    validate_fields(
+        attachment,
+        [("nome_falecido", "Manuel Joaquim Ferreira"), ("data_obito", "12/11/2026")],
+        world["actor"],
+    )
     execution = start(world, flow, django_capture_on_commit_callbacks)
     task = execution.tasks.get(step=flow["auto"])
     assert task.status == TaskStatus.PENDING, task.result
@@ -611,7 +651,9 @@ def test_fill_document_writes_the_auto_and_waits_for_missing_values(
     assert "assign_grave.sepultura | registo.sepultura" in document.missing
     rows = {row["path"]: row for row in task.result["fields"]}
     assert rows["certidao_de_obito.nome_falecido"]["value"] == "Manuel Joaquim Ferreira"
-    assert rows["certidao_de_obito.nome_falecido"]["label"] == "Certidão de óbito › Nome do falecido"
+    assert (
+        rows["certidao_de_obito.nome_falecido"]["label"] == "Certidão de óbito › Nome do falecido"
+    )
 
     client.force_login(world["user"])
     url = reverse("requests:task_validate", args=[flow["request"].pk, task.pk])
@@ -624,8 +666,9 @@ def test_fill_document_writes_the_auto_and_waits_for_missing_values(
     assert reverse("documents:template", args=["auto_inumacao"]) not in card
     assert reverse("requests:generated_preview", args=[document.pk]) in card
     assert reverse("requests:generated", args=[document.pk]) in card
-    preview = client.post(url, {"action": "preview", "path": ["registo.sepultura"],
-                                "value": ["12-B"]}).json()
+    preview = client.post(
+        url, {"action": "preview", "path": ["registo.sepultura"], "value": ["12-B"]}
+    ).json()
     assert preview["ok"] and "12-B" in preview["html"]
     missing = [path.split("|")[0].strip() for path in document.missing]  # as the page posts
     client.post(url, {"action": "save", "path": missing, "value": ["x"] * len(missing)})
@@ -686,13 +729,20 @@ def test_schedule_claim_create_and_confirm_after_it_took_place(
     client.force_login(world["worker_user"])
     now = timezone.localtime()
     fmt = "%Y-%m-%dT%H:%M"
-    response = client.post(url, {
-        "action": "create", "title": "Exumação", "location": "Cemitério",
-        "starts_at": (now - timedelta(hours=2)).strftime(fmt),
-        "ends_at": (now - timedelta(hours=1)).strftime(fmt),
-        "ext_name": ["Maria Ferreira"], "ext_role": ["Família"], "ext_email": [""],
-        "ext_phone": ["912000000"],
-    })
+    response = client.post(
+        url,
+        {
+            "action": "create",
+            "title": "Exumação",
+            "location": "Cemitério",
+            "starts_at": (now - timedelta(hours=2)).strftime(fmt),
+            "ends_at": (now - timedelta(hours=1)).strftime(fmt),
+            "ext_name": ["Maria Ferreira"],
+            "ext_role": ["Família"],
+            "ext_email": [""],
+            "ext_phone": ["912000000"],
+        },
+    )
     assert response.status_code == 302, response.content.decode()[:500]
     appointment = Appointment.objects.get(task=task)
     # The creator is not a participant: the manager who approves picks the team.
@@ -704,11 +754,16 @@ def test_schedule_claim_create_and_confirm_after_it_took_place(
     execution.refresh_from_db()
     assert execution.current_step == flow["auto"]
     client.force_login(world["user"])  # a manager of the service approves it
-    client.post(reverse("requests:appointment_action", args=[appointment.pk, "approve"]),
-                {"participant": [str(world["worker"].pk)], "next": url})
+    client.post(
+        reverse("requests:appointment_action", args=[appointment.pk, "approve"]),
+        {"participant": [str(world["worker"].pk)], "next": url},
+    )
     appointment.refresh_from_db()
     assert appointment.status == AppointmentStatus.SCHEDULED
-    assert {p.display_name for p in appointment.participants.all()} == {"Operator", "Maria Ferreira"}
+    assert {p.display_name for p in appointment.participants.all()} == {
+        "Operator",
+        "Maria Ferreira",
+    }
     assert appointment.approved_by == world["actor"] and appointment.approved_at
     client.force_login(world["worker_user"])
     assert client.post(url, {"action": "complete"}).status_code == 302
@@ -736,9 +791,13 @@ def test_schedule_refuses_a_future_confirmation_and_strangers(
     task = execution.tasks.get(step=flow["auto"])
     task_action(task.pk, world["user"], "claim")
     now = timezone.now()
-    Appointment.objects.create(subject=flow["request"], task=task, title="Mais tarde",
-                               starts_at=now + timedelta(days=1),
-                               ends_at=now + timedelta(days=1, hours=1))
+    Appointment.objects.create(
+        subject=flow["request"],
+        task=task,
+        title="Mais tarde",
+        starts_at=now + timedelta(days=1),
+        ends_at=now + timedelta(days=1, hours=1),
+    )
     with pytest.raises(ValidationError):
         complete_validation(task.pk, world["user"])
     from django.urls import reverse
@@ -761,8 +820,7 @@ def test_live_refresh_socket_only_for_people_who_see_the_execution(
     assert not check(make_user(), execution.pk)
 
 
-def test_changes_are_announced_after_commit(world, monkeypatch,
-                                            django_capture_on_commit_callbacks):
+def test_changes_are_announced_after_commit(world, monkeypatch, django_capture_on_commit_callbacks):
     from apps.offerings import live
 
     sent = []
@@ -778,8 +836,10 @@ def test_pages_include_the_live_script(world, client, django_capture_on_commit_c
     flow = make_flow(world, "test_ok")
     execution = start(world, flow, django_capture_on_commit_callbacks)
     client.force_login(world["user"])
-    for url in (reverse("offerings:execution_detail", args=[execution.pk]),
-                reverse("requests:detail", args=[flow["request"].pk])):
+    for url in (
+        reverse("offerings:execution_detail", args=[execution.pk]),
+        reverse("requests:detail", args=[flow["request"].pk]),
+    ):
         body = client.get(url, follow=True).content.decode()
         assert f"/ws/executions/{execution.pk}/" in body
         assert 'data-live="steps"' in body
@@ -798,16 +858,20 @@ def test_a_failed_pause_reopens_the_form_without_a_comment_field(world, client):
     start_assigned(task.pk, world["user"])
     client.force_login(world["user"])
     page = reverse("offerings:execution_detail", args=[execution.pk])
-    client.post(reverse("offerings:task_action", args=[task.pk]),
-                {"action": "pause", "reason": "NOPE", "next": page})
+    client.post(
+        reverse("offerings:task_action", args=[task.pk]),
+        {"action": "pause", "reason": "NOPE", "next": page},
+    )
     body = client.get(page, follow=True).content.decode()
     assert "Choose a valid pause reason." in body
     assert 'name="comment"' not in body
-    assert "x-data=\"{ pausing: true }\"" in body  # the pause form reopens
+    assert 'x-data="{ pausing: true }"' in body  # the pause form reopens
     # A PauseForm drawn with {% form_field %}: the error sits under its field.
     assert '<p class="text-xs text-red-600">Choose a valid pause reason.</p>' in body
-    client.post(reverse("offerings:task_action", args=[task.pk]),
-                {"action": "pause", "reason": "SCHEDULED", "next": page})
+    client.post(
+        reverse("offerings:task_action", args=[task.pk]),
+        {"action": "pause", "reason": "SCHEDULED", "next": page},
+    )
     body = client.get(page, follow=True).content.decode()
     assert '<p class="text-xs text-red-600">Choose the scheduled date.</p>' in body
     task.refresh_from_db()
@@ -833,16 +897,28 @@ def test_a_pause_waiting_for_a_scheduled_date_needs_a_future_date(world, client)
         task_action(task.pk, world["user"], "pause", reason="SCHEDULED")
     past = timezone.localtime() - timedelta(days=1)
     with pytest.raises(ValidationError, match="cannot be in the past"):
-        task_action(task.pk, world["user"], "pause", reason="SCHEDULED",
-                    scheduled_for=past.strftime("%Y-%m-%dT%H:%M"))
+        task_action(
+            task.pk,
+            world["user"],
+            "pause",
+            reason="SCHEDULED",
+            scheduled_for=past.strftime("%Y-%m-%dT%H:%M"),
+        )
 
-    when = (timezone.localtime() + timedelta(days=3)).replace(hour=10, minute=30, second=0,
-                                                              microsecond=0)
+    when = (timezone.localtime() + timedelta(days=3)).replace(
+        hour=10, minute=30, second=0, microsecond=0
+    )
     client.force_login(world["user"])
     request_page = reverse("requests:detail", args=[flow["request"].pk])
-    client.post(reverse("offerings:task_action", args=[task.pk]),
-                {"action": "pause", "reason": "SCHEDULED",
-                 "scheduled_for": when.strftime("%Y-%m-%dT%H:%M"), "next": request_page})
+    client.post(
+        reverse("offerings:task_action", args=[task.pk]),
+        {
+            "action": "pause",
+            "reason": "SCHEDULED",
+            "scheduled_for": when.strftime("%Y-%m-%dT%H:%M"),
+            "next": request_page,
+        },
+    )
     task.refresh_from_db()
     assert task.status == "WAITING"
     assert task.current_pause.detail == "SCHEDULED"
@@ -858,16 +934,16 @@ def test_a_pause_waiting_for_a_scheduled_date_needs_a_future_date(world, client)
     assert "data-scheduled-dates" in body and "data-pause-info" in body
     status_badge = body.split("data-task-status", 1)[1].split("</span>", 1)[0]
     assert "Waiting" in status_badge and "ring-1 ring-inset" in status_badge
-    assert body.index('data-scheduled-dates') < body.index('data-live="log"')
-    scheduled_dates = body.split('data-scheduled-dates', 1)[1].split("</section>", 1)[0]
+    assert body.index("data-scheduled-dates") < body.index('data-live="log"')
+    scheduled_dates = body.split("data-scheduled-dates", 1)[1].split("</section>", 1)[0]
     assert "Process data" not in scheduled_dates
     assert "Edit pause" in body
     from apps.common.templatetags.ui import status_box_button
 
     assert status_box_button("amber") in body  # «Edit pause»: the status box's solid button
-    pause_box = body.split('data-pause-info', 1)[1].split("</div>", 2)[0]
+    pause_box = body.split("data-pause-info", 1)[1].split("</div>", 2)[0]
     assert "Edit pause" in pause_box
-    assert body.index('id="pause-form-', body.index('data-pause-info')) < body.index(
+    assert body.index('id="pause-form-', body.index("data-pause-info")) < body.index(
         'name="action" value="resume"'
     )
     assert "bg-amber-50 px-2 py-0.5" not in body
@@ -930,16 +1006,18 @@ def test_the_configured_template_reads_the_registry_layout(db):
 
     death_certificate = seed_document_types()["certidao_de_obito"]
     assert not death_certificate.has_coded_rules
-    pdf = _certificate_pdf([
-        "REGISTRO CIVIL DAS PESSOAS NATURAIS",
-        "CERTIDAO DE OBITO",
-        "MARIA HELENA DE OLIVEIRA COSTA",
-        "DATA E HORA DE FALECIMENTO",
-        "DIA     MES     ANO     AS 06:45 HORAS",
-        "14      08      2024",
-        "LOCAL DE FALECIMENTO",
-        "HOSPITAL MUNICIPAL SAO LUCAS",
-    ])
+    pdf = _certificate_pdf(
+        [
+            "REGISTRO CIVIL DAS PESSOAS NATURAIS",
+            "CERTIDAO DE OBITO",
+            "MARIA HELENA DE OLIVEIRA COSTA",
+            "DATA E HORA DE FALECIMENTO",
+            "DIA     MES     ANO     AS 06:45 HORAS",
+            "14      08      2024",
+            "LOCAL DE FALECIMENTO",
+            "HOSPITAL MUNICIPAL SAO LUCAS",
+        ]
+    )
     report = ocr_service.extract(pdf, "certidao.pdf", death_certificate.extraction_schema())
     # Compared without spaces: OCR may glue the words of tightly set capitals.
     read = {f["name"]: (f["value"] or "").replace(" ", "") for f in report["fields"]}
@@ -963,7 +1041,9 @@ def test_task_buttons_left_and_restart_right_in_one_row(
     execution.refresh_from_db()
     current = execution.tasks.get(step=execution.current_step, status="PENDING")
     task_action(current.pk, world["user"], "claim")  # «Start» needs somebody holding the task
-    body = client.get(reverse("offerings:execution_detail", args=[execution.pk]), follow=True).content.decode()
+    body = client.get(
+        reverse("offerings:execution_detail", args=[execution.pk]), follow=True
+    ).content.decode()
     # The current manual task («Work») has its buttons and «Restart step» in one row.
     row = body.split('value="start"', 1)[1].split("</div>", 1)[0]
     assert 'value="restart"' in row and 'class="ml-auto"' in row
@@ -975,19 +1055,28 @@ def _manual_flow(world):
     """Start → work (group: exec_role) → End, the task assigned to the operator."""
     from apps.offerings.models import PauseReason  # noqa: F401
 
-    offering = ServiceOffering.objects.create(service=world["service"], name="Manual",
-                                              status=OfferingStatus.ACTIVE)
-    start = OfferingStep.objects.create(offering=offering, code="start", name="Start",
-                                        step_type=StepType.START, order=10)
-    work = OfferingStep.objects.create(offering=offering, code="work", name="Work",
-                                       step_type=StepType.TASK, order=20,
-                                       responsible_role=world["exec_role"])
-    end = OfferingStep.objects.create(offering=offering, code="end", name="End",
-                                      step_type=StepType.END, order=30)
+    offering = ServiceOffering.objects.create(
+        service=world["service"], name="Manual", status=OfferingStatus.ACTIVE
+    )
+    start = OfferingStep.objects.create(
+        offering=offering, code="start", name="Start", step_type=StepType.START, order=10
+    )
+    work = OfferingStep.objects.create(
+        offering=offering,
+        code="work",
+        name="Work",
+        step_type=StepType.TASK,
+        order=20,
+        responsible_role=world["exec_role"],
+    )
+    end = OfferingStep.objects.create(
+        offering=offering, code="end", name="End", step_type=StepType.END, order=30
+    )
     OfferingTransition.objects.create(offering=offering, from_step=start, to_step=work)
     OfferingTransition.objects.create(offering=offering, from_step=work, to_step=end)
-    request = Request.objects.create(service=world["service"], offering=offering, title="M",
-                                     requester=world["actor"])
+    request = Request.objects.create(
+        service=world["service"], offering=offering, title="M", requester=world["actor"]
+    )
     execution = start_request_execution(request, world["actor"])
     task = execution.tasks.get()
     task_action(task.pk, world["user"], "assign", assignee_id=world["worker"].pk)
@@ -1011,8 +1100,7 @@ def test_operators_of_the_group_start_and_pause_a_colleagues_task(
     colleague_user = make_user()
     colleague = make_person(colleague_user, name="Colega")
     make_membership(colleague, org_tree["parish_a"], world["exec_role"])
-    ServiceActor.objects.create(service=world["service"], role=world["exec_role"],
-                                person=colleague)
+    ServiceActor.objects.create(service=world["service"], role=world["exec_role"], person=colleague)
     start_assigned(task.pk, colleague_user)
     task_action(task.pk, colleague_user, "pause", reason="VENDOR")
     task.refresh_from_db()
@@ -1022,13 +1110,17 @@ def test_operators_of_the_group_start_and_pause_a_colleagues_task(
     assert task.status == TaskStatus.IN_PROGRESS
 
 
-def test_outsiders_still_cannot_start_or_pause(world, make_user, make_person, make_membership,
-                                               org_tree, make_role):
+def test_outsiders_still_cannot_start_or_pause(
+    world, make_user, make_person, make_membership, org_tree, make_role
+):
     task = _manual_flow(world)
     other_user = make_user()
     other = make_person(other_user, name="De fora")
-    make_membership(other, org_tree["parish_a"],
-                    make_role(permissions=["service.view", "offering.view", "offering.execute"]))
+    make_membership(
+        other,
+        org_tree["parish_a"],
+        make_role(permissions=["service.view", "offering.view", "offering.execute"]),
+    )
     with pytest.raises(ValidationError):
         start_assigned(task.pk, other_user)
     start_assigned(task.pk, world["worker_user"])
@@ -1076,10 +1168,16 @@ def test_a_pause_date_is_rescheduled_through_the_appointment_menu(world, client)
     execution = start_request_execution(flow["request"], world["actor"])
     task = execution.tasks.get()
     start_assigned(task.pk, world["user"])
-    when = (timezone.localtime() + timedelta(days=3)).replace(hour=10, minute=30, second=0,
-                                                              microsecond=0)
-    task_action(task.pk, world["user"], "pause", reason="SCHEDULED",
-                scheduled_for=when.strftime("%Y-%m-%dT%H:%M"))
+    when = (timezone.localtime() + timedelta(days=3)).replace(
+        hour=10, minute=30, second=0, microsecond=0
+    )
+    task_action(
+        task.pk,
+        world["user"],
+        "pause",
+        reason="SCHEDULED",
+        scheduled_for=when.strftime("%Y-%m-%dT%H:%M"),
+    )
     task.refresh_from_db()
     old = task.pause_appointment
     page = reverse("requests:detail", args=[flow["request"].pk])
@@ -1093,8 +1191,11 @@ def test_a_pause_date_is_rescheduled_through_the_appointment_menu(world, client)
     later = when + timedelta(days=2)
     response = client.post(
         reverse("requests:appointment_action", args=[old.pk, "reschedule"]),
-        {"starts_at": later.strftime("%Y-%m-%dT%H:%M"), "reason": "Obras no cemitério",
-         "next": page},
+        {
+            "starts_at": later.strftime("%Y-%m-%dT%H:%M"),
+            "reason": "Obras no cemitério",
+            "next": page,
+        },
     )
     assert response.status_code == 302 and response.url == page
     task.refresh_from_db()
@@ -1117,7 +1218,10 @@ def _generated_document(world):
 
     flow = make_flow(world, "test_ok", on_error=False)
     document = GeneratedDocument.objects.create(
-        request=flow["request"], template="auto", name="Auto de inumação.docx", missing=[],
+        request=flow["request"],
+        template="auto",
+        name="Auto de inumação.docx",
+        missing=[],
     )
     return flow, document
 

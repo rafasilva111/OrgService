@@ -6,15 +6,15 @@ Read many file formats through one call, and get the same kind of result back:
 from file_reader_service import FileReader
 
 result = FileReader.read("document.pdf")
-result.content      # all the text
-result.pages        # [Page(number, text, metadata)] — PDF pages, PPTX slides
-result.tables       # [Table(rows, header, name, page)] — CSV, XLSX, DOCX, PDF, HTML
-result.images       # [ImageInfo(width, height, mode, format, …)]
+result.content  # all the text
+result.pages  # [Page(number, text, metadata)] — PDF pages, PPTX slides
+result.tables  # [Table(rows, header, name, page)] — CSV, XLSX, DOCX, PDF, HTML
+result.images  # [ImageInfo(width, height, mode, format, …)]
 result.attachments  # email attachments / archive members
-result.ocr          # [OcrText(text, confidence, language, page)] when ocr=True
-result.data         # parsed value for JSON / YAML (XML: the lxml root element)
-result.metadata     # format-specific: author, page_count, encoding, sheets…
-result.warnings     # things worth knowing (truncation, extension/content mismatch…)
+result.ocr  # [OcrText(text, confidence, language, page)] when ocr=True
+result.data  # parsed value for JSON / YAML (XML: the lxml root element)
+result.metadata  # format-specific: author, page_count, encoding, sheets…
+result.warnings  # things worth knowing (truncation, extension/content mismatch…)
 ```
 
 No Django dependency. Inside NotService it is a uv workspace member
@@ -52,7 +52,7 @@ RapidOCR) also needs `libgl1` and `libglib2.0-0`.
 
 ```python
 FileReader.read(path, ocr=False, recurse=False, strict=False, limits=Limits(...))
-FileReader.read_bytes(data, "upload.pdf")   # in-memory content (name gives the extension only)
+FileReader.read_bytes(data, "upload.pdf")  # in-memory content (name gives the extension only)
 FileReader.supported_formats()
 ```
 
@@ -94,6 +94,7 @@ Errors all derive from `FileReaderError`: `FileNotReadable`, `UnsupportedFormat`
 
 ```python
 from file_reader_service import BaseReader, register_reader
+
 
 @register_reader
 class OdtReader(BaseReader):

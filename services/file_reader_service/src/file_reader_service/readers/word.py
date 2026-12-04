@@ -47,8 +47,9 @@ class DocxReader(BaseReader):
         for index, table in enumerate(document.tables, start=1):
             rows = [[cell.text.strip() for cell in row.cells] for row in table.rows]
             max_rows = context.limits.max_rows
-            result.tables.append(Table(rows=rows[:max_rows], name=f"Table {index}",
-                                       truncated=len(rows) > max_rows))
+            result.tables.append(
+                Table(rows=rows[:max_rows], name=f"Table {index}", truncated=len(rows) > max_rows)
+            )
         text = "\n".join(paragraphs)
         limit = context.limits.max_text_chars
         if len(text) > limit:
@@ -57,17 +58,22 @@ class DocxReader(BaseReader):
         result.content = text
         props = document.core_properties
         meta = {
-            "title": props.title, "author": props.author, "subject": props.subject,
+            "title": props.title,
+            "author": props.author,
+            "subject": props.subject,
             "created": props.created.isoformat() if props.created else None,
             "modified": props.modified.isoformat() if props.modified else None,
             "last_modified_by": props.last_modified_by,
         }
         result.metadata.update({k: v for k, v in meta.items() if v})
-        result.metadata.update({
-            "paragraphs": len(paragraphs), "headings": headings,
-            "sections": len(document.sections),
-            "inline_images": len(document.inline_shapes),
-        })
+        result.metadata.update(
+            {
+                "paragraphs": len(paragraphs),
+                "headings": headings,
+                "sections": len(document.sections),
+                "inline_images": len(document.inline_shapes),
+            }
+        )
 
 
 @register_reader
@@ -95,8 +101,15 @@ def convert_with_libreoffice(soffice: str, source: Path, folder: Path, target: s
     """Convert ``source`` into ``folder`` (isolated profile, no network, timeout)."""
     profile = folder / "profile"
     command = [
-        soffice, f"-env:UserInstallation=file://{profile.as_posix()}", "--headless",
-        "--norestore", "--convert-to", target, "--outdir", str(folder), str(source),
+        soffice,
+        f"-env:UserInstallation=file://{profile.as_posix()}",
+        "--headless",
+        "--norestore",
+        "--convert-to",
+        target,
+        "--outdir",
+        str(folder),
+        str(source),
     ]
     try:
         subprocess.run(command, check=True, capture_output=True, timeout=CONVERT_TIMEOUT)

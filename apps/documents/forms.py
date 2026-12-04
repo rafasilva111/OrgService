@@ -67,8 +67,17 @@ class DocumentFieldForm(forms.ModelForm):
     class Meta:
         model = DocumentField
         fields = (
-            "label", "code", "labels", "position", "anchor", "value_format", "occurrence",
-            "multiline", "validator", "description", "order",
+            "label",
+            "code",
+            "labels",
+            "position",
+            "anchor",
+            "value_format",
+            "occurrence",
+            "multiline",
+            "validator",
+            "description",
+            "order",
         )
 
     def __init__(self, *args, **kwargs):
@@ -78,7 +87,10 @@ class DocumentFieldForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if data.get("position") == ValuePosition.AFTER_TEXT and not (data.get("anchor") or "").strip():
+        if (
+            data.get("position") == ValuePosition.AFTER_TEXT
+            and not (data.get("anchor") or "").strip()
+        ):
             self.add_error("anchor", _("Write the text printed on the line before the value."))
         return data
 

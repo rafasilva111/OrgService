@@ -578,8 +578,9 @@ def test_a_new_file_replaces_the_kept_one(world, settings, tmp_path):
     assert RequestAttachment.objects.get().original_name == "nova.pdf"
 
 
-def test_invalid_files_and_foreign_tokens_are_not_kept(world, settings, tmp_path, client,
-                                                        make_user, make_person):
+def test_invalid_files_and_foreign_tokens_are_not_kept(
+    world, settings, tmp_path, client, make_user, make_person
+):
     settings.MEDIA_ROOT = tmp_path
     bad = SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream")
     assert _token(_post_request(world, title="", q_certidao=bad).content.decode()) is None

@@ -52,7 +52,7 @@ def card(**over):
         ("HEIGHT", 506, 308, 561, 326),
         ("NATIONALITY.", 583, 307, 676, 327),
         ("DATEOFBIRTN", 725, 307, 827, 327),
-        ("F1.72", 462, 327, 561, 354),             # sex + height glued
+        ("F1.72", 462, 327, 561, 354),  # sex + height glued
         ("PRT", 588, 327, 635, 352),
         (over.get("birth", "05031990"), 729, 326, 845, 352),
         ("NDOCUIENTO/DOCUMENTNs", 459, 357, 684, 381),
@@ -76,28 +76,43 @@ def card(**over):
         (m[1], 170, 930, 915, 967),
         (m[2], 169, 975, 917, 1011),
     ]
-    return OCRResult(observations=[
-        OCRObservation(id=f"ocr_{i:03d}", page=1, text=t, confidence=0.95,
-                       bbox=[[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
-        for i, (t, x0, y0, x1, y1) in enumerate(rows, start=1)
-    ])
+    return OCRResult(
+        observations=[
+            OCRObservation(
+                id=f"ocr_{i:03d}",
+                page=1,
+                text=t,
+                confidence=0.95,
+                bbox=[[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+            )
+            for i, (t, x0, y0, x1, y1) in enumerate(rows, start=1)
+        ]
+    )
 
 
 CC_FIELDS = [
-    ("apelidos", "Apelido(s)", ""), ("nomes", "Nome(s)", ""), ("sexo", "Sexo", ""),
-    ("altura", "Altura", ""), ("nacionalidade", "Nacionalidade", ""),
+    ("apelidos", "Apelido(s)", ""),
+    ("nomes", "Nome(s)", ""),
+    ("sexo", "Sexo", ""),
+    ("altura", "Altura", ""),
+    ("nacionalidade", "Nacionalidade", ""),
     ("data_nascimento", "Data de nascimento", "mrz_date"),
-    ("n_identificacao", "N.º do documento", "pt_cc_number"), ("validade", "Validade", "mrz_date"),
-    ("n_id_civil", "N.º de Identificação Civil", ""), ("filiacao", "Filiação", ""),
-    ("nif", "N.º de Identificação Fiscal (NIF)", "nif"), ("niss", "N.º de Segurança Social", ""),
+    ("n_identificacao", "N.º do documento", "pt_cc_number"),
+    ("validade", "Validade", "mrz_date"),
+    ("n_id_civil", "N.º de Identificação Civil", ""),
+    ("filiacao", "Filiação", ""),
+    ("nif", "N.º de Identificação Fiscal (NIF)", "nif"),
+    ("niss", "N.º de Segurança Social", ""),
     ("n_utente_saude", "N.º de Utente de Saúde", ""),
 ]
 
 
 @pytest.fixture
 def schema():
-    return DocumentSchema(code="documento_identificacao", fields=[
-        FieldSpec(code=c, label=lbl, validator=v) for c, lbl, v in CC_FIELDS])
+    return DocumentSchema(
+        code="documento_identificacao",
+        fields=[FieldSpec(code=c, label=lbl, validator=v) for c, lbl, v in CC_FIELDS],
+    )
 
 
 def read(schema, ocr):
@@ -112,21 +127,24 @@ def read(schema, ocr):
 def test_reads_every_cc_field(schema):
     _viz, _mrz, f = read(schema, card())
     values = {k: v.value for k, v in f.items()}
-    assert values == {
-        "apelidos": "Silva Costa",           # spaces restored from the MRZ
-        "nomes": "Ana Maria",
-        "sexo": "F",
-        "altura": "1,72",
-        "nacionalidade": "PRT",
-        "data_nascimento": "05 03 1990",
-        "n_identificacao": f"{NUMBER[:8]} {NUMBER[8]} {NUMBER[9:]}",
-        "validade": "01 01 2031",
-        "n_id_civil": CIVIL,  # 8 digits, without the check digit
-        "filiacao": "Joao Silva * Maria da Costa",
-        "nif": "123456789",
-        "niss": "12345678901",
-        "n_utente_saude": "123456789",
-    }
+    assert (
+        values
+        == {
+            "apelidos": "Silva Costa",  # spaces restored from the MRZ
+            "nomes": "Ana Maria",
+            "sexo": "F",
+            "altura": "1,72",
+            "nacionalidade": "PRT",
+            "data_nascimento": "05 03 1990",
+            "n_identificacao": f"{NUMBER[:8]} {NUMBER[8]} {NUMBER[9:]}",
+            "validade": "01 01 2031",
+            "n_id_civil": CIVIL,  # 8 digits, without the check digit
+            "filiacao": "Joao Silva * Maria da Costa",
+            "nif": "123456789",
+            "niss": "12345678901",
+            "n_utente_saude": "123456789",
+        }
+    )
     for field in f.values():
         assert 0 < field.confidence <= 1
 
@@ -168,10 +186,13 @@ def test_bad_nif_checksum_halves_confidence(schema):
 
 def test_other_documents_never_use_the_cc_fields():
     # «Sujeito ativo: nacionalidade» contains the CC's NACIONALIDADE label.
-    schema = DocumentSchema(code="certidao_predial", fields=[
-        FieldSpec(code="sujeito_ativo_nacionalidade", label="Sujeito ativo: nacionalidade"),
-        FieldSpec(code="nif", label="NIF"),
-    ])
+    schema = DocumentSchema(
+        code="certidao_predial",
+        fields=[
+            FieldSpec(code="sujeito_ativo_nacionalidade", label="Sujeito ativo: nacionalidade"),
+            FieldSpec(code="nif", label="NIF"),
+        ],
+    )
     assert card_field_for(schema.fields[0]).key == "nationality"  # the label alone would match
     viz, mrz_reading, f = read(schema, card())
     # Read by the certidão's own rules, or by the schema label: never by the CC's.
@@ -183,11 +204,14 @@ def test_other_documents_never_use_the_cc_fields():
 
 
 def test_schema_fields_matched_by_label_or_read_generically():
-    schema = DocumentSchema(code="documento_identificacao", fields=[
-        FieldSpec(code="apelido_do_titular", label="Surname"),
-        FieldSpec(code="contribuinte", label="Número de Identificação Fiscal"),
-        FieldSpec(code="titulo", label="Cartão de Cidadão"),  # not a CC field: its own label
-    ])
+    schema = DocumentSchema(
+        code="documento_identificacao",
+        fields=[
+            FieldSpec(code="apelido_do_titular", label="Surname"),
+            FieldSpec(code="contribuinte", label="Número de Identificação Fiscal"),
+            FieldSpec(code="titulo", label="Cartão de Cidadão"),  # not a CC field: its own label
+        ],
+    )
     assert card_field_for(schema.fields[0]).key == "surname"
     assert card_field_for(schema.fields[1]).key == "nif"
     assert card_field_for(schema.fields[2]) is None
@@ -220,7 +244,11 @@ def test_pipeline_runs_every_stage(schema, png_bytes):
     report = ExtractionPipeline(ocr=OCR()).run(png_bytes, "cc.png", schema)
     assert report.model == "ocr-rules" and report.mrz_extraction is not None
     assert [t.stage.value for t in report.timings] == [
-        "preprocess", "ocr", "field_reader", "decision"]
+        "preprocess",
+        "ocr",
+        "field_reader",
+        "decision",
+    ]
     assert {f.name for f in report.fields} == {c for c, _l, _v in CC_FIELDS}
 
 
@@ -232,8 +260,10 @@ def test_extract_returns_the_report_as_json(png_bytes, monkeypatch):
             return card()
 
     monkeypatch.setattr(pipeline, "OCRExtractor", OCR)
-    schema = {"code": "documento_identificacao",
-              "fields": [{"code": "nif", "label": "NIF", "validator": "nif"}]}
+    schema = {
+        "code": "documento_identificacao",
+        "fields": [{"code": "nif", "label": "NIF", "validator": "nif"}],
+    }
     report = extract(png_bytes, "cc.png", schema)
     assert report["fields"][0]["value"] == "123456789"
     assert report["fields"][0]["confidence"] > 0.9

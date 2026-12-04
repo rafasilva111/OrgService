@@ -83,7 +83,8 @@ def test_read_bytes_uses_only_the_name(tmp_path):
 def test_to_dict_hides_bytes():
     from file_reader_service import Attachment
 
-    result = FileResult("a.zip", "zip", "application/zip",
-                        attachments=[Attachment("x", 3, data=b"abc")])
+    result = FileResult(
+        "a.zip", "zip", "application/zip", attachments=[Attachment("x", 3, data=b"abc")]
+    )
     assert result.to_dict()["attachments"][0]["data"] == "<3 bytes>"
     assert result.to_dict(include_bytes=True)["attachments"][0]["data"] == b"abc"

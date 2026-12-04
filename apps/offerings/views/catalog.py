@@ -514,7 +514,9 @@ class ServiceOfferingDetailView(BreadcrumbsMixin, ScopedDetailView):
         for row in rows:
             filters = {**step_task_filters(step), "pause_reason": row.key}
             row.history_url = f"{history_url}?{urlencode(filters)}"
-            row.ongoing_url = f"{history_url}?{urlencode({**filters, 'status': TaskStatus.WAITING})}"
+            row.ongoing_url = (
+                f"{history_url}?{urlencode({**filters, 'status': TaskStatus.WAITING})}"
+            )
         config = TableConfig(
             key="pause_reasons",
             columns=[
