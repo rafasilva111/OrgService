@@ -36,6 +36,8 @@ services:
       - .env
     environment:
       URL_PREFIX: /orgservice
+      # ProjDashboard's nginx serves HTTPS and says so in X-Forwarded-Proto.
+      DJANGO_USE_X_FORWARDED_PROTO: "1"
       # The .env hosts plus the alias below, which ProjDashboard's proxy and
       # health check use as Host when they call this container directly.
       DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-localhost},orgservice-web"

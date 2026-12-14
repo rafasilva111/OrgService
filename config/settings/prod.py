@@ -67,7 +67,6 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
 
-if get_bool("DJANGO_USE_X_FORWARDED_PROTO", False):
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# DJANGO_USE_X_FORWARDED_PROTO is read in base.py (every configuration).
 
 # The debug toolbar is a development-only dependency and is not installed here.

@@ -149,6 +149,14 @@ FORCE_SCRIPT_NAME = URL_PREFIX or None
 SESSION_COOKIE_PATH = f"{URL_PREFIX}/"
 CSRF_COOKIE_PATH = f"{URL_PREFIX}/"
 
+# Behind a proxy that terminates HTTPS (ProjDashboard's nginx), trust its
+# X-Forwarded-Proto so request.is_secure() is true: the CSRF check compares the
+# browser's https:// Origin with it. Only for a proxy that sets the header
+# itself, and with no other way in (docker-compose.projdash.yml publishes no
+# ports).
+if get_bool("DJANGO_USE_X_FORWARDED_PROTO", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # Auth entry points used by the platform (apps.dashboard provides the views).
 LOGIN_URL = f"{URL_PREFIX}/login/"
 LOGIN_REDIRECT_URL = f"{URL_PREFIX}/"
