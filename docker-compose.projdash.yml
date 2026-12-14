@@ -1,0 +1,109 @@
+# OrgService under ProjDashboard (in ~/ProjDashboard/sub_projects/OrgService on the server).
+#
+# The same stack as docker-compose.yml, shaped to share one server with other
+# projects. Keep the two files in step: a service or volume added there belongs
+# here too. The differences:
+#   - served under /orgservice (URL_PREFIX); ProjDashboard's nginx forwards
+#     http://<server>/orgservice/... to orgservice-web-1:8000 with the full path;
+#   - no nginx of its own and no published ports: only the proxy reaches it;
+#   - no fixed container_name: compose names them orgservice-<service>-1, so
+#     they cannot clash with another project's db/web/redis;
+#   - web also joins the external `projdash` network (created by ProjDashboard).
+#
+# The compose project name comes from the folder (OrgService → orgservice), as
+# with docker-compose.yml, so both files use the same database volume.
+#
+#   docker compose -f docker-compose.projdash.yml up -d --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      URL_PREFIX: /orgservice
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CHANNEL_LAYER_URL: redis://redis:6379/1
+    volumes:
+      - ./apps:/app/apps
+      - ./templates:/app/templates
+      - ./config:/app/config
+      - ./locale:/app/locale
+      - ./manage.py:/app/manage.py
+      - ./media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - default
+      - projdash
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Links in notifications and e-mails are built here too.
+      URL_PREFIX: /orgservice
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CHANNEL_LAYER_URL: redis://redis:6379/1
+      SEED_DATA: "0"
+    depends_on:
+      web:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./media:/app/media
+    entrypoint: []
+    command: celery -A config worker --loglevel=info
+
+  beat:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      URL_PREFIX: /orgservice
+      CELERY_BROKER_URL: redis://redis:6379/0
+      SEED_DATA: "0"
+    depends_on:
+      web:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./media:/app/media
+    entrypoint: []
+    command: celery -A config beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+
+networks:
+  projdash:
+    external: true
+
+volumes:
+  pgdata:

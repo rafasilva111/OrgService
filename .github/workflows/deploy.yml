@@ -40,6 +40,9 @@ jobs:
       - name: Deploy over SSH
         env:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'OrgService' }}  # relative = under $HOME
+          # docker-compose.projdash.yml once the branch runs under ProjDashboard
+          # (Environment variable COMPOSE_FILE); docker-compose.yml otherwise.
+          DEPLOY_COMPOSE_FILE: ${{ vars.COMPOSE_FILE || 'docker-compose.yml' }}
           DEPLOY_SHA: ${{ github.sha }}
           DEPLOY_BRANCH: ${{ github.ref_name }}
           DEPLOY_REPO: ${{ github.repository }}
@@ -59,7 +62,7 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           {
-            for name in DEPLOY_PATH DEPLOY_SHA DEPLOY_BRANCH DEPLOY_REPO DEPLOY_TOKEN; do
+            for name in DEPLOY_PATH DEPLOY_COMPOSE_FILE DEPLOY_SHA DEPLOY_BRANCH DEPLOY_REPO DEPLOY_TOKEN; do
               printf 'export %s=%q\n' "$name" "${!name}"
             done
             cat <<'REMOTE'
@@ -98,12 +101,12 @@ jobs:
           # Bind-mounted into the containers as /app/media. If it is missing, Docker
           # creates it as root and the app user (uid 1000) cannot write uploads.
           mkdir -p media
-          docker compose -f docker-compose.yml up -d --build --remove-orphans
+          docker compose -f "$DEPLOY_COMPOSE_FILE" up -d --build --remove-orphans
           # Wait for daphne to answer (migrations run in the entrypoint first).
           # Any status < 500 counts as healthy (redirects to login/HTTPS are fine);
           # the Host header is the first DJANGO_ALLOWED_HOSTS entry.
           for i in $(seq 1 30); do
-            if docker compose -f docker-compose.yml exec -T web python -c "
+            if docker compose -f "$DEPLOY_COMPOSE_FILE" exec -T web python -c "
           import os, http.client
           host = os.environ['DJANGO_ALLOWED_HOSTS'].split(',')[0].strip().lstrip('.')
           c = http.client.HTTPConnection('127.0.0.1', 8000, timeout=5)
@@ -117,7 +120,7 @@ jobs:
             sleep 5
           done
           echo "web did not become healthy" >&2
-          docker compose -f docker-compose.yml logs --tail=100 web
+          docker compose -f "$DEPLOY_COMPOSE_FILE" logs --tail=100 web
           exit 1
           REMOTE
           } | ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes \

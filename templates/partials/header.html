@@ -57,7 +57,7 @@
                 <input type="hidden" name="organization" value="{{ o.pk }}">
                 {% if active_organization and active_organization.pk == o.pk %}
                 <input type="hidden" name="clear" value="1">
-                <input type="hidden" name="next" value="/">
+                <input type="hidden" name="next" value="{% url 'dashboard:dashboard' %}">
                 {% else %}
                 <input type="hidden" name="next" value="{% if o.url %}{{ o.url }}{% else %}{{ request.path }}{% endif %}">
                 {% endif %}
@@ -84,7 +84,7 @@
                 <input type="hidden" name="role" value="{{ s.role_code }}">
                 {% if active_service and active_service.pk == s.pk and active_service.role_code == s.role_code %}
                 <input type="hidden" name="clear" value="1">
-                <input type="hidden" name="next" value="/">
+                <input type="hidden" name="next" value="{% url 'dashboard:dashboard' %}">
                 {% else %}
                 <input type="hidden" name="next" value="{% if s.url %}{{ s.url }}{% else %}{{ request.path }}{% endif %}">
                 {% endif %}

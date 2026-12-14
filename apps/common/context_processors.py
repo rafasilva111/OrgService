@@ -209,7 +209,7 @@ def _active_service_for_request(request, services):
         )
         if selected is not None:
             return selected
-    return _active_service_from_path(request.path, services)
+    return _active_service_from_path(request.path_info, services)
 
 
 def _visible_services_list(user, org_pk=None):
@@ -267,3 +267,10 @@ def _visible_services_list(user, org_pk=None):
             if len(out) >= 120:
                 return out
     return out
+
+
+def url_prefix(request):
+    """``URL_PREFIX`` for URLs built in JavaScript (the WebSocket endpoints)."""
+    from django.conf import settings
+
+    return {"URL_PREFIX": settings.URL_PREFIX}

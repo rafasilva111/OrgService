@@ -59,6 +59,27 @@ NOTIFICATION_TEXTS = {
 }
 
 
+def with_url_prefix(path):
+    """``path`` under ``settings.URL_PREFIX``, if it is a site path without it yet.
+
+    Links are stored as paths. The ones made by reverse() already carry the
+    prefix; links stored before the site moved under one (and the ones typed
+    into ``notify_all``) do not.
+    """
+    from django.conf import settings
+
+    prefix = settings.URL_PREFIX
+    if (
+        prefix
+        and path.startswith("/")
+        and not path.startswith("//")
+        and path != prefix
+        and not path.startswith(prefix + "/")
+    ):
+        return prefix + path
+    return path
+
+
 class Notification(TimeStampedModel):
     """Something a person should know about: a step's message to them, or a new
     or newly assigned request/incident/problem/change (``apps.offerings.notify``)."""
@@ -95,7 +116,7 @@ class Notification(TimeStampedModel):
     def target_url(self):
         """Where opening it goes: its own link, else the execution its task belongs to."""
         if self.url:
-            return self.url
+            return with_url_prefix(self.url)
         if self.task_id:
             from django.urls import reverse
 

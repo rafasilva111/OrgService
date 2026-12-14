@@ -108,7 +108,7 @@ class SetServiceContextView(LoginRequiredMixin, View):
             pk is not None and current.get("pk") == pk and current.get("role") == role
         ):
             request.session.pop("service_context", None)
-            return redirect("/")
+            return redirect("dashboard:dashboard")
 
         org_context = request.session.get("org_context") or {}
         org_pk = org_context.get("pk")
@@ -132,9 +132,10 @@ class SetServiceContextView(LoginRequiredMixin, View):
         return self._redirect(request)
 
     def _redirect(self, request):
-        target = request.POST.get("next") or "/"
+        home = reverse("dashboard:dashboard")
+        target = request.POST.get("next") or home
         if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
-            target = "/"
+            target = home
         return redirect(target)
 
 
@@ -162,7 +163,7 @@ class SetOrganizationContextView(LoginRequiredMixin, View):
         if request.POST.get("clear") or (pk is not None and current.get("pk") == pk):
             request.session.pop("org_context", None)
             request.session.pop("service_context", None)
-            return redirect("/")
+            return redirect("dashboard:dashboard")
 
         if pk is None or pk not in user_organization_pks(request.user):
             request.session.pop("org_context", None)
@@ -175,9 +176,10 @@ class SetOrganizationContextView(LoginRequiredMixin, View):
         return self._redirect(request)
 
     def _redirect(self, request):
-        target = request.POST.get("next") or "/"
+        home = reverse("dashboard:dashboard")
+        target = request.POST.get("next") or home
         if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
-            target = "/"
+            target = home
         return redirect(target)
 
 

@@ -14,7 +14,7 @@ app_name = "dashboard"
 
 urlpatterns = [
     path("login/", views.PlatformLoginView.as_view(), name="login"),
-    path("logout/", LogoutView.as_view(next_page="/"), name="logout"),
+    path("logout/", LogoutView.as_view(next_page="dashboard:dashboard"), name="logout"),
     path(
         "organization/<int:pk>/",
         views.OrganizationDashboard.as_view(),

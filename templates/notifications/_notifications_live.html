@@ -2,7 +2,7 @@
 <script>
 (() => {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  const url = `${scheme}://${location.host}/ws/notifications/`;
+  const url = `${scheme}://${location.host}{{ URL_PREFIX }}/ws/notifications/`;
   const countUrl = "{% url 'notifications:count' %}";
   let retry = 1000, timer = null, connectedOnce = false;
 

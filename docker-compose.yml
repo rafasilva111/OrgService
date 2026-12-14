@@ -1,3 +1,6 @@
+# Standalone stack (local development, and the server before ProjDashboard).
+# docker-compose.projdash.yml is the same stack for running under ProjDashboard:
+# keep the two files in step.
 services:
   db:
     image: postgres:16-alpine

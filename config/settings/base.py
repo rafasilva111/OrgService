@@ -13,7 +13,10 @@ root is loaded by :mod:`config.settings` before this module is imported, and rea
 environment variables always take precedence over ``.env`` entries.
 """
 
+import re
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 from .env import get_bool, get_str
 
@@ -127,10 +130,29 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "config.urls"
 
+# --- Serving under a path prefix (ProjDashboard) -----------------------------
+# URL_PREFIX=/orgservice serves the whole site under /orgservice/ behind the
+# ProjDashboard proxy (docker-compose.projdash.yml), which forwards the full
+# path. Unset (the default): the site lives at / exactly as before.
+#
+# FORCE_SCRIPT_NAME makes reverse() and {% url %} add the prefix (also in Celery
+# and management commands); relative STATIC_URL/MEDIA_URL get it automatically;
+# config/asgi.py sets the ASGI root_path so the WebSocket routes still match;
+# the cookie paths keep this site's session apart from the other projects on
+# the same host.
+URL_PREFIX = get_str("URL_PREFIX", "").rstrip("/")
+if URL_PREFIX and not re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9_-]*", URL_PREFIX):
+    raise ImproperlyConfigured(
+        f"URL_PREFIX={URL_PREFIX!r}: use a single path segment such as /orgservice."
+    )
+FORCE_SCRIPT_NAME = URL_PREFIX or None
+SESSION_COOKIE_PATH = f"{URL_PREFIX}/"
+CSRF_COOKIE_PATH = f"{URL_PREFIX}/"
+
 # Auth entry points used by the platform (apps.dashboard provides the views).
-LOGIN_URL = "/login/"
-LOGIN_REDIRECT_URL = "/"
-LOGOUT_REDIRECT_URL = "/"
+LOGIN_URL = f"{URL_PREFIX}/login/"
+LOGIN_REDIRECT_URL = f"{URL_PREFIX}/"
+LOGOUT_REDIRECT_URL = f"{URL_PREFIX}/"
 
 TEMPLATES = [
     {
@@ -145,6 +167,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.common.context_processors.user_context",
                 "apps.common.context_processors.navigation",
+                "apps.common.context_processors.url_prefix",
             ],
         },
     },
@@ -205,7 +228,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # Uploaded files (request attachments). Never served from a public URL: the
 # ``requests:attachment`` view checks the user can see the request first.
 MEDIA_ROOT = Path(get_str("MEDIA_ROOT", str(BASE_DIR / "media")))
-MEDIA_URL = "/media/"
+# Relative, so it carries URL_PREFIX like STATIC_URL.
+MEDIA_URL = "media/"
 
 # Request form attachments: size limit and accepted file types.
 REQUEST_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024

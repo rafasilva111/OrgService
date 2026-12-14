@@ -4,7 +4,7 @@
 <script>
 (() => {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
-  const url = `${scheme}://${location.host}/ws/executions/{{ execution.pk }}/`;
+  const url = `${scheme}://${location.host}{{ URL_PREFIX }}/ws/executions/{{ execution.pk }}/`;
   const badge = document.getElementById("live-status");
   let retry = 1000, timer = null, pending = false, connectedOnce = false;
 
