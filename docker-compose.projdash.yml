@@ -4,7 +4,7 @@
 # projects. Keep the two files in step: a service or volume added there belongs
 # here too. The differences:
 #   - served under /orgservice (URL_PREFIX); ProjDashboard's nginx forwards
-#     http://<server>/orgservice/... to orgservice-web-1:8000 with the full path;
+#     http://<server>/orgservice/... to orgservice-web:8000 with the full path;
 #   - no nginx of its own and no published ports: only the proxy reaches it;
 #   - no fixed container_name: compose names them orgservice-<service>-1, so
 #     they cannot clash with another project's db/web/redis;
@@ -36,6 +36,9 @@ services:
       - .env
     environment:
       URL_PREFIX: /orgservice
+      # The .env hosts plus the alias below, which ProjDashboard's proxy and
+      # health check use as Host when they call this container directly.
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-localhost},orgservice-web"
       CELERY_BROKER_URL: redis://redis:6379/0
       CHANNEL_LAYER_URL: redis://redis:6379/1
     volumes:
@@ -49,8 +52,12 @@ services:
       db:
         condition: service_healthy
     networks:
-      - default
-      - projdash
+      default:
+      projdash:
+        # The same name whatever the compose project is called
+        # (orgservice-web-1, orgservice-pd-web-1, ...): ProjDashboard points
+        # the route and the health URL at orgservice-web:8000.
+        aliases: [orgservice-web]
 
   redis:
     image: redis:7-alpine
