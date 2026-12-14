@@ -28,8 +28,8 @@
           {% for task in tasks %}
           {% pause_form task as pause_form %}
           <div class="mt-2 space-y-1" x-data="{ pausing: {% if pause_form.is_bound %}true{% else %}false{% endif %} }">
-            {# Earlier tasks of the step (or one titled differently) keep their own line and status. #}
-            {% if not forloop.last or task.title != step.name %}<p class="flex flex-wrap items-center gap-2 text-xs text-zinc-700">{{ task.title }} <span class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ task.status|pill_class }}">{{ task.get_status_display }}</span></p>{% endif %}
+            {# Earlier tasks of the step keep their own line and status; the latest one shows only a differing title, its status is already on the step's title line. #}
+            {% if not forloop.last or task.title != step.name %}<p class="flex flex-wrap items-center gap-2 text-xs text-zinc-700">{{ task.title }}{% if not forloop.last %} <span class="rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset {{ task.status|pill_class }}">{{ task.get_status_display }}</span>{% endif %}</p>{% endif %}
             {# A step handed to another service: which one, on its own line above the group. #}
             {% if step.is_external %}<dl class="{% data_line %}"><div class="{% data_item %}"><dt class="font-medium">{% translate 'Responsible service' %}:</dt><dd class="ml-1">{{ step.effective_service.name }}</dd></div></dl>{% endif %}
             <dl class="{% data_line %}">
