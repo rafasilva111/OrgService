@@ -140,6 +140,12 @@ ROOT_URLCONF = "config.urls"
 # config/asgi.py sets the ASGI root_path so the WebSocket routes still match;
 # the cookie paths keep this site's session apart from the other projects on
 # the same host.
+#
+# The cookie names carry the prefix too (orgservice_sessionid…): a browser
+# sends every cookie whose path matches, so a plain `sessionid` set for `/`
+# (by another project, or by this one before it moved under the prefix) would
+# arrive next to ours and Django would read the wrong one, logging the user
+# straight back out after a successful login.
 URL_PREFIX = get_str("URL_PREFIX", "").rstrip("/")
 if URL_PREFIX and not re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9_-]*", URL_PREFIX):
     raise ImproperlyConfigured(
@@ -148,6 +154,9 @@ if URL_PREFIX and not re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9_-]*", URL_PREFIX):
 FORCE_SCRIPT_NAME = URL_PREFIX or None
 SESSION_COOKIE_PATH = f"{URL_PREFIX}/"
 CSRF_COOKIE_PATH = f"{URL_PREFIX}/"
+_COOKIE_PREFIX = f"{URL_PREFIX.lstrip('/')}_" if URL_PREFIX else ""
+SESSION_COOKIE_NAME = f"{_COOKIE_PREFIX}sessionid"
+CSRF_COOKIE_NAME = f"{_COOKIE_PREFIX}csrftoken"
 
 # Behind a proxy that terminates HTTPS (ProjDashboard's nginx), trust its
 # X-Forwarded-Proto so request.is_secure() is true: the CSRF check compares the
