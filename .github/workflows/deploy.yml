@@ -1,16 +1,16 @@
 name: Deploy
 
-# Every push to `main` or `dev` (including merged pull requests) runs the full CI
-# and, if it passes, deploys that branch over SSH:
+# Every push to `main` (including merged pull requests) runs the full CI and, if
+# it passes, deploys over SSH. Only `main` deploys: `dev` is tested by ci.yml and
+# never deployed.
 #   fetch <sha> into ~/OrgService of the deploy user (set up on the first run)
 #   →  docker compose up -d --build
-# Each branch deploys with the GitHub Environment of the same name (`main`, `dev`),
-# so each has its own server / folder.
+# It deploys with the GitHub Environment named `main`.
 # Server setup and rollback: .opencode/obsidian/Procedures/Deploying.md
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   workflow_dispatch:
 
 # Never run two deploys of the same branch at the same time; queue them instead
@@ -28,8 +28,10 @@ jobs:
 
   deploy:
     needs: ci
+    # A manual run (workflow_dispatch) can pick any branch: deploy main only.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Secrets live in Settings → Environments → <branch> (`main` and `dev`):
+    # Secrets live in Settings → Environments → main:
     #   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PORT (optional)
     # The checkout path on the server is not secret: ~/OrgService of the deploy user,
     # or the Environment variable DEPLOY_PATH (Settings → Environments → <branch> →

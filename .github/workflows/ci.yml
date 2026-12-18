@@ -3,8 +3,11 @@ name: CI
 on:
   pull_request:
     branches: [main, dev]
-  # Pushes to `main`/`dev` run this CI through deploy.yml, which deploys only if
-  # it passes (so those pushes are not tested twice).
+  # Pushes to `dev` are tested here and never deployed. Pushes to `main` run this
+  # CI through deploy.yml, which deploys only if it passes (so they are not
+  # tested twice).
+  push:
+    branches: [dev]
   workflow_call:
 
 jobs:
